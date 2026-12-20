@@ -79,6 +79,9 @@ function profile(code: string) {
  * The made-up monthly target for a branch, used until someone sets one on "Chỉ tiêu KPI". It follows the number of
  * days in `month` ("YYYY-MM"): a 31-day month is the base, February gets less. No month → the 31-day base.
  */
+/** The made-up monthly target for a 31-day month (what "Đưa về số gợi ý" goes back to). */
+export const suggestedTarget = (code: string) => profile(code).target;
+
 export function defaultTarget(code: string, month?: string): number {
   const base = profile(code).target;
   const days = month ? dayjs(`${month}-01`).daysInMonth() : 31;

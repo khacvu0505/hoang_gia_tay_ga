@@ -1,26 +1,28 @@
 // Chỉ tiêu KPI — SKETCH: monthly revenue target per branch for any month, saved in this browser only (no DB).
-// Flow: choose a month → adjust (each change saves at once) → approve ("Chốt"). A branch nobody set carries last month's
-// target over (scaled by days); the first month starts from the suggestion. Kinh doanh and Tổng quan use these numbers.
+// Tabs: "Theo tháng" (choose a month → adjust, each change saves at once → approve "Chốt") and "Mức mặc định" (one number
+// per branch for a 31-day month). A branch not edited for a month uses the default × days ÷ 31; approving a month keeps
+// its numbers even if the default changes later. Kinh doanh and Tổng quan use these numbers.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Card, DatePicker, Descriptions, Empty, InputNumber, Progress, Space, Spin, Steps, Table, Tag, theme, Typography } from 'antd';
+import { Alert, App, Button, Card, DatePicker, Descriptions, Empty, InputNumber, Progress, Space, Spin, Steps, Table, Tabs, Tag, theme, Typography } from 'antd';
 import { CheckCircleOutlined, EditOutlined, PercentageOutlined, ThunderboltOutlined, UndoOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
-import { approveMonth, monthTargets, prevMonth, resetMonth, scaleTargets, setMonth, setTarget, useKpiStore, type TargetSource } from '../sales/kpiTargets';
+import { approveMonth, monthTargets, resetMonth, scaleTargets, setMonth, setTarget, useKpiStore, type TargetSource } from '../sales/kpiTargets';
 import { branchMonth, paceOn, pct1, money, type BranchMonth, vndExact } from '../sales/sampleSales';
 import { SALES_FIRST_MONTH, useSampleSales } from '../sales/useSampleSales';
 import { BrandFilter } from '../sales/BrandFilter';
 import { PACE } from './SalesPage';
+import { KpiDefaultsPanel } from './KpiDefaultsPanel';
+import { ScaledPreview, TargetInput } from '../sales/TargetInput';
 
-const TR = 1_000_000;
 const MONTHS_AHEAD = 12;
 const label = (m: string) => dayjs(`${m}-01`).format('MM/YYYY');
-/** `#/kpi-targets?month=2027-01&branch=CN10`: the month to show and a row to highlight (from the branch drawer). */
+/** `#/kpi-targets?month=2027-01&branch=CN10`: the month to show and a row to highlight (from the branch drawer);
+ * `#/kpi-targets?tab=defaults`: the "Mức mặc định" tab. */
 const query = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '');
 const SOURCE: Record<TargetSource, { color: string; text: string }> = {
   set: { color: 'processing', text: 'Đã sửa' },
-  carried: { color: 'default', text: 'Theo tháng trước' },
-  default: { color: 'default', text: 'Mặc định' }, // grey like 'carried': both mean "not edited this month"
+  default: { color: 'default', text: 'Mặc định' },
 };
 
 export function KpiTargetsPage() {
@@ -28,44 +30,49 @@ export function KpiTargetsPage() {
   const { message, modal } = App.useApp();
   const { branches, lastDate, todayFraction, days, brands, err } = useSampleSales();
   const firstMonth = SALES_FIRST_MONTH;
-  const { store, approvals } = useKpiStore();
+  const kpi = useKpiStore();
+  const { store, approvals } = kpi;
+  const [tab, setTab] = useState<'month' | 'defaults'>(() => (query().get('tab') === 'defaults' ? 'defaults' : 'month'));
   const dataMonth = lastDate ? lastDate.slice(0, 7) : null;
   const [picked, setPicked] = useState<string | null>(() => query().get('month'));
   const month = picked && /^\d{4}-\d{2}$/.test(picked) ? picked : dataMonth;
   const [brand, setBrand] = useState('all');
   const [focus] = useState(() => query().get('branch'));
-  const [pct, setPct] = useState<number | null>(5);
+  const [pct, setPct] = useState<number | null>(null) // nothing picked → no preview;
 
   // A link or the back button can change ?month= while this page is open: follow it (no month → data month).
   useEffect(() => {
     const onHash = () => {
-      if (window.location.hash.split('?')[0] === '#/kpi-targets') setPicked(query().get('month'));
+      if (window.location.hash.split('?')[0] !== '#/kpi-targets') return;
+      setPicked(query().get('month'));
+      setTab(query().get('tab') === 'defaults' ? 'defaults' : 'month');
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  // The URL keeps the month (so a reload stays on it); the branch highlight is used once.
+  // The URL keeps the tab and month (so a reload stays on it); the branch highlight is used once.
   useEffect(() => {
-    if (month) history.replaceState(null, '', `#/kpi-targets?month=${month}`);
-  }, [month]);
+    if (tab === 'defaults') history.replaceState(null, '', '#/kpi-targets?tab=defaults');
+    else if (month) history.replaceState(null, '', `#/kpi-targets?month=${month}`);
+  }, [month, tab]);
   useEffect(() => {
     if (focus && branches) document.querySelector(`[data-row-key="${focus}"]`)?.scrollIntoView({ block: 'center' });
   }, [focus, branches]);
 
   const codes = useMemo(() => (branches ?? []).map((b) => b.code), [branches]);
   // In use for this month, and what each branch would use without this month's changes ("Bỏ sửa" goes back to it).
-  const inUse = useMemo(() => (month && dataMonth ? monthTargets(store, codes, month, firstMonth) : null), [store, codes, month, dataMonth, firstMonth]);
+  const inUse = useMemo(() => (month && dataMonth ? monthTargets(kpi, codes, month) : null), [kpi, codes, month, dataMonth]);
   const base = useMemo(() => {
     if (!month || !dataMonth) return {};
-    const { [month]: _, ...rest } = store;
-    return monthTargets(rest, codes, month, firstMonth).values;
-  }, [store, codes, month, dataMonth, firstMonth]);
+    const { [month]: _, ...rest } = kpi.store;
+    return monthTargets({ ...kpi, store: rest }, codes, month).values;
+  }, [kpi, codes, month, dataMonth]);
 
   if (err) return <Alert type="error" showIcon title={`Không tải được: ${err}`} />;
   if (!branches || !inUse) return branches ? <Empty description="Chưa có ngày dữ liệu nào." /> : <Spin />;
   if (!lastDate || !dataMonth || !month) return <Empty description="Chưa có ngày dữ liệu nào." />;
 
-  const approvedAt = approvals[month];
+  const approvedAt = approvals[month]?.at;
   const locked = Boolean(approvedAt);
   const hasSales = month === dataMonth; // the sample has sales for the data month only
   const rows = branchMonth(branches, hasSales ? days : [], hasSales ? lastDate : `${month}-01`, inUse.values, hasSales ? todayFraction : 1);
@@ -80,7 +87,8 @@ export function KpiTargetsPage() {
   const baseTotal = codes.reduce((a, c) => a + base[c], 0);
   const first = dayjs(`${firstMonth}-01`);
   const thisMonth = dayjs(`${dataMonth}-01`);
-  const startedFrom = month === firstMonth ? 'số mặc định' : `chỉ tiêu tháng ${label(dayjs(`${month}-01`).subtract(1, 'month').format('YYYY-MM'))}`;
+  const startedFrom = 'mức mặc định';
+  const openDefaults = () => setTab('defaults');
 
   const saveOne = (code: string, vnd: number | null) => {
     const before = inUse.values[code];
@@ -112,14 +120,15 @@ export function KpiTargetsPage() {
             ['Tổng KPI', <b key="t">{money(total)}</b>],
             ['Thay đổi', `${vsBase} ${startedFrom} (${money(baseTotal)})`],
             ['Chi nhánh', `${codes.length} chi nhánh · ${changed} đã sửa`],
-            ['Sau khi chốt', 'Kinh doanh và Tổng quan hết ghi "tạm tính"'],
+            ['Sau khi chốt', 'Kinh doanh và Tổng quan hết ghi "tạm tính"; đổi mức mặc định sau này không làm đổi tháng này'],
           ])}
         </>
       ),
       okText: 'Chốt chỉ tiêu',
       cancelText: 'Huỷ',
       onOk: () => {
-        approveMonth(month, true);
+        // Keep the numbers of not-edited branches, so a later change of the default does not move this month.
+        approveMonth(month, true, Object.fromEntries(codes.filter((c) => inUse.sources[c] === 'default').map((c) => [c, inUse.values[c]])));
         message.success(`Đã chốt chỉ tiêu tháng ${label(month)}`);
       },
     });
@@ -128,7 +137,7 @@ export function KpiTargetsPage() {
     modal.confirm({
       title: `Mở lại tháng ${label(month)} để sửa?`,
       icon: <EditOutlined style={{ color: token.colorWarning }} />,
-      content: 'Tháng này sẽ về "tạm tính" cho tới khi chốt lại. Số đã đặt vẫn giữ nguyên.',
+      content: 'Tháng này sẽ về "tạm tính" cho tới khi chốt lại. Số đã sửa riêng vẫn giữ nguyên; chi nhánh chưa sửa sẽ theo mức mặc định hiện tại.',
       okText: 'Mở lại',
       cancelText: 'Huỷ',
       onOk: () => {
@@ -165,6 +174,7 @@ export function KpiTargetsPage() {
       cancelText: 'Huỷ',
       onOk: () => {
         setMonth(month, { ...inUse.values, ...scaled }, base);
+        setPct(null);
         message.success(`Đã ${up ? 'tăng' : 'giảm'} ${Math.abs(pct)}% cho ${shown.length} chi nhánh`);
       },
     });
@@ -196,6 +206,7 @@ export function KpiTargetsPage() {
             tiến độ theo các số này.
           </Typography.Text>
         </div>
+        {tab === 'month' && (
         <DatePicker
           picker="month"
           allowClear={false}
@@ -233,6 +244,7 @@ export function KpiTargetsPage() {
             </Space>
           )}
         />
+        )}
       </div>
 
       <Alert
@@ -246,6 +258,29 @@ export function KpiTargetsPage() {
         }
       />
 
+      <Tabs
+        activeKey={tab}
+        onChange={(k) => setTab(k as 'month' | 'defaults')}
+        style={{ marginBottom: -16 }}
+        items={[
+          { key: 'month', label: 'Theo tháng' },
+          { key: 'defaults', label: 'Mức mặc định' },
+        ]}
+      />
+
+      {tab === 'defaults' ? (
+        <KpiDefaultsPanel
+          branches={branches}
+          brands={brands}
+          kpi={kpi}
+          dataMonth={dataMonth}
+          onOpenMonth={(m) => {
+            setPicked(m);
+            setTab('month');
+          }}
+        />
+      ) : (
+      <>
       <Card size="small">
         <Steps
           size="small"
@@ -344,7 +379,7 @@ export function KpiTargetsPage() {
             <Typography.Text type="secondary">{brand === 'all' ? `cả ${codes.length} chi nhánh` : `${brand} (${shown.length} chi nhánh)`}</Typography.Text>
             <Space size={4} wrap>
               {[-10, -5, 5, 10].map((v) => (
-                <Button key={v} size="small" type={pct === v ? 'primary' : 'default'} onClick={() => setPct(v)}>
+                <Button key={v} size="small" type={pct === v ? 'primary' : 'default'} onClick={() => setPct(pct === v ? null : v)}>
                   {v > 0 ? `+${v}` : v}%
                 </Button>
               ))}
@@ -361,7 +396,8 @@ export function KpiTargetsPage() {
                 aria-label="Phần trăm tăng giảm"
               />
             </Space>
-            {scaled && pct !== 0 && (
+            {!pct && <Typography.Text type="secondary">Chọn % để xem trước số mới ở từng dòng</Typography.Text>}
+            {scaled && !!pct && (
               <Typography.Text>
                 {money(shownTotal)} → <b>{money(scaledShownTotal)}</b>
               </Typography.Text>
@@ -379,24 +415,11 @@ export function KpiTargetsPage() {
           </Button>
         </div>
 
-        {month === firstMonth ? (
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 12 }}
-            title={
-              <span>
-                <b>Tháng {label(month)} là tháng đầu: số ở đây là mặc định của từng chi nhánh.</b> Các tháng sau, chi nhánh nào chưa sửa
-                riêng sẽ tự lấy theo số này (điều chỉnh theo số ngày của tháng). Muốn đổi mặc định: sửa ở tháng này.
-              </span>
-            }
-          />
-        ) : (
-          <Typography.Paragraph type="secondary" style={{ margin: '0 0 12px' }}>
-            Chi nhánh chưa sửa riêng sẽ lấy theo tháng trước; gốc là <b>số mặc định ở tháng {label(firstMonth)}</b> —{' '}
-            <a onClick={() => setPicked(firstMonth)}>xem / sửa mặc định</a>.
-          </Typography.Paragraph>
-        )}
+        <Typography.Paragraph type="secondary" style={{ margin: '0 0 12px' }}>
+          Chi nhánh chưa sửa riêng dùng <b>mức mặc định</b>, tính theo số ngày của tháng —{' '}
+          <a onClick={openDefaults}>xem / sửa mức mặc định</a>.
+          {locked && ' Tháng đã chốt giữ nguyên số, kể cả khi đổi mức mặc định.'}
+        </Typography.Paragraph>
         {!hasSales && (
           <Alert
             type="warning"
@@ -422,9 +445,12 @@ export function KpiTargetsPage() {
             {
               title: 'KPI tháng (triệu đồng)',
               key: 'target',
-              width: 170,
+              width: 240,
               render: (_: unknown, r) => (
-                <TargetInput key={`${month}-${r.code}-${r.target}`} value={r.target} disabled={locked} onSave={(vnd) => saveOne(r.code, vnd)} />
+                <Space size={8}>
+                  <TargetInput key={`${month}-${r.code}-${r.target}`} value={r.target} disabled={locked} onSave={(vnd) => saveOne(r.code, vnd)} />
+                  {!locked && pct ? <ScaledPreview from={r.target} to={scaled?.[r.code]} /> : null}
+                </Space>
               ),
             },
             {
@@ -435,7 +461,7 @@ export function KpiTargetsPage() {
                 return (
                   <Space size={4}>
                     <Tag color={SOURCE[src].color} style={{ marginInlineEnd: 0 }}>
-                      {src === 'carried' ? `Theo tháng ${label(prevMonth(month))}` : SOURCE[src].text}
+                      {SOURCE[src].text}
                     </Tag>
                     {src === 'set' && !locked && (
                       <Button size="small" type="link" onClick={() => saveOne(r.code, null)}>
@@ -463,39 +489,16 @@ export function KpiTargetsPage() {
           ]}
         />
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 0' }}>
-          "Mặc định" = số của tháng đầu ({label(firstMonth)}), dùng làm gốc cho các tháng sau (hiện là số mẫu tự tạo). "Theo
-          tháng …" = chưa ai sửa nên lấy số tháng trước, điều chỉnh theo số ngày (tháng 2 ít ngày → thấp hơn). "Đã sửa" = đặt riêng cho
-          tháng này, không bị đổi khi sửa mặc định.
+          "Mặc định" = chưa sửa riêng tháng này, lấy theo <a onClick={openDefaults}>mức mặc định</a> (tháng ít ngày → thấp hơn).
+          "Đã sửa" = đặt riêng cho tháng này, không bị đổi khi sửa mức mặc định.
         </Typography.Paragraph>
       </Card>
+      </>
+      )}
     </Space>
   );
 }
 
 function Dot({ color }: { color: string }) {
   return <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: 3, background: color, marginRight: 4, verticalAlign: 'middle' }} />;
-}
-
-/** Target in millions; saves on Enter or blur, only when the value changed and is above 0. */
-function TargetInput({ value, disabled, onSave }: { value: number; disabled: boolean; onSave: (vnd: number) => void }) {
-  const [draft, setDraft] = useState<number | null>(value / TR);
-  const save = () => {
-    if (draft !== null && draft > 0 && Math.round(draft * TR) !== value) onSave(draft * TR);
-    else setDraft(value / TR); // empty, ≤ 0 or unchanged: put the old value back
-  };
-  return (
-    <InputNumber<number>
-      size="small"
-      step={10}
-      precision={1}
-      value={draft}
-      disabled={disabled}
-      onChange={setDraft}
-      onBlur={save}
-      onPressEnter={save}
-      decimalSeparator=","
-      suffix="tr"
-      style={{ width: 140 }}
-    />
-  );
 }

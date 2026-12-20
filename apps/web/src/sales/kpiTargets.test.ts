@@ -3,18 +3,23 @@ import {
   approvalReminder,
   APPROVED_KEY,
   approveMonth,
+  DEFAULTS_KEY,
+  defaultFor,
   KPI_KEY,
   monthTargets,
   parseApprovals,
+  parseDefaults,
   parseStore,
-  prevMonth,
+  resetDefaults,
   resetMonth,
   scaleTargets,
+  setDefaults,
   setMonth,
   setTarget,
   targetFor,
+  type KpiState,
 } from './kpiTargets';
-import { branchMonth, brandOf, defaultTarget, sampleDays, type SalesBranch } from './sampleSales';
+import { branchMonth, brandOf, defaultTarget, sampleDays, suggestedTarget, type SalesBranch } from './sampleSales';
 
 // Node has no localStorage: a tiny in-memory one, and a window that accepts events.
 const mem = new Map<string, string>();
@@ -36,9 +41,12 @@ describe('KPI targets store', () => {
     expect(parseStore('not json')).toEqual({});
     expect(parseStore('[1,2]')).toEqual({});
     expect(parseStore(JSON.stringify({ '2026-12': { CN01: 5, CN02: -1, CN03: 'x' }, nope: { CN01: 1 } }))).toEqual({ '2026-12': { CN01: 5 } });
+    // Old format (a plain date) still loads, with nothing frozen; bad entries dropped.
     expect(parseApprovals(JSON.stringify({ '2027-01': '2026-12-20T07:00:00Z', '2027-02': 'x', bad: '2026-12-20' }))).toEqual({
-      '2027-01': '2026-12-20T07:00:00Z',
+      '2027-01': { at: '2026-12-20T07:00:00Z', frozen: {} },
     });
+    expect(parseDefaults('nope')).toEqual({ values: {}, updatedAt: null });
+    expect(parseDefaults(JSON.stringify({ values: { CN10: 300, CN11: -1 }, updatedAt: 'x' }))).toEqual({ values: { CN10: 300 }, updatedAt: null });
   });
 
   it('set, ignore ≤ 0, remove, reset month', () => {
@@ -52,30 +60,56 @@ describe('KPI targets store', () => {
     expect(stored()).toEqual({});
   });
 
-  it('approve and open again', () => {
-    approveMonth('2027-01', true);
-    expect(Object.keys(parseApprovals(mem.get(APPROVED_KEY)!))).toEqual(['2027-01']);
+  it('approve (with frozen numbers) and open again', () => {
+    approveMonth('2027-01', true, { CN11: 250_000_000 });
+    expect(parseApprovals(mem.get(APPROVED_KEY)!)['2027-01'].frozen).toEqual({ CN11: 250_000_000 });
     approveMonth('2027-01', false);
     expect(parseApprovals(mem.get(APPROVED_KEY)!)).toEqual({});
   });
 });
 
-describe('carry-over', () => {
-  it('first month = suggestion; later months carry the month before, scaled by days', () => {
-    const store = { '2026-12': { CN10: 200_000_000 } };
-    expect(targetFor(store, 'CN10', '2026-12', '2026-12')).toEqual({ value: 200_000_000, source: 'set' });
-    expect(targetFor(store, 'CN11', '2026-12', '2026-12')).toEqual({ value: defaultTarget('CN11', '2026-12'), source: 'default' });
-    expect(targetFor(store, 'CN10', '2027-01', '2026-12')).toEqual({ value: 200_000_000, source: 'carried' }); // 31 → 31 days
-    expect(targetFor(store, 'CN10', '2027-02', '2026-12').value).toBe(181_000_000); // 200 × 28/31 = 180,6 → 181 tr
-    // A set month in between wins for the months after it.
-    expect(targetFor({ ...store, '2027-01': { CN10: 310_000_000 } }, 'CN10', '2027-02', '2026-12').value).toBe(280_000_000);
-    expect(prevMonth('2027-01')).toBe('2026-12');
+const state = (over: Partial<KpiState> = {}): KpiState => ({ store: {}, defaults: { values: {}, updatedAt: null }, approvals: {}, ...over });
+
+describe('defaults (no carry-over)', () => {
+  beforeEach(() => mem.clear());
+
+  it('not set → the default of THAT month; a special month does not spill into the next', () => {
+    const s = state({ store: { '2027-01': { CN10: 364_000_000 } } }); // Tết +30%
+    expect(targetFor(s, 'CN10', '2027-01')).toEqual({ value: 364_000_000, source: 'set' });
+    expect(targetFor(s, 'CN10', '2027-02')).toEqual({ value: Math.round((suggestedTarget('CN10') * 28) / 31 / 1e6) * 1e6, source: 'default' });
+    expect(targetFor(s, 'CN10', '2026-12').value).toBe(suggestedTarget('CN10'));
   });
 
-  it('+/− % stores only what differs from the carried value', () => {
-    mem.clear();
+  it('a set default is scaled by days (rounded to 1 tr) and used by every unset month', () => {
+    const d = { values: { CN10: 310_000_000 }, updatedAt: null };
+    expect(defaultFor(d, 'CN10', '2027-01')).toBe(310_000_000);
+    expect(defaultFor(d, 'CN10', '2027-02')).toBe(280_000_000); // 310 × 28/31
+    expect(defaultFor(d, 'CN10', '2027-04')).toBe(300_000_000); // 310 × 30/31
+    expect(targetFor(state({ defaults: d }), 'CN10', '2027-03').value).toBe(310_000_000);
+  });
+
+  it('an approved month keeps the numbers it had, even after the default changes', () => {
+    const before = state();
+    const frozen = monthTargets(before, ['CN10', 'CN11'], '2027-01').values;
+    const after = state({ defaults: { values: { CN10: 999_000_000 }, updatedAt: null }, approvals: { '2027-01': { at: 'x', frozen } } });
+    expect(targetFor(after, 'CN10', '2027-01').value).toBe(frozen.CN10);
+    expect(targetFor(after, 'CN10', '2027-02').value).toBe(defaultFor(after.defaults, 'CN10', '2027-02')); // not approved → follows
+  });
+
+  it('setDefaults stores only what differs from the suggestion; reset clears all', () => {
+    setDefaults({ CN10: 300_000_000, CN11: suggestedTarget('CN11') });
+    expect(parseDefaults(mem.get(DEFAULTS_KEY)!).values).toEqual({ CN10: 300_000_000 });
+    expect(parseDefaults(mem.get(DEFAULTS_KEY)!).updatedAt).not.toBeNull();
+    setDefaults({ CN10: null });
+    expect(parseDefaults(mem.get(DEFAULTS_KEY)!).values).toEqual({});
+    setDefaults({ CN12: 5_000_000 });
+    resetDefaults();
+    expect(parseDefaults(mem.get(DEFAULTS_KEY)!).values).toEqual({});
+  });
+
+  it('+/− % stores only what differs from the default', () => {
     const codes = ['CN10', 'CN11'];
-    const fallback = monthTargets({}, codes, '2027-01', '2026-12').values;
+    const fallback = monthTargets(state(), codes, '2027-01').values;
     setMonth('2027-01', { ...fallback, CN10: fallback.CN10 + 5_000_000 }, fallback);
     expect(Object.keys(stored()['2027-01'])).toEqual(['CN10']);
     expect(scaleTargets({ A: 280_000_000, B: 1_000_000 }, 5)).toEqual({ A: 294_000_000, B: 1_000_000 });
@@ -106,6 +140,6 @@ describe('approval reminder', () => {
   it('from day 20, until next month is approved', () => {
     expect(approvalReminder('2026-12-19', {})).toBeNull();
     expect(approvalReminder('2026-12-20', {})).toEqual({ month: '2027-01', daysLeft: 11 });
-    expect(approvalReminder('2026-12-31', { '2027-01': '2026-12-30T00:00:00Z' })).toBeNull();
+    expect(approvalReminder('2026-12-31', { '2027-01': { at: '2026-12-30T00:00:00Z', frozen: {} } })).toBeNull();
   });
 });

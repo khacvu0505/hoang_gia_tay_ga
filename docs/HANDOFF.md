@@ -13,7 +13,7 @@ Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB
 | **Tổng quan** | Company page: Cần chú ý (attendance + sales + KPI reminder), data status, attendance cards, sales block. |
 | **Tải file lên / Lỗi dữ liệu / Quy tắc chấm công** | Real (DB). Rules are versioned by start date. |
 | **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). |
-| **Chỉ tiêu KPI** | Browser-only (localStorage). Per month, carry-over, quick % adjust, approve/reopen, reminder from day 20. Defaults = month 12/2026, total **8,57 tỷ**. |
+| **Chỉ tiêu KPI** | Browser-only (localStorage). Tabs **Theo tháng** (edit, quick %, approve/reopen — approval freezes the numbers) and **Mức mặc định** (one 31-day amount per branch; unset months use it × days ÷ 31, **no carry-over**). Suggested defaults total **8,57 tỷ**. |
 | Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh & nhân sự, Thông báo, Người dùng | Greyed "Sắp có". Postponed on purpose. |
 
 **Look (20/12, later session):** follows the company website taygahoanggia.com — near-black main color, website greys,
@@ -85,12 +85,13 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, op
 - Money: from 1 tỷ show "x,xx tỷ", below "x,x tr"; exact value on hover.
 - No "Bản phác" labels. Honest notes kept: Kinh doanh "Chưa nối KiotViet…", Chỉ tiêu KPI "Chỉ lưu trên trình duyệt này…", yellow "Dữ liệu mẫu" banner.
 - Menu names: Tải file lên, Lỗi dữ liệu, Quy tắc chấm công, Chỉ tiêu KPI, Kết nối phần mềm, Chi nhánh, nhân sự.
+- KPI month with nothing set = **Mức mặc định** × days ÷ 31 (user, 20/12: option A, not carry-over); approved months keep their numbers.
 
 ## Data traps
 
 - **Sunday off is a guess** (attendance), but the sales sample assumes shops **open on Sunday**. Ask the client (Q11).
 - Sales numbers change every 5 minutes / every day → never quote fixed sales numbers in the script (KPI 8,57 tỷ is fixed).
-- KPI edits live in **this browser's localStorage** (`hg.sketch.kpiTargets.v1`, `hg.sketch.kpiApproved.v1`); the
+- KPI edits live in **this browser's localStorage** (`hg.sketch.kpiTargets.v1`, `hg.sketch.kpiDefaults.v1`, `hg.sketch.kpiApproved.v1` — old plain-date approvals still load); the
   "Cần ~276,5 tr/ngày" line and all % follow them.
 - The days-off summary skips Sundays completely, even if someone punched (shown nowhere yet).
 - Browser checks: Recharts labels appear only after the ~1.5 s line animation; antd card titles are uppercase via CSS
@@ -101,7 +102,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, op
 
 1. `pnpm demo:reset` (type RESET). Do **not** upload the 21/12 file beforehand (it is uploaded live).
 2. Chấm công → Chỉnh bố cục → Về mặc định → Lưu.
-3. Chỉ tiêu KPI: every month with a dot → Mở lại để sửa (if approved) → Bỏ sửa đổi tháng này. December total back to **8,57 tỷ**.
+3. Chỉ tiêu KPI: every month with a dot → Mở lại để sửa (if approved) → Bỏ sửa đổi tháng này; tab Mức mặc định → Đưa tất cả về số gợi ý. December total back to **8,57 tỷ**.
 
 ## Việc tiếp theo
 

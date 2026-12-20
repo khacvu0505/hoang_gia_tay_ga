@@ -15,7 +15,7 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. Kỳ vọng cuối cùng:
    `branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824`.
 4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173`.
-5. Trên trình duyệt: **Chấm công → Chỉnh bố cục → Về mặc định → Lưu**. Vào **Chỉ tiêu KPI**: tháng nào có chấm màu trên lịch chọn tháng thì **Mở lại để sửa** (nếu đã chốt) → **Bỏ sửa đổi tháng này** (12/2026 phải về tổng **8,57 tỷ**, chữ "Đang theo số mặc định"). Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
+5. Trên trình duyệt: **Chấm công → Chỉnh bố cục → Về mặc định → Lưu**. Vào **Chỉ tiêu KPI**: tháng nào có chấm màu trên lịch chọn tháng thì **Mở lại để sửa** (nếu đã chốt) → **Bỏ sửa đổi tháng này**; tab **Mức mặc định** → **Đưa tất cả về số gợi ý** (nếu bật) — phải còn tổng **8,57 tỷ**, chữ "Chưa cập nhật lần nào" chỉ có khi trình duyệt sạch. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
    **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
 6. Mở sẵn Finder ở `packages/seed/out/` (để kéo file `attendance_2026-12-21.csv` khi demo).
 7. Tắt thông báo máy, phóng to trình duyệt 110–125% nếu chiếu.
@@ -203,11 +203,12 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | Bấm dòng **CN10** (thường là chi nhánh chậm nhất) → ngăn chi tiết | "Đường xanh dưới đường nét đứt = đang chậm. Đọc 2 dòng: **cần bán mỗi ngày** so với **trung bình hiện tại** → dự kiến cuối tháng chỉ đạt khoảng 85–90%." |
 | Quay lại Tổng quan → "Cần chú ý" dòng xanh **KD** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy. Bấm Xem mở thẳng chi nhánh đó." |
 | Tổng quan → "Cần chú ý" dòng **KPI** "Tháng 01/2027 chưa chốt chỉ tiêu KPI (còn N ngày)" (hiện từ ngày 20 hằng tháng) | "Gần cuối tháng mà tháng sau chưa chốt KPI thì hệ thống nhắc." Bấm **Xem**. |
-| Màn **Chỉ tiêu KPI** tháng 01/2027: thanh 3 bước; nhãn **"Tạm tính — chưa chốt"**; cột Nguồn số = **Theo tháng 12/2026** | "Chưa ai đặt thì tự lấy số tháng trước (theo số ngày) và ghi rõ là tạm tính — không ai nhầm là số đã duyệt. Gốc là **số mặc định ở tháng đầu (12/2026)** — sửa ở đó là đổi mặc định cho các tháng sau." |
-| Chọn tháng 12/2026, sửa CN10 280 → **200**, Enter: thông báo "Đã lưu CN10: 280 tr → 200 tr", nhãn **Đã sửa** | "Gõ là lưu, có báo ngay." Cột Đạt của CN10 tăng và chuyển **xanh**. |
-| Quay lại 01/2027: CN10 = 200 (theo tháng trước); thanh **Điều chỉnh nhanh** → **+5%** → **Áp dụng** (8,49 → 8,92 tỷ) | "Tháng Tết tăng 5% cả chuỗi: 1 cú bấm. Lọc 1 thương hiệu thì chỉ tăng thương hiệu đó." |
-| **Chốt chỉ tiêu tháng** → "Đã chốt dd/mm hh:mm", ô số khoá; ô chọn tháng có **chấm xanh**; nhắc ở Tổng quan biến mất | "Chốt rồi muốn sửa phải Mở lại — có dấu vết." |
-| Dọn sau demo: ở **01/2027 và 12/2026**: **Mở lại để sửa** → **Bỏ sửa đổi tháng này** | Chỉ tiêu KPI chỉ lưu trên trình duyệt này. Kinh doanh lại ghi "tạm tính" như ban đầu. |
+| Màn **Chỉ tiêu KPI**, tab **Theo tháng**, tháng 01/2027: thanh 3 bước; nhãn **"Tạm tính — chưa chốt"**; cột Nguồn số = **Mặc định** | "Chưa ai đặt riêng thì dùng **mức mặc định** (tính theo số ngày của tháng) và ghi rõ là tạm tính — không ai nhầm là số đã duyệt." |
+| Tab **Mức mặc định**: mỗi chi nhánh 1 số cho tháng 31 ngày, cột ví dụ tháng 02/2027, dòng "Cập nhật lần cuối …" | "Đây là chỗ đặt mức gốc. Tháng 2 ít ngày nên tự thấp hơn. Đổi ở đây thì mọi tháng chưa sửa riêng đổi theo." |
+| Tab **Theo tháng**, chọn 12/2026, sửa CN10 280 → **200**, Enter: "Đã lưu CN10: 280 tr → 200 tr", nhãn **Đã sửa** | "Gõ là lưu, có báo ngay." Cột Đạt của CN10 tăng và chuyển **xanh**. |
+| Quay lại 01/2027: CN10 vẫn **280** (Mặc định); **Điều chỉnh nhanh** → **+5%** (mỗi dòng hiện xem trước "→ 294 tr", chưa lưu) → **Áp dụng** (8,57 → 9,00 tỷ) | "Sửa tháng 12 không lan sang tháng 1. Chọn % là thấy trước số mới từng chi nhánh, bấm Áp dụng mới lưu. Tháng Tết tăng 5% cả chuỗi: 1 cú bấm; lọc 1 thương hiệu thì chỉ tăng thương hiệu đó." |
+| **Chốt chỉ tiêu tháng** → "Đã chốt dd/mm hh:mm", ô số khoá; ô chọn tháng có **chấm xanh**; nhắc ở Tổng quan biến mất | "Chốt rồi muốn sửa phải Mở lại — có dấu vết. Tháng đã chốt **giữ nguyên số** dù sau này đổi mức mặc định." |
+| Dọn sau demo: tab Theo tháng, ở **01/2027 và 12/2026**: **Mở lại để sửa** → **Bỏ sửa đổi tháng này**; tab Mức mặc định → **Đưa tất cả về số gợi ý** (nếu đã sửa) | Chỉ tiêu KPI chỉ lưu trên trình duyệt này. Kinh doanh lại ghi "tạm tính" như ban đầu. |
 
 **Hỏi (Kinh doanh):**
 - KiotViet: gói nào, ai là quản trị tài khoản? 3 thương hiệu chung 1 tài khoản hay nhiều?
@@ -216,7 +217,7 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 - Ngưỡng xanh/vàng/đỏ; có cần **nhóm hàng** (dịch vụ, phụ tùng, nhớt), **nhân viên bán**, **công nợ**, **trả hàng** không?
 - Doanh thu có đưa vào tin **08:30 / 20:30** không?
 - **Giờ mở cửa** các chi nhánh (hiện giả định 8:00–20:00 để tính "hôm nay đến giờ" và so với hôm qua cùng giờ)? KiotViet kéo về bao lâu một lần?
-- Nếu **chưa kịp chốt KPI** tháng mới: mặc định lấy **số tháng trước** (hiện đang làm vậy), **cùng kỳ năm trước + x%**, hay **để trống** (không tô xanh/đỏ)? Ai được chốt / mở lại?
+- Nếu **chưa kịp chốt KPI** tháng mới: dùng **mức mặc định** (hiện đang làm vậy), **số tháng trước**, **cùng kỳ năm trước + x%**, hay **để trống** (không tô xanh/đỏ)? Ai được chốt / mở lại?
 
 ---
 
@@ -240,7 +241,7 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | 14 | Kênh gửi (Zalo OA / nhóm / email), ai nhận? | |
 | 15 | KiotViet: tài khoản, quyền API hay xuất Excel? | |
 | 16 | KPI kinh doanh: theo chi nhánh/tháng hay nhân viên? Ngưỡng màu? Nhóm hàng, công nợ? | |
-| 17 | Chưa kịp chốt KPI: mặc định tháng trước / cùng kỳ + x% / để trống? Ai chốt? | |
+| 17 | Chưa kịp chốt KPI: mức mặc định (đang làm) / tháng trước / cùng kỳ + x% / để trống? Ai chốt, ai sửa mức mặc định? | |
 
 ---
 
