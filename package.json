@@ -1,0 +1,16 @@
+{
+  "name": "hoanggia-report",
+  "private": true,
+  "packageManager": "pnpm@10.32.1",
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "demo:reset": "scripts/demo-reset.sh",
+    "cloud:reset": "scripts/cloud-reset.sh"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

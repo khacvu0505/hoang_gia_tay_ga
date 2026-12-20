@@ -1,0 +1,93 @@
+# HANDOFF — Tay Ga Hoàng Gia · Báo cáo quản trị
+
+Read this first in every new session. Update **Trạng thái** and **Việc tiếp theo** at the end of every session.
+Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB7CVRixmbvPmGmHBLd
+
+## Trạng thái (2026-12-20, end of session)
+
+**Goal now:** client demo around **22–23/12/2026**, on fake data, running locally. Script: `docs/demo-script.md`.
+
+| Module | State |
+|---|---|
+| **Chấm công** | Real slice: upload CSV → punches + error rows → daily summary (API + Postgres). 22 real branch names, 152 fake staff, 07/12–19/12/2026, Sunday off (guess). |
+| **Tổng quan** | Company page: Cần chú ý (attendance + sales + KPI reminder), data status, attendance cards, sales block. |
+| **Tải file lên / Lỗi dữ liệu / Quy tắc chấm công** | Real (DB). Rules are versioned by start date. |
+| **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). |
+| **Chỉ tiêu KPI** | Browser-only (localStorage). Per month, carry-over, quick % adjust, approve/reopen, reminder from day 20. Defaults = month 12/2026, total **8,57 tỷ**. |
+| Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh & nhân sự, Thông báo, Người dùng | Greyed "Sắp có". Postponed on purpose. |
+
+**Look (20/12, later session):** follows the company website taygahoanggia.com — near-black main color, website greys,
+font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#0e0f12` page / `#16181d` cards), red logo in the sidebar (red `#e20600` only on logo / HG square / favicon; red in the app = error).
+Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). Sidebar fold button sits next to the logo
+(shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
+
+Last checks (2026-12-20): seed 9/9, web 51/51, API 89 passed + 2 skipped, `pnpm -r lint` clean, web build OK.
+**Git:** remote `origin` (branch `master`) has only the README; the whole project is still **untracked** — the user commits.
+
+## Run it
+
+```bash
+cd ~/Documents/Mine/hoanggia-report
+pnpm db:up                                  # Postgres in Docker, container hoanggia-db, port 5433
+cd apps/api && pnpm start:dev               # API  http://localhost:3000
+cd apps/web && pnpm dev                     # Web  http://localhost:5173
+```
+Checks: `pnpm -r test`, `pnpm -r lint`, `cd apps/web && pnpm build`.
+`pnpm demo:reset` **wipes and reloads the local DB** (asks to type RESET) — the user runs it, never Claude.
+Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824.
+
+## Layout
+
+- `apps/api` NestJS + Prisma. Summary SQL: `src/summary/daily.sql.ts` (`DEFAULT_DAYS_OFF = [0]`). `GET /dashboard/meta` → `{firstDate, lastDate, daysOff}`.
+- `apps/web` React 19 + antd 6 + Recharts + dayjs. Pages in `src/pages/`, attendance helpers in `src/dashboard/`
+  (`workdays.ts`, `trend.ts`, `attendanceDay.ts`, `kpis.ts`, `parts.tsx`), sales sample in `src/sales/`
+  (`sampleSales.ts`, `kpiTargets.ts`, `useSampleSales.ts`), charts in `src/charts/` (shared text: `chartText.tsx`).
+- `packages/seed` fake data generator (writes files only). `scripts/demo-reset.sh` (local DB), `scripts/cloud-reset.sh`
+  (hosted DB, user only). Hosting guide: `docs/deploy.md`. API CORS: `WEB_ORIGIN` (comma list) + `WEB_ORIGIN_PATTERN` (regex).
+- `plans/` one file per change, with Status. `docs/demo-script.md` the meeting script. `.dev-tools/` (git-ignored)
+  playwright-core + Chrome scripts and screenshots for browser checks.
+
+## Decisions already made (do not reopen without the user)
+
+- Attendance cards show no day-to-day ▲/▼; the 14-day chart shows trends. Kinh doanh keeps "so với hôm qua cùng giờ".
+- Sales follow the real today; attendance follows uploaded files (usually 1 day behind) — the header line explains it.
+- Days off come from the API (`daysOff`), never hard-coded in the web. Orange only for **past working days** without a file.
+- Week view = average per working day; needs ≥ 2 weeks with data.
+- Main color is near-black like the website; brand red is never a button/main color (red = error). antd's auto shades
+  break for black/white, so `theme.tsx` sets the primary tints by hand. Number columns (right-aligned cells) use the
+  system font with tabular digits because Be Vietnam Pro digits are not fixed-width (rule in `apps/web/index.html`).
+- Money: from 1 tỷ show "x,xx tỷ", below "x,x tr"; exact value on hover.
+- No "Bản phác" labels. Honest notes kept: Kinh doanh "Chưa nối KiotViet…", Chỉ tiêu KPI "Chỉ lưu trên trình duyệt này…", yellow "Dữ liệu mẫu" banner.
+- Menu names: Tải file lên, Lỗi dữ liệu, Quy tắc chấm công, Chỉ tiêu KPI, Kết nối phần mềm, Chi nhánh, nhân sự.
+
+## Data traps
+
+- **Sunday off is a guess** (attendance), but the sales sample assumes shops **open on Sunday**. Ask the client (Q11).
+- Sales numbers change every 5 minutes / every day → never quote fixed sales numbers in the script (KPI 8,57 tỷ is fixed).
+- KPI edits live in **this browser's localStorage** (`hg.sketch.kpiTargets.v1`, `hg.sketch.kpiApproved.v1`); the
+  "Cần ~276,5 tr/ngày" line and all % follow them.
+- The days-off summary skips Sundays completely, even if someone punched (shown nowhere yet).
+- Browser checks: Recharts labels appear only after the ~1.5 s line animation; antd card titles are uppercase via CSS
+  (match the original case); SVG `<text>` has no `innerText` (use `textContent`); the "Lỗi dữ liệu chưa xử lý" card is
+  off in the default layout.
+
+## Before the demo (user)
+
+1. `pnpm demo:reset` (type RESET). Do **not** upload the 21/12 file beforehand (it is uploaded live).
+2. Chấm công → Chỉnh bố cục → Về mặc định → Lưu.
+3. Chỉ tiêu KPI: every month with a dot → Mở lại để sửa (if approved) → Bỏ sửa đổi tháng này. December total back to **8,57 tỷ**.
+
+## Việc tiếp theo
+
+0. **Team link** (user): follow `docs/deploy.md` — Vercel (web, `VITE_API_URL`) + Railway (API + Postgres,
+   dashboard settings, no config file), load data with `pnpm cloud:reset`. Code side is ready (`plans/2026-12-20-team-deploy.md`).
+   No login yet: the hosted API is open to anyone with its URL.
+
+1. User: commit + push (prepared commands in the last session; Claude never commits).
+2. User: review the new look in the browser (only Chấm công light/dark and Chỉ tiêu KPI dark were screenshotted):
+   Upload page, date pickers, checkboxes in dark mode. Open: in 1440×1000 headless screenshots the sidebar background
+   ends at ~910 px — not checked whether a real browser shows it.
+3. After the demo, from the client's answers: Sunday/shifts/holidays (→ `daysOff`, holidays in Quy tắc chấm công,
+   people working on a day off), opening hours, KiotViet access, KPI per branch or per seller (→ maybe rename
+   "Chỉ tiêu doanh thu"), meaning of "Vấn đề".
+4. Next modules (Báo cáo chi nhánh, Vấn đề, Thông báo, Người dùng…) only when the user asks.

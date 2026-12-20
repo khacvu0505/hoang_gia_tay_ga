@@ -1,0 +1,185 @@
+// Attendance demo slice — see plans/2026-12-19-attendance-demo-slice.md
+// Layers: raw (copy of source, never edited) → core (master + clean data) → mart (daily summary for reports)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["raw", "core", "mart"]
+}
+
+// ---------- raw ----------
+
+model UploadFile {
+  id         Int      @id @default(autoincrement())
+  filename   String
+  sha256     String   @unique
+  uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz
+  rowCount   Int      @map("row_count")
+  kind       UploadKind @default(attendance)
+
+  rows    AttendanceRow[]
+  punches Punch[]
+  errors  IngestError[]
+
+  @@map("upload_file")
+  @@schema("raw")
+}
+
+/// What a file feeds. Only attendance exists today; sales (KiotViet) and branch reports come later.
+enum UploadKind {
+  attendance
+
+  @@schema("raw")
+}
+
+model AttendanceRow {
+  fileId  Int  @map("file_id")
+  rowNo   Int  @map("row_no")
+  payload Json
+
+  file UploadFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, rowNo])
+  @@map("attendance_row")
+  @@schema("raw")
+}
+
+// ---------- core ----------
+
+model Branch {
+  id   Int    @id @default(autoincrement())
+  code String @unique
+  name String
+
+  staff   Staff[]
+  punches Punch[]
+  rules   Rule[]
+
+  @@map("branch")
+  @@schema("core")
+}
+
+model Staff {
+  id       Int    @id @default(autoincrement())
+  code     String @unique
+  name     String
+  branchId Int    @map("branch_id")
+
+  branch  Branch  @relation(fields: [branchId], references: [id])
+  punches Punch[]
+
+  @@map("staff")
+  @@schema("core")
+}
+
+enum PunchType {
+  in
+  out
+
+  @@schema("core")
+}
+
+model Punch {
+  id       Int       @id @default(autoincrement())
+  staffId  Int       @map("staff_id")
+  branchId Int       @map("branch_id")
+  punchAt  DateTime  @map("punch_at") @db.Timestamptz
+  type     PunchType
+  fileId   Int       @map("file_id")
+
+  staff  Staff      @relation(fields: [staffId], references: [id])
+  branch Branch     @relation(fields: [branchId], references: [id])
+  file   UploadFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, punchAt])
+  @@index([branchId, punchAt])
+  @@map("punch")
+  @@schema("core")
+}
+
+// branchId null = rule for all branches. A branch rule wins over the global one.
+model Rule {
+  id          Int       @id @default(autoincrement())
+  branchId    Int?      @map("branch_id")
+  lateAfter   String    @map("late_after") // "HH:MM", local time (Asia/Ho_Chi_Minh)
+  graceMin    Int       @default(0) @map("grace_min")
+  earlyBefore String    @map("early_before") // "HH:MM", local time
+  validFrom   DateTime  @map("valid_from") @db.Date
+  validTo     DateTime? @map("valid_to") @db.Date
+
+  branch Branch? @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, validFrom])
+  @@map("rule")
+  @@schema("core")
+}
+
+enum ErrorStatus {
+  open
+  fixed
+  ignored
+
+  @@schema("core")
+}
+
+model IngestError {
+  id      Int         @id @default(autoincrement())
+  fileId  Int         @map("file_id")
+  rowNo   Int         @map("row_no")
+  reason  String
+  payload Json
+  status  ErrorStatus @default(open)
+
+  file UploadFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("ingest_error")
+  @@schema("core")
+}
+
+// ---------- mart (rebuilt by SQL for a date range; never edited by hand) ----------
+
+enum DayStatus {
+  on_time
+  late
+  absent
+
+  @@schema("mart")
+}
+
+model DailyAttendance {
+  date       DateTime  @db.Date
+  staffId    Int       @map("staff_id")
+  branchId   Int       @map("branch_id")
+  firstIn    DateTime? @map("first_in") @db.Timestamptz
+  lastOut    DateTime? @map("last_out") @db.Timestamptz
+  status     DayStatus
+  lateMin    Int       @default(0) @map("late_min")
+  earlyMin   Int       @default(0) @map("early_min")
+  missingOut Boolean   @default(false) @map("missing_out")
+
+  @@id([date, staffId])
+  @@index([date, branchId])
+  @@map("daily_attendance")
+  @@schema("mart")
+}
+
+model DailyBranch {
+  date         DateTime @db.Date
+  branchId     Int      @map("branch_id")
+  staffTotal   Int      @map("staff_total")
+  present      Int
+  late         Int
+  absent       Int
+  early        Int
+  missingOut   Int      @map("missing_out")
+  sourceStatus String   @map("source_status") // "received" | "missing"
+
+  @@id([date, branchId])
+  @@map("daily_branch")
+  @@schema("mart")
+}

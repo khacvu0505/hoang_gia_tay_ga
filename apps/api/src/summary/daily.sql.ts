@@ -1,0 +1,122 @@
+// Daily attendance summary, written as SQL so the numbers come from one place.
+// The SELECTs read from four "source" CTEs. In the app they read core.* tables; in tests they read
+// VALUES lists, so the same SQL can be checked with read-only queries.
+import { Prisma } from '../generated/prisma/client.js';
+
+export const TZ = 'Asia/Ho_Chi_Minh';
+
+/** Sunday off. A guess until the client confirms work days, shifts and holidays. */
+export const DEFAULT_DAYS_OFF = [0];
+
+export type Range = { from: string; to: string; daysOff: number[] };
+
+export type Sources = { staff: Prisma.Sql; branch: Prisma.Sql; punch: Prisma.Sql; rule: Prisma.Sql };
+
+export const TABLE_SOURCES: Sources = {
+  staff: Prisma.sql`SELECT id, branch_id FROM core.staff`,
+  branch: Prisma.sql`SELECT id FROM core.branch`,
+  punch: Prisma.sql`SELECT staff_id, branch_id, punch_at, type::text AS type FROM core.punch`,
+  rule: Prisma.sql`SELECT branch_id, late_after, grace_min, early_before, valid_from, valid_to FROM core.rule`,
+};
+
+/**
+ * Rules, per person per work day (all times local, Asia/Ho_Chi_Minh):
+ * - Rule: the staff's home-branch rule valid that day wins; else the global rule (branch_id NULL); newest valid_from first.
+ * - absent: no punch at all that day.
+ * - late: first "in" is after late_after + grace (07:30:00 sharp is on time). late_min counts from late_after, rounded up.
+ * - early: last "out" is before early_before. early_min rounded up.
+ * - missing_out: has an "in" but no "out".
+ * - Days off are skipped (no rows). A day with only an "out" counts as present and on time (rare; ask the client).
+ * Staff with no rule for a day get no row.
+ */
+function ctes(r: Range, src: Sources): Prisma.Sql {
+  return Prisma.sql`
+  staff_src AS (${src.staff}),
+  branch_src AS (${src.branch}),
+  punch_src AS (${src.punch}),
+  rule_src AS (${src.rule}),
+  days AS (
+    SELECT d::date AS date
+    FROM generate_series(${r.from}::date, ${r.to}::date, interval '1 day') AS d
+    WHERE NOT (extract(dow FROM d)::int = ANY(${r.daysOff}::int[]))
+  ),
+  day_punch AS (
+    SELECT staff_id,
+           (punch_at AT TIME ZONE ${TZ})::date AS date,
+           min(punch_at) FILTER (WHERE type = 'in') AS first_in,
+           max(punch_at) FILTER (WHERE type = 'out') AS last_out
+    FROM punch_src
+    WHERE punch_at >= (${r.from}::date::timestamp AT TIME ZONE ${TZ})
+      AND punch_at <  ((${r.to}::date + 1)::timestamp AT TIME ZONE ${TZ})
+    GROUP BY 1, 2
+  ),
+  base AS (
+    SELECT d.date, s.id AS staff_id, s.branch_id,
+           p.staff_id IS NOT NULL AS has_punch,
+           p.first_in, p.last_out,
+           p.first_in AT TIME ZONE ${TZ} AS in_local,
+           p.last_out AT TIME ZONE ${TZ} AS out_local,
+           d.date + rl.late_after::time AS late_from,
+           d.date + rl.late_after::time + make_interval(mins => rl.grace_min) AS late_line,
+           d.date + rl.early_before::time AS early_line
+    FROM days d
+    CROSS JOIN staff_src s
+    JOIN LATERAL (
+      SELECT * FROM rule_src x
+      WHERE (x.branch_id = s.branch_id OR x.branch_id IS NULL)
+        AND x.valid_from <= d.date
+        AND (x.valid_to IS NULL OR x.valid_to >= d.date)
+      ORDER BY x.branch_id NULLS LAST, x.valid_from DESC
+      LIMIT 1
+    ) rl ON true
+    LEFT JOIN day_punch p ON p.staff_id = s.id AND p.date = d.date
+  ),
+  att AS (
+    SELECT date, staff_id, branch_id, first_in, last_out,
+      (CASE WHEN NOT has_punch THEN 'absent'
+            WHEN in_local > late_line THEN 'late'
+            ELSE 'on_time' END)::mart."DayStatus" AS status,
+      CASE WHEN in_local > late_line THEN ceil(extract(epoch FROM in_local - late_from) / 60)::int ELSE 0 END AS late_min,
+      CASE WHEN out_local < early_line THEN ceil(extract(epoch FROM early_line - out_local) / 60)::int ELSE 0 END AS early_min,
+      (first_in IS NOT NULL AND last_out IS NULL) AS missing_out
+    FROM base
+  )`;
+}
+
+export const ATTENDANCE_COLUMNS = Prisma.raw(
+  'date, staff_id, branch_id, first_in, last_out, status, late_min, early_min, missing_out',
+);
+
+/** One row per staff per work day. */
+export function attendanceSelect(r: Range, src: Sources = TABLE_SOURCES): Prisma.Sql {
+  return Prisma.sql`WITH ${ctes(r, src)}
+  SELECT ${ATTENDANCE_COLUMNS} FROM att ORDER BY date, staff_id`;
+}
+
+export const BRANCH_COLUMNS = Prisma.raw(
+  'date, branch_id, staff_total, present, late, absent, early, missing_out, source_status',
+);
+
+/**
+ * One row per branch per work day. source_status = 'received' when any punch happened at that branch that day,
+ * else 'missing' (data not sent yet: the dashboard shows "chưa nhận" instead of a wall of "absent").
+ */
+export function branchSelect(r: Range, src: Sources = TABLE_SOURCES): Prisma.Sql {
+  return Prisma.sql`WITH ${ctes(r, src)}
+  SELECT d.date, b.id AS branch_id,
+    count(a.staff_id)::int AS staff_total,
+    count(*) FILTER (WHERE a.status <> 'absent')::int AS present,
+    count(*) FILTER (WHERE a.status = 'late')::int AS late,
+    count(*) FILTER (WHERE a.status = 'absent')::int AS absent,
+    count(*) FILTER (WHERE a.early_min > 0)::int AS early,
+    count(*) FILTER (WHERE a.missing_out)::int AS missing_out,
+    CASE WHEN EXISTS (
+      SELECT 1 FROM punch_src p
+      WHERE p.branch_id = b.id AND (p.punch_at AT TIME ZONE ${TZ})::date = d.date
+    ) THEN 'received' ELSE 'missing' END AS source_status
+  FROM days d
+  CROSS JOIN branch_src b
+  LEFT JOIN att a ON a.date = d.date AND a.branch_id = b.id
+  GROUP BY d.date, b.id
+  ORDER BY d.date, b.id`;
+}

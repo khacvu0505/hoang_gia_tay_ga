@@ -1,0 +1,194 @@
+// Read-only queries for the dashboard. Everything comes from mart.* (built by the summary SQL) plus names from core.*.
+// Dates in and out are local Vietnam dates as "YYYY-MM-DD"; times are local "HH:MM".
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { checkRange } from '../summary/summary.service.js';
+import { DEFAULT_DAYS_OFF, TZ } from '../summary/daily.sql.js';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export function checkDate(d: unknown, name = 'date'): string {
+  if (typeof d !== 'string' || !DATE_RE.test(d) || new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) !== d) {
+    throw new BadRequestException(`${name} must be a date, YYYY-MM-DD.`);
+  }
+  return d;
+}
+
+const STATUSES = ['on_time', 'late', 'absent'] as const;
+
+/** Lowercase, no Vietnamese accents, so "nguyen van" finds "Nguyễn Văn". */
+export function fold(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().trim();
+}
+
+export type DayRow = {
+  date: string;
+  staffTotal: number;
+  present: number;
+  late: number;
+  absent: number;
+  early: number;
+  missingOut: number;
+  branchesMissing: number;
+  avgLateMin: number | null;
+};
+
+@Injectable()
+export class DashboardService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** First and last date in the summary, and the weekdays off (0 = Sunday) the summary skips. null when empty. */
+  async meta(): Promise<{ firstDate: string; lastDate: string; daysOff: number[] } | null> {
+    const [r] = await this.prisma.$queryRaw<{ first: string | null; last: string | null }[]>`
+      SELECT to_char(min(date), 'YYYY-MM-DD') AS first, to_char(max(date), 'YYYY-MM-DD') AS last FROM mart.daily_branch`;
+    return r?.first && r.last ? { firstDate: r.first, lastDate: r.last, daysOff: DEFAULT_DAYS_OFF } : null;
+  }
+
+  async branches() {
+    return this.prisma.$queryRaw<{ id: number; code: string; name: string; staffCount: number }[]>`
+      SELECT b.id, b.code, b.name, count(s.id)::int AS "staffCount"
+      FROM core.branch b LEFT JOIN core.staff s ON s.branch_id = b.id
+      GROUP BY b.id ORDER BY b.code`;
+  }
+
+  /** One row per work day: totals over all branches (or one branch). */
+  async days(from: string, to: string, branchId?: number): Promise<DayRow[]> {
+    checkRange(from, to);
+    const b = branchId ?? null;
+    return this.prisma.$queryRaw<DayRow[]>`
+      WITH br AS (
+        SELECT date,
+               sum(staff_total)::int AS "staffTotal", sum(present)::int AS present, sum(late)::int AS late,
+               sum(absent)::int AS absent, sum(early)::int AS early, sum(missing_out)::int AS "missingOut",
+               count(*) FILTER (WHERE source_status = 'missing' AND staff_total > 0)::int AS "branchesMissing"
+        FROM mart.daily_branch
+        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
+        GROUP BY date
+      ),
+      lm AS (
+        SELECT date, round(avg(late_min) FILTER (WHERE status = 'late'), 1)::float AS "avgLateMin"
+        FROM mart.daily_attendance
+        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
+        GROUP BY date
+      )
+      SELECT to_char(br.date, 'YYYY-MM-DD') AS date, br."staffTotal", br.present, br.late, br.absent, br.early,
+             br."missingOut", br."branchesMissing", lm."avgLateMin"
+      FROM br LEFT JOIN lm USING (date)
+      ORDER BY br.date`;
+  }
+
+  /** Per-branch numbers for one day. */
+  async branchDay(date: string) {
+    checkDate(date);
+    return this.prisma.$queryRaw<
+      {
+        branchId: number;
+        code: string;
+        name: string;
+        staffTotal: number;
+        present: number;
+        late: number;
+        absent: number;
+        early: number;
+        missingOut: number;
+        sourceStatus: 'received' | 'missing';
+      }[]
+    >`
+      SELECT d.branch_id AS "branchId", b.code, b.name, d.staff_total AS "staffTotal", d.present, d.late, d.absent,
+             d.early, d.missing_out AS "missingOut", d.source_status AS "sourceStatus"
+      FROM mart.daily_branch d JOIN core.branch b ON b.id = d.branch_id
+      WHERE d.date = ${date}::date
+      ORDER BY b.code`;
+  }
+
+  /** People for one day, optionally one branch and one status. Late first, then absent. */
+  async people(date: string, branchId?: number, status?: string) {
+    checkDate(date);
+    if (status !== undefined && !(STATUSES as readonly string[]).includes(status)) {
+      throw new BadRequestException(`status must be one of: ${STATUSES.join(', ')}.`);
+    }
+    const b = branchId ?? null;
+    const st = status ?? null;
+    return this.prisma.$queryRaw<
+      {
+        staffId: number;
+        code: string;
+        name: string;
+        branchCode: string;
+        status: string;
+        firstIn: string | null;
+        lastOut: string | null;
+        lateMin: number;
+        earlyMin: number;
+        missingOut: boolean;
+      }[]
+    >`
+      SELECT a.staff_id AS "staffId", s.code, s.name, b.code AS "branchCode", a.status::text AS status,
+             to_char(a.first_in AT TIME ZONE ${TZ}, 'HH24:MI') AS "firstIn",
+             to_char(a.last_out AT TIME ZONE ${TZ}, 'HH24:MI') AS "lastOut",
+             a.late_min AS "lateMin", a.early_min AS "earlyMin", a.missing_out AS "missingOut"
+      FROM mart.daily_attendance a
+      JOIN core.staff s ON s.id = a.staff_id
+      JOIN core.branch b ON b.id = a.branch_id
+      WHERE a.date = ${date}::date
+        AND (${b}::int IS NULL OR a.branch_id = ${b}::int)
+        AND (${st}::text IS NULL OR a.status::text = ${st}::text)
+      ORDER BY CASE a.status WHEN 'late' THEN 0 WHEN 'absent' THEN 1 ELSE 2 END, a.late_min DESC, s.code`;
+  }
+
+  /** Staff late most often in the range. Ties: more late minutes first. */
+  async topLate(from: string, to: string, limit = 5) {
+    checkRange(from, to);
+    const n = Math.min(Math.max(Math.trunc(limit) || 5, 1), 50);
+    return this.prisma.$queryRaw<
+      { staffId: number; code: string; name: string; branchCode: string; branchName: string; lateDays: number; lateMin: number }[]
+    >`
+      SELECT a.staff_id AS "staffId", s.code, s.name, b.code AS "branchCode", b.name AS "branchName",
+             count(*)::int AS "lateDays", sum(a.late_min)::int AS "lateMin"
+      FROM mart.daily_attendance a
+      JOIN core.staff s ON s.id = a.staff_id
+      JOIN core.branch b ON b.id = a.branch_id
+      WHERE a.status = 'late' AND a.date BETWEEN ${from}::date AND ${to}::date
+      GROUP BY a.staff_id, s.code, s.name, b.code, b.name
+      ORDER BY "lateDays" DESC, "lateMin" DESC, s.code
+      LIMIT ${n}`;
+  }
+
+  /** Staff and branches matching q (code or name, accents ignored). Small lists, so it is done in memory. */
+  async search(q: string) {
+    const needle = fold(q ?? '');
+    if (needle.length === 0) return { staff: [], branches: [] };
+    const [staff, branches] = await Promise.all([
+      this.prisma.staff.findMany({ select: { id: true, code: true, name: true, branch: { select: { code: true } } } }),
+      this.prisma.branch.findMany({ select: { id: true, code: true, name: true } }),
+    ]);
+    const hit = (...xs: string[]) => xs.some((x) => fold(x).includes(needle));
+    return {
+      staff: staff
+        .filter((s) => hit(s.code, s.name))
+        .slice(0, 10)
+        .map((s) => ({ id: s.id, code: s.code, name: s.name, branchCode: s.branch.code })),
+      branches: branches.filter((b) => hit(b.code, b.name)).slice(0, 5),
+    };
+  }
+
+  /** One person's days in the range, newest first. */
+  async staffDays(staffId: number, from: string, to: string) {
+    checkRange(from, to);
+    const staff = await this.prisma.staff.findUnique({
+      where: { id: staffId },
+      select: { id: true, code: true, name: true, branch: { select: { code: true, name: true } } },
+    });
+    if (!staff) throw new BadRequestException(`No staff with id ${staffId}.`);
+    const days = await this.prisma.$queryRaw<
+      { date: string; status: string; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean }[]
+    >`
+      SELECT to_char(date, 'YYYY-MM-DD') AS date, status::text AS status,
+             to_char(first_in AT TIME ZONE ${TZ}, 'HH24:MI') AS "firstIn",
+             to_char(last_out AT TIME ZONE ${TZ}, 'HH24:MI') AS "lastOut",
+             late_min AS "lateMin", early_min AS "earlyMin", missing_out AS "missingOut"
+      FROM mart.daily_attendance
+      WHERE staff_id = ${staffId} AND date BETWEEN ${from}::date AND ${to}::date
+      ORDER BY date DESC`;
+    return { staff, days };
+  }
+}

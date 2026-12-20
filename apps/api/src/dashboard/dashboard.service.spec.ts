@@ -1,0 +1,115 @@
+// Runs the real queries on the local database over a READ-ONLY session (Postgres refuses any write).
+// Checks the numbers agree with each other. Skipped when Postgres or the summary is empty.
+// SEED_CHECK=1 also compares with packages/seed/out/expected.json (only valid on untouched seed data, rule 07:30).
+import 'dotenv/config';
+import { existsSync, readFileSync } from 'node:fs';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { DashboardService, fold } from './dashboard.service.js';
+
+describe('fold', () => {
+  it('drops Vietnamese accents and case', () => {
+    expect(fold('  Nguyễn Văn Đức ')).toBe('nguyen van duc');
+    expect(fold('NV001')).toBe('nv001');
+  });
+});
+
+let prisma: PrismaService | undefined;
+let meta: { firstDate: string; lastDate: string; daysOff: number[] } | null = null;
+try {
+  const url = new URL(process.env.DATABASE_URL ?? '');
+  url.searchParams.set('options', '-c default_transaction_read_only=on');
+  process.env.DATABASE_URL = url.toString();
+  prisma = new PrismaService();
+  const [ro] = await prisma.$queryRaw<{ v: string }[]>`SELECT current_setting('default_transaction_read_only') AS v`;
+  if (ro.v !== 'on') throw new Error('session is not read-only');
+  meta = await new DashboardService(prisma).meta();
+} catch {
+  prisma = undefined;
+}
+
+describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-only)', () => {
+  const dash = () => new DashboardService(prisma!);
+  afterAll(() => prisma?.$disconnect());
+
+  it('meta tells the web which weekdays the summary skips', () => {
+    expect(meta!.daysOff).toEqual([0]);
+  });
+
+  it('every day: totals = sum of branches = people list', async () => {
+    const days = await dash().days(meta!.firstDate, meta!.lastDate);
+    expect(days.length).toBeGreaterThan(0);
+    for (const d of days) {
+      const br = await dash().branchDay(d.date);
+      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.reduce((a, b) => a + b[k], 0);
+      expect({ staff: d.staffTotal, present: d.present, late: d.late, absent: d.absent, early: d.early, mo: d.missingOut }).toEqual({
+        staff: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), mo: sum('missingOut'),
+      });
+      const people = await dash().people(d.date);
+      expect(people).toHaveLength(d.staffTotal);
+      expect(people.filter((p) => p.status === 'late')).toHaveLength(d.late);
+      expect(d.present + d.absent).toBe(d.staffTotal);
+    }
+  });
+
+  it('people filters by branch and status; late come first', async () => {
+    const date = meta!.lastDate;
+    const [b] = await dash().branchDay(date);
+    const inBranch = await dash().people(date, b.branchId);
+    expect(inBranch).toHaveLength(b.staffTotal);
+    expect(inBranch.every((p) => p.branchCode === b.code)).toBe(true);
+    const absent = await dash().people(date, undefined, 'absent');
+    expect(absent.every((p) => p.status === 'absent' && p.firstIn === null)).toBe(true);
+    const all = await dash().people(date);
+    const firstNonLate = all.findIndex((p) => p.status !== 'late');
+    expect(all.slice(firstNonLate).some((p) => p.status === 'late')).toBe(false);
+  });
+
+  it('top late is sorted and matches the late days', async () => {
+    const top = await dash().topLate(meta!.firstDate, meta!.lastDate, 50);
+    for (let i = 1; i < top.length; i++) expect(top[i - 1].lateDays).toBeGreaterThanOrEqual(top[i].lateDays);
+    if (top.length < 50) {
+      // Not cut off: the list holds every late day.
+      const days = await dash().days(meta!.firstDate, meta!.lastDate);
+      expect(top.reduce((a, t) => a + t.lateDays, 0)).toBe(days.reduce((a, d) => a + d.late, 0));
+    } else {
+      // Cut off at 50 (more people were late): check the first and the last against their own history.
+      for (const t of [top[0], top[top.length - 1]]) {
+        const hist = await dash().staffDays(t.staffId, meta!.firstDate, meta!.lastDate);
+        expect(hist.days.filter((d) => d.status === 'late').length).toBe(t.lateDays);
+      }
+    }
+  });
+
+  it('search ignores accents; staff history has one row per work day', async () => {
+    const all = await prisma!.staff.findMany({ select: { id: true, code: true, name: true } });
+    const someone = all[0];
+    const plain = fold(someone.name).split(' ').slice(-1)[0];
+    const found = await dash().search(plain);
+    expect(found.staff.some((s) => s.id === someone.id)).toBe(true);
+    expect((await dash().search(someone.code.toLowerCase())).staff.map((s) => s.code)).toContain(someone.code);
+    expect(await dash().search('   ')).toEqual({ staff: [], branches: [] });
+
+    const hist = await dash().staffDays(someone.id, meta!.firstDate, meta!.lastDate);
+    const days = await dash().days(meta!.firstDate, meta!.lastDate);
+    expect(hist.days).toHaveLength(days.length);
+  });
+
+  const expectedPath = '../../packages/seed/out/expected.json';
+  it.skipIf(process.env.SEED_CHECK !== '1' || !existsSync(expectedPath))('matches the seed answer key (SEED_CHECK=1)', async () => {
+    const exp = JSON.parse(readFileSync(expectedPath, 'utf8')) as {
+      files: Record<string, { truth: { date: string; status: string; early: boolean; missingOut: boolean }[] }>;
+    };
+    const truth = Object.values(exp.files).flatMap((f) => f.truth);
+    const days = await dash().days(meta!.firstDate, meta!.lastDate);
+    for (const d of days) {
+      const t = truth.filter((x) => x.date === d.date);
+      expect({ date: d.date, late: d.late, absent: d.absent, early: d.early, mo: d.missingOut }).toEqual({
+        date: d.date,
+        late: t.filter((x) => x.status === 'late').length,
+        absent: t.filter((x) => x.status === 'absent').length,
+        early: t.filter((x) => x.early).length,
+        mo: t.filter((x) => x.missingOut).length,
+      });
+    }
+  });
+});

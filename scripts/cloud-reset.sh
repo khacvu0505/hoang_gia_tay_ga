@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Puts a HOSTED demo database (e.g. Railway Postgres) back to the starting state, like demo-reset.sh does locally:
+#   - empties every table, ids restart at 1
+#   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
+#   - uploads the 2-week file through the hosted API (this also builds the summary)
+# The 1-day file (2026-12-21) is NOT uploaded.
+#
+# Needs: Docker (psql runs in a postgres:16 container, nothing to install), the tables already created by the API's
+# migrations (first deploy), and:
+#   CLOUD_DATABASE_URL  the PUBLIC connection URL of the hosted Postgres (Railway → Postgres → Connect → Public URL)
+#   CLOUD_API_URL       the hosted API, e.g. https://hoanggia-api.up.railway.app
+#
+# Usage:  CLOUD_DATABASE_URL=... CLOUD_API_URL=... scripts/cloud-reset.sh --dry-run   (prints, changes nothing)
+#         CLOUD_DATABASE_URL=... CLOUD_API_URL=... scripts/cloud-reset.sh             (asks you to type the DB host)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="$ROOT/packages/seed/out"
+MAIN_CSV="$OUT/attendance_2026-12-07_2026-12-19.csv"
+
+DRY=0
+for a in "$@"; do
+  case "$a" in
+    --dry-run) DRY=1 ;;
+    *) echo "Unknown option: $a" >&2; exit 2 ;;
+  esac
+done
+
+: "${CLOUD_DATABASE_URL:?Set CLOUD_DATABASE_URL (hosted Postgres public URL)}"
+: "${CLOUD_API_URL:?Set CLOUD_API_URL (hosted API base URL)}"
+CLOUD_API_URL="${CLOUD_API_URL%/}"
+
+# Host part only, for the confirmation and the log (never print the password).
+DB_HOST="$(printf '%s' "$CLOUD_DATABASE_URL" | sed -E 's#^[a-z]+://[^@]*@([^/:?]+).*#\1#')"
+case "$DB_HOST" in
+  localhost|127.0.0.1|hoanggia-db) echo "This is for a HOSTED database. For the local one use: pnpm demo:reset" >&2; exit 1 ;;
+esac
+
+psql_cloud() { docker run --rm -i postgres:16 psql "$CLOUD_DATABASE_URL" -v ON_ERROR_STOP=1 -q "$@"; }
+
+WIPE_SQL='BEGIN;
+TRUNCATE mart.daily_attendance, mart.daily_branch;
+TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.staff, core.branch RESTART IDENTITY CASCADE;
+COMMIT;'
+
+echo "== Cloud demo reset =="
+echo "   database host: $DB_HOST"
+echo "   API:           $CLOUD_API_URL"
+
+echo "1/4 Generate fake data files (local files only)"
+if [ "$DRY" = 1 ]; then echo "    (dry run) node packages/seed/src/cli.ts"; else (cd "$ROOT/packages/seed" && node src/cli.ts | sed 's/^/    /'); fi
+
+if [ "$DRY" = 1 ]; then
+  echo "2/4 (dry run) would run on $DB_HOST:"
+  echo "$WIPE_SQL" | sed 's/^/    /'
+  echo "3/4 (dry run) would load $OUT/seed.sql (22 branches, 152 staff, rule 07:30)"
+  echo "4/4 (dry run) would POST $MAIN_CSV to $CLOUD_API_URL/uploads"
+  echo "Dry run: nothing was changed."
+  exit 0
+fi
+
+# The API must answer before anything is deleted.
+curl -sf -o /dev/null "$CLOUD_API_URL/rules" || { echo "API does not answer at $CLOUD_API_URL/rules. Nothing changed." >&2; exit 1; }
+
+echo
+echo "This DELETES all data in the HOSTED database at $DB_HOST for everyone who uses the team link."
+read -r -p "Type the database host ($DB_HOST) to continue: " answer
+[ "$answer" = "$DB_HOST" ] || { echo "Cancelled. Nothing changed."; exit 1; }
+
+echo "2/4 Empty all tables"
+echo "$WIPE_SQL" | psql_cloud
+
+echo "3/4 Load branches, staff, default rule"
+psql_cloud < "$OUT/seed.sql"
+
+echo "4/4 Upload the 2-week file"
+RES="$(curl -s -F "file=@$MAIN_CSV" "$CLOUD_API_URL/uploads")"
+echo "    $RES"
+case "$RES" in
+  *'"inserted":3530'*'"errors":177'*) echo "    OK: 3530 punches, 177 error rows (as expected)" ;;
+  *) echo "    WARNING: result is not the expected 3530 / 177. Check the API logs." >&2 ;;
+esac
+
+echo
+echo "== Now in the hosted database =="
+psql_cloud -tA -F ' | ' -c "
+  SELECT 'branches', count(*) FROM core.branch UNION ALL
+  SELECT 'staff', count(*) FROM core.staff UNION ALL
+  SELECT 'rules', count(*) FROM core.rule UNION ALL
+  SELECT 'files', count(*) FROM raw.upload_file UNION ALL
+  SELECT 'punches', count(*) FROM core.punch UNION ALL
+  SELECT 'open errors', count(*) FROM core.ingest_error WHERE status = 'open' UNION ALL
+  SELECT 'summary rows', count(*) FROM mart.daily_attendance" | sed 's/^/    /'
+echo "Expected: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824."

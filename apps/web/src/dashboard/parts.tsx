@@ -1,0 +1,86 @@
+// Small pieces shared by Tổng quan (company) and Chấm công.
+import type { ReactNode } from 'react';
+import { Card, Space, Tag, theme, Typography } from 'antd';
+import { go } from '../App';
+import { StaffLink } from '../search/staffLink';
+import type { Attention } from './attendanceDay';
+import type { Kpi, KpiContext } from './kpis';
+import { attendanceNote } from './workdays';
+
+/** The line under the header: why the newest attendance day is not today (orange = late, grey = normal). */
+export function AttendanceNoteLine({ lastDate, daysOff }: { lastDate?: string | null; daysOff?: number[] }) {
+  const { token } = theme.useToken();
+  if (!lastDate) return null;
+  // Real today in Vietnam, not the computer's own time zone.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  const note = attendanceNote(lastDate, today, daysOff);
+  if (!note) return null;
+  return (
+    <div style={{ marginTop: 4, fontSize: 13, color: note.tone === 'warning' ? token.colorWarningText : token.colorTextSecondary }}>
+      ⓘ {note.text}
+      {note.upload && (
+        <>
+          {' '}
+          <a onClick={() => go('upload')}>Tải file lên ›</a>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function greeting() {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
+  return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+}
+
+/** One number card. No day-to-day comparison: ±2 people is normal noise; the 14-day chart shows the trend. */
+export function KpiCard({ kpi, ctx }: { kpi: Kpi; ctx: KpiContext }) {
+  const { token } = theme.useToken();
+  return (
+    <Card size="small" style={{ height: '100%' }}>
+      <Typography.Text type="secondary" style={{ fontSize: 12, letterSpacing: 0.4 }}>
+        {kpi.title.toUpperCase()}
+      </Typography.Text>
+      <div style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.3, color: token.colorText }}>{kpi.value(ctx)}</div>
+      {kpi.sub && (
+        <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+          {kpi.sub(ctx)}
+        </Typography.Text>
+      )}
+    </Card>
+  );
+}
+
+/** Plain list rows with a thin line between them (antd List is deprecated in 6.6+). */
+export function Rows({ children }: { children: ReactNode }) {
+  return <div>{children}</div>;
+}
+
+export function RowItem({ children }: { children: ReactNode }) {
+  const { token } = theme.useToken();
+  return <div style={{ padding: '8px 0', borderBottom: `1px solid ${token.colorBorderSecondary}` }}>{children}</div>;
+}
+
+export function AttentionList({ items }: { items: Attention[] }) {
+  if (items.length === 0) return <Typography.Text type="secondary">Không có gì cần chú ý.</Typography.Text>;
+  return (
+    <Rows>
+      {items.map((a) => (
+        <RowItem key={a.key}>
+          <Space align="start">
+            <Tag color={a.tagColor ?? 'warning'}>⚠ {a.tag}</Tag>
+            <span>
+              {a.staff && <StaffLink id={a.staff.id}>{a.staff.label}</StaffLink>}
+              {a.text}
+              {(a.toErrors || a.open) && (
+                <a style={{ marginLeft: 8 }} onClick={a.open ?? (() => go('errors'))}>
+                  Xem
+                </a>
+              )}
+            </span>
+          </Space>
+        </RowItem>
+      ))}
+    </Rows>
+  );
+}
