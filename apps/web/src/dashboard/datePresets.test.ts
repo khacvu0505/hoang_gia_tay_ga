@@ -64,11 +64,9 @@ describe('rule start presets', () => {
   });
 });
 
-describe('dayPresets with days off', () => {
-  it('drops a choice that lands on a day off (Monday 21/12 → "1 ngày trước" is Sunday)', () => {
-    const labels = (off: number[]) => dayPresets({ firstDate: '2026-12-07', lastDate: '2026-12-21' }, off).map((p) => p.label);
-    expect(labels([])).toContain('1 ngày trước');
-    expect(labels([0])).not.toContain('1 ngày trước');
-    expect(labels([0])).toContain('2 ngày trước');
+describe('dayPresets', () => {
+  it('a Sunday is offered like any other day (Monday 21/12 → "1 ngày trước" is Sunday 20/12)', () => {
+    const p = dayPresets({ firstDate: '2026-12-07', lastDate: '2026-12-21' });
+    expect(p.find((x) => x.label === '1 ngày trước')!.value.format('YYYY-MM-DD')).toBe('2026-12-20');
   });
 });

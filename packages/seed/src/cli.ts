@@ -1,5 +1,5 @@
 // Writes the demo files into packages/seed/out/. Never touches the database.
-// Usage: pnpm --filter @hoanggia/seed gen [--seed 42] [--from 2026-12-07] [--days 13] [--bad 0.05]
+// Usage: pnpm --filter @hoanggia/seed gen [--seed 42] [--from 2026-12-07] [--days 14] [--bad 0.05]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,7 @@ const { values } = parseArgs({
   options: {
     seed: { type: 'string', default: '42' },
     from: { type: 'string', default: '2026-12-07' },
-    days: { type: 'string', default: '13' },
+    days: { type: 'string', default: '14' },
     bad: { type: 'string', default: '0.05' },
   },
 });
@@ -20,7 +20,7 @@ const base: Options = {
   from: values.from,
   days: Number(values.days),
   badRate: Number(values.bad),
-  daysOff: [0], // Sunday off: a guess, to confirm with the client.
+  daysOff: [], // Shops open every day (client, 20/12); holidays/Tết are simply days without data.
 };
 for (const [k, v] of Object.entries({ seed: base.seed, days: base.days, bad: base.badRate })) {
   if (!Number.isFinite(v)) throw new Error(`--${k} must be a number`);
@@ -33,8 +33,8 @@ const main = generate(base);
 const lastDay = main.truth.at(-1)?.date ?? base.from;
 const mainName = `attendance_${base.from}_${lastDay}.csv`;
 
-// A one-day file for the "upload the next day" step of the demo (same staff, new punches).
-const nextFrom = new Date(Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000 * 2).toISOString().slice(0, 10);
+// A one-day file for the "upload the next day" step of the demo (same staff, new punches): the day after the last.
+const nextFrom = new Date(Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const next = generate({ ...base, seed: base.seed + 1, from: nextFrom, days: 1 });
 const nextName = `attendance_${nextFrom}.csv`;
 

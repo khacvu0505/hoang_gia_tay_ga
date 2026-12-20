@@ -31,6 +31,7 @@ export function SalesChart({
   const colors = dark ? DARK : LIGHT;
   const { axis, tooltip, legend } = useChartText();
   return (
+    <>
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} margin={{ top: 20, right: 16, bottom: 0, left: 0 }} barCategoryGap="20%">
         <CartesianGrid stroke={token.colorBorderSecondary} vertical={false} />
@@ -78,11 +79,20 @@ export function SalesChart({
             stroke={token.colorText}
             strokeDasharray="6 4"
             strokeWidth={1.5}
-            label={{ value: `Cần ~${money(perDayTarget)}/ngày`, position: 'insideTopLeft', fill: token.colorText, fontSize: 12, dy: -16 }}
           />
         ) : null}
       </BarChart>
     </ResponsiveContainer>
+    {/* The dashed line's meaning sits under the chart, not inside it: a label in the plot runs over the bars. */}
+    {perDayTarget ? (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, fontSize: 12, color: token.colorTextSecondary }}>
+        <svg width="22" height="6" aria-hidden>
+          <line x1="0" y1="3" x2="22" y2="3" stroke={token.colorText} strokeWidth="1.5" strokeDasharray="6 4" />
+        </svg>
+        KPI chia đều: cần <b style={{ color: token.colorText }}>{money(perDayTarget)}</b> mỗi ngày
+      </div>
+    ) : null}
+    </>
   );
 }
 

@@ -10,10 +10,12 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 ## 0. Chuẩn bị (30 phút trước)
 
+> **20/12: dữ liệu giả mới** (cửa hàng mở cả tuần, có Chủ nhật; file chính 07/12–20/12). Số bên dưới đã đọc lại sau `pnpm demo:reset` ngày 20/12.
+
 1. `pnpm db:up` (bật Postgres).
 2. Terminal 1: `cd apps/api && pnpm start:dev` — đợi dòng "Nest application successfully started".
 3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. Kỳ vọng cuối cùng:
-   `branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824`.
+   `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128`.
 4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173`.
 5. Trên trình duyệt: **Chấm công → Chỉnh bố cục → Về mặc định → Lưu**. Vào **Chỉ tiêu KPI**: tháng nào có chấm màu trên lịch chọn tháng thì **Mở lại để sửa** (nếu đã chốt) → **Bỏ sửa đổi tháng này**; tab **Mức mặc định** → **Đưa tất cả về số gợi ý** (nếu bật) — phải còn tổng **8,57 tỷ**, chữ "Chưa cập nhật lần nào" chỉ có khi trình duyệt sạch. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
    **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
@@ -29,16 +31,16 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 ---
 
-## 2. Tổng quan công ty → Chấm công — ngày 19/12 (5 phút)
+## 2. Tổng quan công ty → Chấm công — ngày 20/12 (5 phút)
 
-Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm công mới nhất 19/12/2026 · Bán hàng (mẫu): hôm nay, đến hh:mm** — chấm công theo file đã tải, bán hàng theo giờ thật. Dòng nhỏ bên dưới nói vì sao chưa phải hôm nay. Họp **22/12 (Thứ 3)**, trước khi tải file: **cam** "Chưa có file chấm công ngày 21/12 (Thứ 2) — 19/12 là ngày mới nhất đã tải" (Chủ nhật 20/12 là ngày nghỉ nên không bị coi là thiếu). Nói: "Hệ thống biết ngày nghỉ, chỉ nhắc ngày làm việc bị thiếu file." Sau khi tải file 21/12 ở phần 3: dòng **xám** "Hôm nay 22/12 chưa có file chấm công (thường tải sau giờ tan ca)".
+Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm công mới nhất 20/12/2026 · Bán hàng (mẫu): hôm nay, đến hh:mm** — chấm công theo file đã tải, bán hàng theo giờ thật. Dòng nhỏ (xám) bên dưới nói ngày nào chưa có dữ liệu. Họp **22/12**, trước khi tải file: "21/12/2026 không có dữ liệu chấm công — đang xem 20/12, ngày mới nhất." (họp 23/12: "21/12–22/12 không có dữ liệu…"). Nói: "Cửa hàng mở cả tuần; ngày nào không có dữ liệu (chưa gửi file, hay lễ Tết) thì ghi rõ là không có dữ liệu, không tính cả công ty vắng." Sau khi tải file 21/12 ở phần 3: "Hôm nay 22/12 chưa có dữ liệu chấm công — đang xem 21/12, ngày mới nhất."
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
 | Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; 3 nhóm **Vận hành / Dữ liệu / Thiết lập**; Kinh doanh và Chỉ tiêu KPI có trang (số giả, ghi rõ trong trang); mục mờ **"Sắp có"** = chưa làm (Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh, nhân sự, Thông báo, Người dùng); thu gọn menu: rê chuột vào thanh bên → biểu tượng nhỏ cạnh logo (hoặc **⌘B / Ctrl+B**); khi thu gọn, rê vào ô **HG** đỏ để mở lại |
-| Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 19/12/2026, giờ tải file; Bán hàng (KiotViet) và Báo cáo chi nhánh: **Chưa kết nối** |
-| Cần chú ý | Giống trang Chấm công (cùng một cách tính): NV019 trễ 4 lần, NV050 3 lần, NV035 3 lần, 177 dòng lỗi |
-| Khối **Chấm công** | 4 thẻ: Có mặt 147/152, Đi trễ 14, Vắng 5, Về sớm 8 |
+| Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Bán hàng (KiotViet) và Báo cáo chi nhánh: **Chưa kết nối** |
+| Cần chú ý | Giống trang Chấm công (cùng một cách tính): 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 206 dòng lỗi |
+| Khối **Chấm công** | 4 thẻ: Có mặt 146/152, Đi trễ 10, Vắng 6, Về sớm 10 |
 | Khối **Kinh doanh** (viền đứt) | "Chưa kết nối KiotViet…" — không có số |
 
 > Nói: "Đây là trang anh/chị mở từ tin nhắn buổi sáng: mọi bộ phận trên một trang. Hôm nay mới có chấm công; kinh doanh
@@ -48,12 +50,12 @@ Bấm **Xem chi tiết →** ở khối Chấm công (hoặc **Chấm công** tr
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Thẻ số | Có mặt **147/152** (97% nhân viên), Đi trễ **14** (10% số người có mặt), Vắng **5**, Về sớm **8**, Thiếu giờ ra **4**. Không so với hôm trước (±2 người là dao động bình thường) — xu hướng xem ở biểu đồ 14 ngày. |
-| Cần chú ý | **NV019 Võ Hữu Châu (CN03): trễ 4 lần** trong 7 ngày (94 phút); **NV050 Võ Thanh Tâm (CN07): 3 lần**; **NV035 Lê Gia Nam (CN05): 3 lần**; **177 dòng lỗi** chưa xử lý |
-| Theo chi nhánh | Cả **22 chi nhánh Đã nhận**, tên dạng "Tay Ga Hoàng Gia · 135 Nguyễn Chí Thanh"; **CN09** có 3 người trễ |
-| Bấm tên **NV019 Võ Hữu Châu** trong "Cần chú ý" | Mở lịch sử: 07/12 → 19/12 (12 ngày làm), **trễ 6 lần, tổng 133 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý") |
+| Thẻ số | Có mặt **146/152**, Đi trễ **10**, Vắng **6**, Về sớm **10**, Thiếu giờ ra **4**. Không so với hôm trước (±2 người là dao động bình thường) — xu hướng xem ở biểu đồ 14 ngày. |
+| Cần chú ý | **NV019 Võ Hữu Châu (CN03)**, **NV110 Hoàng Thanh Châu (CN15)**, **NV151 Đỗ Thanh Khoa (CN22)**: trễ **4 lần** trong 7 ngày (NV019: 111 phút); 5 người trễ 3 lần (NV125, NV150, NV050, NV022, NV035); **206 dòng lỗi** chưa xử lý |
+| Theo chi nhánh | Cả **22 chi nhánh Đã nhận**, tên dạng "Tay Ga Hoàng Gia · 135 Nguyễn Chí Thanh"; nhiều trễ nhất **CN02, CN18, CN22** (mỗi nơi 2 người) |
+| Bấm tên **NV019 Võ Hữu Châu** trong "Cần chú ý" | Mở lịch sử: 07/12 → 20/12 (14 ngày làm), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý") |
 | Bấm dòng **CN03** | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
-| Theo thời gian | Biểu đồ trễ/vắng 07/12 → 19/12 (tổng 172 lượt trễ, 50 lượt vắng); "Trễ nhiều nhất": NV019 **6 lần** (133 phút), NV050 6 lần (118 phút). Bấm **Tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
+| Theo thời gian | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng); "Trễ nhiều nhất": NV019 **7 lần** (171 phút), NV050 7 lần (136 phút), NV151 7 lần (134 phút). Bấm **Tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
 | Nút **Bảng** | Cùng số liệu dạng bảng |
 
 > Nói: "Sáng 08:30 anh/chị sẽ nhận đúng phần **Cần chú ý** này qua Zalo; bấm link sẽ mở trang Tổng quan."
@@ -92,7 +94,7 @@ Mở **Tải file lên** (tab **Chấm công**; tab Bán hàng và Báo cáo chi
 ## 4. Lỗi dữ liệu (2 phút)
 
 Trong ngăn chi tiết file #2, bấm **Xem và sửa ›** → trang **Lỗi dữ liệu** chỉ hiện 15 dòng của file này
-(toàn bộ có **192** dòng chưa xử lý: 177 + 15; tab **Chấm công (192)**, 2 tab nguồn khác mờ "Sắp có").
+(toàn bộ có **221** dòng chưa xử lý: 206 + 15; tab **Chấm công (221)**, 2 tab nguồn khác mờ "Sắp có").
 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
@@ -117,10 +119,10 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
 | Đổi "Trễ nếu vào sau" thành **07:20**, Từ ngày **07/12/2026** | Câu ví dụ: "Vào lúc 07:20 vẫn đúng giờ; vào 07:26 là trễ 6 phút…" |
-| **Xem trước** | Lượt đi trễ **192 → 571 (+379)**, tổng phút trễ **4350 → 8166**, về sớm (70) và vắng (55) không đổi |
+| **Xem trước** | Sau khi tải 21/12: lượt đi trễ **217 → ?**, về sớm (**85**) và vắng (**65**) không đổi. Số "sau" đọc trên màn hình (chưa đo được vì cần tải file 21/12); riêng 07/12–20/12 là 197 → 597 (+400), phút trễ 4419 → 8368 |
 | **Lưu và tính lại** → xác nhận | "Đã lưu. Đã tính lại từ 07/12/2026 đến 21/12/2026." |
 | Mở **Chấm công** → Theo thời gian | Đường "Trễ" cao hẳn lên |
-| Về **Quy tắc chấm công**: Lịch sử có 2 dòng (01/01 → 06/12 "Cũ", 07/12 "Đang dùng"). Đặt lại **07:30**, cùng ngày **07/12/2026** → Lưu | Sửa đè phiên bản 07/12, số trở về như cũ (192 lượt trễ) |
+| Về **Quy tắc chấm công**: Lịch sử có 2 dòng (01/01 → 06/12 "Cũ", 07/12 "Đang dùng"). Đặt lại **07:30**, cùng ngày **07/12/2026** → Lưu | Sửa đè phiên bản 07/12, số trở về như cũ (217 lượt trễ) |
 | Thử **Ân hạn = 5 phút** (chỉ Xem trước) | Câu ví dụ: "Vào lúc 07:35 vẫn đúng giờ; vào 07:41 là trễ 11 phút (tính từ 07:30…)" |
 
 > Nói: "Đổi quy tắc chỉ áp dụng từ ngày chọn; các ngày trước giữ quy tắc cũ, nên báo cáo cũ không bị thay đổi âm thầm."
@@ -129,7 +131,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 - Tính trễ từ **07:30** hay giờ khác? Có **ân hạn** không, mấy phút?
 - Có ân hạn thì phút trễ tính **từ 07:30** hay **từ lúc hết ân hạn**? (Hiện đang tính từ 07:30.)
 - Giờ về sớm **17:30** đúng không? Mỗi chi nhánh có giờ khác nhau không?
-- Có **ca làm**, nhân viên **bán thời gian**, **ngày lễ**, **nghỉ phép** không? **Chủ nhật** có nghỉ không? (Hiện đang coi Chủ nhật nghỉ.)
+- Có **ca làm**, nhân viên **bán thời gian**, **nghỉ phép** không? Nhân viên có **nghỉ luân phiên** (mỗi người 1 ngày/tuần) không? (Đã biết: cửa hàng mở cả tuần, chỉ nghỉ lễ/Tết; ngày cả công ty không ai chấm thì ghi "không có dữ liệu".)
 - Nhân viên chấm ở chi nhánh khác thì dùng quy tắc của chi nhánh gốc hay chi nhánh nơi chấm? (Hiện: chi nhánh gốc.)
 - Quên chấm vào, chỉ có giờ ra thì tính sao? (Hiện: tính có mặt, đúng giờ.)
 
@@ -140,8 +142,8 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
 | Bấm ô tìm kiếm (hoặc ⌘K / Ctrl K), gõ **`chau`** (không dấu) | Ra 10 người tên Châu, **NV019 Võ Hữu Châu** đứng đầu |
-| Enter | Mở lịch sử **NV019** (người trong "Cần chú ý"): 08/12 → 21/12, 12 ngày làm, **trễ 6 lần, tổng 133 phút**; 21/12 vào 06:54, đúng giờ |
-| (Nếu khách hỏi) gõ **`nguyễn văn`** có dấu hoặc không dấu | Ra 3 người; **NV010 Nguyễn Văn Nam**: 12 ngày làm, 0 lần trễ — nhân viên mẫu mực |
+| Enter | Mở lịch sử **NV019** (người trong "Cần chú ý"): 08/12 → 21/12, 14 ngày làm, **trễ 7 lần, tổng 171 phút**; 21/12 vào 06:54, đúng giờ |
+| (Nếu khách hỏi) gõ **`nguyễn văn`** có dấu hoặc không dấu | Ra 3 người; **NV010 Nguyễn Văn Nam**: 14 ngày làm, 0 lần trễ — nhân viên mẫu mực |
 | Gõ **`CN03`** → Enter | Mở danh sách người của CN03 trong ngày |
 | Chấm công → **Chỉnh bố cục** → bật "Lỗi dữ liệu chưa xử lý", **kéo** ⠿ lên đầu → Lưu | Thẻ "Lỗi dữ liệu chưa xử lý: **190**" đứng đầu; tải lại trang vẫn giữ |
 | Bấm biểu tượng giao diện (góc phải trên) → **Tối**, rồi **Sáng** | Đổi giao diện; "Theo thiết bị" là mặc định |
@@ -161,7 +163,8 @@ Màn xem trước báo cáo **chưa làm** trong bản này. Đọc mẫu dướ
 • Có mặt: 147/152 · Đi trễ: 20 · Vắng: 5
 • Trễ nhiều nhất: NV128 Hoàng Hữu Quân (CN18) và NV146 Đặng Quốc Trung (CN21) – trễ 40 phút;
   NV047 Đỗ Thị Lan (CN06) – 37 phút; và 17 người khác
-• Cần chú ý (trễ 3 lần trong 7 ngày): NV019 (CN03), NV035 (CN05), NV124 (CN18)
+• Cần chú ý (trễ ≥ 3 lần trong 7 ngày): NV110 (CN15), NV151 (CN22) – 4 lần;
+  NV019 (CN03), NV150 (CN22), NV050 (CN07), NV022 (CN03), NV035 (CN05), NV124 (CN18) – 3 lần
 • Chi nhánh chưa gửi dữ liệu: không có (22/22)
 Xem chi tiết: <link trang Tổng quan>
 ```
@@ -235,7 +238,7 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | 8 | Ai xử lý dòng lỗi? Danh sách nhân viên lấy từ đâu? | |
 | 9 | Giờ tính trễ, ân hạn, phút trễ tính từ đâu? | |
 | 10 | Giờ về sớm; khác nhau theo chi nhánh? | |
-| 11 | Ca làm, bán thời gian, ngày lễ, nghỉ phép, Chủ nhật? | |
+| 11 | Ca làm, bán thời gian, ngày lễ, nghỉ phép, Chủ nhật? | Mở cả tuần, chỉ nghỉ lễ/Tết (20/12). Còn hỏi: nhân viên có nghỉ luân phiên không? |
 | 12 | Quên chấm vào (chỉ có giờ ra) tính sao? | |
 | 13 | Nội dung tin 08:30 / 20:30 ổn không? Giờ gửi? | |
 | 14 | Kênh gửi (Zalo OA / nhóm / email), ai nhận? | |

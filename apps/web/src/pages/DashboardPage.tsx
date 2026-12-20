@@ -22,7 +22,6 @@ import {
 import { AttendanceNoteLine, AttentionList, KpiCard, RowItem, Rows } from '../dashboard/parts';
 import { dayPresets, rangePresets } from '../dashboard/datePresets';
 import { loadLayout, saveLayout } from '../dashboard/kpiLayout';
-import { daysOffLabel, isDayOff, WEEKDAY } from '../dashboard/workdays';
 import { MIN_WEEKS, trendPoints } from '../dashboard/trend';
 // The layout popup (with the drag library) downloads the first time it is opened.
 const KpiLayoutModal = lazy(() => import('../dashboard/KpiLayoutModal').then((m) => ({ default: m.KpiLayoutModal })));
@@ -155,10 +154,10 @@ export function DashboardPage() {
     return () => window.removeEventListener('hashchange', openFromHash);
   }, [branches]);
 
-  // Week view needs MIN_WEEKS weeks WITH data (a range touching a Sunday-only week still has one point).
-  const weekOk = useMemo(() => trendPoints(trend, 'week', meta?.daysOff).length >= MIN_WEEKS, [trend, meta?.daysOff]);
+  // Week view needs MIN_WEEKS weeks WITH data.
+  const weekOk = useMemo(() => trendPoints(trend, 'week').length >= MIN_WEEKS, [trend]);
   const shownGrain = grain === 'week' && weekOk ? 'week' : 'day';
-  const trendData: TrendPoint[] = useMemo(() => trendPoints(trend, shownGrain, meta?.daysOff), [trend, shownGrain, meta?.daysOff]);
+  const trendData: TrendPoint[] = useMemo(() => trendPoints(trend, shownGrain), [trend, shownGrain]);
   const rangeLabel = range ? `${dayjs(range[0]).format('DD/MM')}–${dayjs(range[1]).format('DD/MM')}` : '';
 
   if (meta === undefined && !err) return <Spin style={{ display: 'block', margin: '80px auto' }} />;
@@ -213,40 +212,21 @@ export function DashboardPage() {
               <a onClick={() => setDate(meta.lastDate)}>← Về ngày mới nhất ({fmt(meta.lastDate)})</a>
             </div>
           ) : (
-            <AttendanceNoteLine lastDate={meta?.lastDate} daysOff={meta?.daysOff} />
+            <AttendanceNoteLine lastDate={meta?.lastDate} />
           )}
         </div>
         <DatePicker
           allowClear={false}
           value={date ? dayjs(date) : null}
           format="DD/MM/YYYY"
-          // Days off are greyed: the summary skips them, so there is nothing to show.
-          disabledDate={(d: Dayjs) => disabledDate(d) || isDayOff(d, meta?.daysOff)}
-          cellRender={(cur, info) =>
-            info.type === 'date' && isDayOff(cur as Dayjs, meta?.daysOff) ? (
-              <div className="ant-picker-cell-inner" title="Ngày nghỉ">
-                {(cur as Dayjs).date()}
-              </div>
-            ) : (
-              info.originNode
-            )
-          }
-          renderExtraFooter={
-            meta?.daysOff?.length
-              ? () => (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    Ngày mờ: ngày nghỉ ({daysOffLabel(meta.daysOff)}) hoặc chưa có dữ liệu
-                  </Typography.Text>
-                )
-              : undefined
-          }
-          presets={meta ? dayPresets(meta, meta.daysOff) : undefined}
+          disabledDate={disabledDate}
+          presets={meta ? dayPresets(meta) : undefined}
           onChange={(d) => d && setDate(d.format(D))}
         />
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: -8 }}>
-        <Typography.Text type="secondary">So với ngày làm việc trước</Typography.Text>
+        <Typography.Text type="secondary">Số liệu ngày <b>{date ? fmt(date) : '—'}</b></Typography.Text>
         <Button
           size="small"
           onClick={() => {
@@ -282,11 +262,7 @@ export function DashboardPage() {
               <Col span={24}>
                 <Card size="small">
                   <Empty
-                    description={
-                      date && isDayOff(date, meta?.daysOff)
-                        ? `${WEEKDAY[dayjs(date).day()]} ${fmt(date)} là ngày nghỉ — không tính chấm công.`
-                        : 'Ngày này không có số liệu.'
-                    }
+                    description={`Ngày ${date ? fmt(date) : ''} không có dữ liệu.`}
                   />
                 </Card>
               </Col>
@@ -437,7 +413,7 @@ export function DashboardPage() {
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {shownGrain === 'day'
                       ? 'Số người đi trễ / vắng mỗi ngày, tất cả chi nhánh'
-                      : 'Trung bình số người đi trễ / vắng mỗi ngày làm việc trong tuần, tất cả chi nhánh'}
+                      : 'Trung bình số người đi trễ / vắng mỗi ngày có dữ liệu trong tuần, tất cả chi nhánh'}
                   </Typography.Text>
                   <div style={{ flex: 1, minHeight: 280 }}>
                     <Suspense fallback={<Spin style={{ display: 'block', margin: '100px auto' }} />}>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_RULE, generate, toCsv, toSeedSql, workDays, type Options } from '../src/generate.ts';
 
-const opts: Options = { seed: 42, from: '2026-12-07', days: 13, badRate: 0.05, daysOff: [0] };
+const opts: Options = { seed: 42, from: '2026-12-07', days: 14, badRate: 0.05, daysOff: [] };
 const TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 
 test('same seed gives the same files', () => {
@@ -22,10 +22,11 @@ test('22 branches (CN01–CN22), 5–9 staff each, unique codes', () => {
   }
 });
 
-test('Sundays are skipped: 13 days from Mon 2026-12-07 = 12 work days', () => {
-  const days = workDays('2026-12-07', 13, [0]);
-  assert.equal(days.length, 12);
-  assert.ok(!days.includes('2026-12-13'));
+test('no days off: 14 days from Mon 2026-12-07 include both Sundays; a day off is still skipped when asked', () => {
+  const days = workDays('2026-12-07', 14, []);
+  assert.equal(days.length, 14);
+  assert.ok(days.includes('2026-12-13') && days.at(-1) === '2026-12-20');
+  assert.equal(workDays('2026-12-07', 14, [0]).length, 12);
   assert.throws(() => workDays('not-a-date', 1, []));
 });
 

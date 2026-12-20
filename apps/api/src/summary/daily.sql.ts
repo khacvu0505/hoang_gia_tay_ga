@@ -5,10 +5,7 @@ import { Prisma } from '../generated/prisma/client.js';
 
 export const TZ = 'Asia/Ho_Chi_Minh';
 
-/** Sunday off. A guess until the client confirms work days, shifts and holidays. */
-export const DEFAULT_DAYS_OFF = [0];
-
-export type Range = { from: string; to: string; daysOff: number[] };
+export type Range = { from: string; to: string };
 
 export type Sources = { staff: Prisma.Sql; branch: Prisma.Sql; punch: Prisma.Sql; rule: Prisma.Sql };
 
@@ -26,7 +23,9 @@ export const TABLE_SOURCES: Sources = {
  * - late: first "in" is after late_after + grace (07:30:00 sharp is on time). late_min counts from late_after, rounded up.
  * - early: last "out" is before early_before. early_min rounded up.
  * - missing_out: has an "in" but no "out".
- * - Days off are skipped (no rows). A day with only an "out" counts as present and on time (rare; ask the client).
+ * - Shops open every day (client, 20/12). A day with no punch at all in the whole company (Tết, a holiday, or no file
+ *   yet) gets no rows: it is "no data", not "everyone absent". No holiday list needed.
+ * - A day with only an "out" counts as present and on time (rare; ask the client).
  * Staff with no rule for a day get no row.
  */
 function ctes(r: Range, src: Sources): Prisma.Sql {
@@ -35,11 +34,6 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
   branch_src AS (${src.branch}),
   punch_src AS (${src.punch}),
   rule_src AS (${src.rule}),
-  days AS (
-    SELECT d::date AS date
-    FROM generate_series(${r.from}::date, ${r.to}::date, interval '1 day') AS d
-    WHERE NOT (extract(dow FROM d)::int = ANY(${r.daysOff}::int[]))
-  ),
   day_punch AS (
     SELECT staff_id,
            (punch_at AT TIME ZONE ${TZ})::date AS date,
@@ -49,6 +43,11 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
     WHERE punch_at >= (${r.from}::date::timestamp AT TIME ZONE ${TZ})
       AND punch_at <  ((${r.to}::date + 1)::timestamp AT TIME ZONE ${TZ})
     GROUP BY 1, 2
+  ),
+  days AS (
+    SELECT d::date AS date
+    FROM generate_series(${r.from}::date, ${r.to}::date, interval '1 day') AS d
+    WHERE EXISTS (SELECT 1 FROM day_punch p WHERE p.date = d::date)
   ),
   base AS (
     SELECT d.date, s.id AS staff_id, s.branch_id,

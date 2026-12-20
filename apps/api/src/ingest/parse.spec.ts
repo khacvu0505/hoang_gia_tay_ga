@@ -84,7 +84,7 @@ describe('checkRows: each error reason', () => {
 });
 
 describe('checkRows on the seed file matches its answer key', () => {
-  const g = generate({ seed: 42, from: '2026-12-07', days: 13, badRate: 0.05, daysOff: [0] });
+  const g = generate({ seed: 42, from: '2026-12-07', days: 14, badRate: 0.05, daysOff: [] });
   const seedLookup: Lookup = {
     staff: new Map(g.staff.map((s, i) => [s.code, { id: i + 1, branchId: g.branches.findIndex((b) => b.code === s.branchCode) + 1 }])),
     branches: new Map(g.branches.map((b, i) => [b.code, i + 1])),

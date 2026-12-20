@@ -3,7 +3,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkRange } from '../summary/summary.service.js';
-import { DEFAULT_DAYS_OFF, TZ } from '../summary/daily.sql.js';
+import { TZ } from '../summary/daily.sql.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function checkDate(d: unknown, name = 'date'): string {
@@ -36,11 +36,11 @@ export type DayRow = {
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** First and last date in the summary, and the weekdays off (0 = Sunday) the summary skips. null when empty. */
-  async meta(): Promise<{ firstDate: string; lastDate: string; daysOff: number[] } | null> {
+  /** First and last date in the summary. null when empty. */
+  async meta(): Promise<{ firstDate: string; lastDate: string } | null> {
     const [r] = await this.prisma.$queryRaw<{ first: string | null; last: string | null }[]>`
       SELECT to_char(min(date), 'YYYY-MM-DD') AS first, to_char(max(date), 'YYYY-MM-DD') AS last FROM mart.daily_branch`;
-    return r?.first && r.last ? { firstDate: r.first, lastDate: r.last, daysOff: DEFAULT_DAYS_OFF } : null;
+    return r?.first && r.last ? { firstDate: r.first, lastDate: r.last } : null;
   }
 
   async branches() {

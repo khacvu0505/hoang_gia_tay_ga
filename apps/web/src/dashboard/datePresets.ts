@@ -25,8 +25,7 @@ export function rangePresets({ firstDate, lastDate }: Bounds): RangePreset[] {
     .map(([label, start, end]) => ({ label, value: [start.isBefore(first, 'day') ? first : start, end] }));
 }
 
-/** `daysOff`: weekdays with no data (0 = Sunday); a choice landing on one is not offered. */
-export function dayPresets({ firstDate, lastDate }: Bounds, daysOff: number[] = []): DayPreset[] {
+export function dayPresets({ firstDate, lastDate }: Bounds): DayPreset[] {
   const first = dayjs(firstDate);
   const last = dayjs(lastDate);
   const raw: [string, Dayjs][] = [
@@ -36,7 +35,7 @@ export function dayPresets({ firstDate, lastDate }: Bounds, daysOff: number[] = 
     ['1 tuần trước', last.subtract(1, 'week')],
     ['1 tháng trước', last.subtract(1, 'month')],
   ];
-  return raw.filter(([, d]) => !d.isBefore(first, 'day') && !daysOff.includes(d.day())).map(([label, value]) => ({ label, value }));
+  return raw.filter(([, d]) => !d.isBefore(first, 'day')).map(([label, value]) => ({ label, value }));
 }
 
 /**

@@ -102,7 +102,7 @@ export function OverviewPage() {
         <Typography.Text type="secondary">
           Chấm công mới nhất: <b>{date ? fmt(date) : '—'}</b> · Bán hàng (mẫu): <b>hôm nay, đến {sales.nowLabel}</b>
         </Typography.Text>
-        <AttendanceNoteLine lastDate={date} daysOff={meta?.daysOff} />
+        <AttendanceNoteLine lastDate={date} />
       </div>
 
       <Row gutter={[16, 16]}>
@@ -166,7 +166,7 @@ export function OverviewPage() {
                 ))}
               </Row>
             ) : (
-              <Typography.Text type="secondary">Ngày {date ? fmt(date) : ''} không có số liệu (có thể là ngày nghỉ).</Typography.Text>
+              <Typography.Text type="secondary">Ngày {date ? fmt(date) : ''} không có dữ liệu.</Typography.Text>
             )}
           </Card>
 

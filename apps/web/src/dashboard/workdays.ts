@@ -1,40 +1,24 @@
-// Days off come from the API (/dashboard/meta → daysOff, 0 = Sunday): the summary skips them, so the web must
-// not call them "missing". Attendance arrives as files after the day ends, so the newest day is often before today.
+// The line under the Chấm công / Tổng quan header when the newest attendance day is not today. Shops open every day
+// (client, 20/12); a day without data (Tết, a holiday, a file not sent yet) just says "không có dữ liệu" — the app
+// does not try to tell which. Attendance arrives as files after the day ends, so the newest day is often yesterday.
 import dayjs from 'dayjs';
 
-export const WEEKDAY = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const dm = (d: dayjs.Dayjs) => d.format('DD/MM');
-/** "20/12 (Chủ nhật)" */
-export const dayName = (date: string | dayjs.Dayjs) => `${dm(dayjs(date))} (${WEEKDAY[dayjs(date).day()]})`;
-
-export const isDayOff = (date: string | dayjs.Dayjs, daysOff: number[] = []) => daysOff.includes(dayjs(date).day());
-
-/** Names the days off for a footer: "Chủ nhật". */
-export const daysOffLabel = (daysOff: number[] = []) => daysOff.map((d) => WEEKDAY[d]).join(', ');
-
-export type HeaderNote = { tone: 'warning' | 'info'; text: string; upload: boolean };
+const dmy = (d: dayjs.Dayjs) => d.format('DD/MM/YYYY');
 
 /**
- * The line under the Chấm công / Tổng quan header. null when the newest day is today.
- * - past working days with no file → warning (something is late)
- * - today is a day off → info, no upload link
- * - today is a working day with no file yet → info (files usually come after closing time)
+ * null when the newest day is today. Otherwise:
+ * - only today is open → "Hôm nay 20/12 chưa có dữ liệu chấm công — đang xem 19/12, ngày mới nhất."
+ * - past days without data → "20/12/2026 không có dữ liệu chấm công — …" (one day) or "20/12–21/12 không có …" (several)
  */
-export function attendanceNote(lastDate: string, today: string, daysOff: number[] = []): HeaderNote | null {
+export function attendanceNote(lastDate: string, today: string): string | null {
   const last = dayjs(lastDate);
   const now = dayjs(today);
   if (!last.isBefore(now, 'day')) return null;
-  const missing: dayjs.Dayjs[] = [];
-  for (let d = last.add(1, 'day'); d.isBefore(now, 'day'); d = d.add(1, 'day')) if (!isDayOff(d, daysOff)) missing.push(d);
-  const newest = `${dm(last)} là ngày mới nhất đã tải.`;
-  if (missing.length === 1) return { tone: 'warning', upload: true, text: `Chưa có file chấm công ngày ${dayName(missing[0])} — ${newest}` };
-  if (missing.length > 1)
-    return {
-      tone: 'warning',
-      upload: true,
-      text: `Chưa có file chấm công ${missing.length} ngày làm việc (${dm(missing[0])}–${dm(missing.at(-1)!)}) — ${newest}`,
-    };
-  if (isDayOff(now, daysOff))
-    return { tone: 'info', upload: false, text: `Hôm nay ${dayName(now)} là ngày nghỉ — đang xem ${dm(last)}, ngày làm việc gần nhất.` };
-  return { tone: 'info', upload: true, text: `Hôm nay ${dm(now)} chưa có file chấm công (thường tải sau giờ tan ca) — ${newest}` };
+  const tail = `đang xem ${dm(last)}, ngày mới nhất.`;
+  const from = last.add(1, 'day');
+  const to = now.subtract(1, 'day');
+  if (from.isAfter(to, 'day')) return `Hôm nay ${dm(now)} chưa có dữ liệu chấm công — ${tail}`;
+  if (from.isSame(to, 'day')) return `${dmy(from)} không có dữ liệu chấm công — ${tail}`;
+  return `${dm(from)}–${dm(to)} không có dữ liệu chấm công — ${tail}`;
 }

@@ -4,8 +4,7 @@ import dayjs from 'dayjs';
 import { api } from '../api';
 import type { DayRow } from './kpis';
 
-/** daysOff: weekdays the summary skips (0 = Sunday), from the API. */
-export type Meta = { firstDate: string; lastDate: string; daysOff?: number[] } | null;
+export type Meta = { firstDate: string; lastDate: string } | null;
 export type BranchDay = {
   branchId: number;
   code: string;
@@ -22,7 +21,7 @@ export type TopLate = { staffId: number; code: string; name: string; branchCode:
 type FileRow = { uploadedAt: string; errorsOpen: number };
 
 export type AttendanceDay = {
-  days14: DayRow[]; // the chosen day and the 13 before (for "so với ngày làm việc trước")
+  days14: DayRow[]; // the chosen day and the 13 before (cards read the chosen day; they show no ▲/▼ vs the day before)
   branches: BranchDay[];
   late7: TopLate[]; // late at least ATTENTION_LATE_DAYS times in the 7 days ending on the chosen day
   openErrors: number;

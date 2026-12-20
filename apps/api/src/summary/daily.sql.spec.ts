@@ -47,7 +47,7 @@ type Att = { date: Date; staff_id: number; branch_id: number; status: string; la
 type Br = { date: Date; branch_id: number; staff_total: number; present: number; late: number; absent: number; early: number; missing_out: number; source_status: string };
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-// Mon 2026-12-07 and Tue 2026-12-08; Sun 2026-12-06 is a day off. Times are +07 (Vietnam).
+// Sun 2026-12-06 (one punch), Mon 07, Tue 08; Wed 09 has no punch at all (closed, e.g. a holiday). Times are +07.
 const SRC = sources(
   [
     [1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [9, 10],
@@ -68,7 +68,7 @@ const SRC = sources(
     [8, 30, '2026-12-07 07:20:00+07', 'in'], [8, 30, '2026-12-07 17:30:00+07', 'out'],
     [8, 30, '2026-12-08 07:20:00+07', 'in'], [8, 30, '2026-12-08 17:30:00+07', 'out'],
     [1, 10, '2026-12-08 07:25:00+07', 'in'], [1, 10, '2026-12-08 17:30:00+07', 'out'],
-    [1, 10, '2026-12-06 09:00:00+07', 'in'], // Sunday: ignored
+    [1, 10, '2026-12-06 09:00:00+07', 'in'], // Sunday is a working day: counts
   ],
   [
     [null, '07:30', 0, '17:30', '2026-01-01', '2026-12-07'], // old global rule, ends on the 7th
@@ -77,7 +77,7 @@ const SRC = sources(
     [30, '07:15', 0, '17:30', '2026-12-08', null], // branch 30: own rule only from the 8th
   ],
 );
-const RANGE: Range = { from: '2026-12-06', to: '2026-12-08', daysOff: [0] };
+const RANGE: Range = { from: '2026-12-06', to: '2026-12-09' };
 
 describe.skipIf(!prisma)('daily attendance SQL (read-only, hand-checked)', () => {
   let rows: Att[];
@@ -88,9 +88,12 @@ describe.skipIf(!prisma)('daily attendance SQL (read-only, hand-checked)', () =>
   });
   afterAll(() => prisma?.$disconnect());
 
-  it('skips the day off (Sunday) even with a punch on it', () => {
-    expect(rows.some((r) => day(r.date) === '2026-12-06')).toBe(false);
-    expect(rows).toHaveLength(9 * 2);
+  it('Sunday is a normal day; a day with no punch in the whole company has no rows', () => {
+    expect(rows.filter((r) => day(r.date) === '2026-12-06')).toHaveLength(9);
+    expect(get('2026-12-06', 1)).toMatchObject({ status: 'late' }); // 09:00 vs 07:30
+    expect(get('2026-12-06', 2)).toMatchObject({ status: 'absent' });
+    expect(rows.some((r) => day(r.date) === '2026-12-09')).toBe(false);
+    expect(rows).toHaveLength(9 * 3);
   });
 
   it.each([
@@ -118,7 +121,7 @@ describe.skipIf(!prisma)('daily attendance SQL (read-only, hand-checked)', () =>
   it('per-branch totals and "missing" source', async () => {
     const br = await readOnly<Br>(branchSelect(RANGE, SRC));
     const b = (date: string, id: number) => br.find((r) => day(r.date) === date && r.branch_id === id);
-    expect(br).toHaveLength(4 * 2);
+    expect(br).toHaveLength(4 * 3); // 06, 07, 08; not 09
     expect(b('2026-12-07', 10)).toMatchObject({
       staff_total: 6, present: 5, late: 1, absent: 1, early: 1, missing_out: 1, source_status: 'received',
     });

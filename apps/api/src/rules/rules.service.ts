@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { attendanceSelect, DEFAULT_DAYS_OFF, TABLE_SOURCES, type Sources } from '../summary/daily.sql.js';
+import { attendanceSelect, TABLE_SOURCES, type Sources } from '../summary/daily.sql.js';
 import { clipRange, SummaryService } from '../summary/summary.service.js';
 
 export type RuleInput = {
@@ -115,13 +115,12 @@ export class RulesService {
     const range = clipRange(input.validFrom, '9999-12-31', await this.summary.dataRange());
     if (!range) return { range: null, now: null, after: null };
 
-    const r = { ...range, daysOff: DEFAULT_DAYS_OFF };
     const count = (src: Sources) => Prisma.sql`
       SELECT count(*) FILTER (WHERE status = 'late')::int AS late,
              count(*) FILTER (WHERE status = 'absent')::int AS absent,
              count(*) FILTER (WHERE early_min > 0)::int AS early,
              coalesce(sum(late_min), 0)::int AS "lateMin"
-      FROM (${attendanceSelect(r, src)}) a`;
+      FROM (${attendanceSelect(range, src)}) a`;
     const [now, after] = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
       const [n] = await tx.$queryRaw<Counts[]>(count(TABLE_SOURCES));

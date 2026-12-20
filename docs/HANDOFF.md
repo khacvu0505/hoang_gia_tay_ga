@@ -9,7 +9,7 @@ Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB
 
 | Module | State |
 |---|---|
-| **Chấm công** | Real slice: upload CSV → punches + error rows → daily summary (API + Postgres). 22 real branch names, 152 fake staff, 07/12–19/12/2026, Sunday off (guess). |
+| **Chấm công** | Real slice: upload CSV → punches + error rows → daily summary (API + Postgres). 22 real branch names, 152 fake staff, 07/12–20/12/2026 (every day). Shops open every day (client, 20/12); a day with no punch in the whole company = "không có dữ liệu" (Tết/holidays, no list). Plan `plans/2026-12-20-no-sunday-off.md`. |
 | **Tổng quan** | Company page: Cần chú ý (attendance + sales + KPI reminder), data status, attendance cards, sales block. |
 | **Tải file lên / Lỗi dữ liệu / Quy tắc chấm công** | Real (DB). Rules are versioned by start date. |
 | **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). |
@@ -21,7 +21,7 @@ font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#
 Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). Sidebar fold button sits next to the logo
 (shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
 
-Last checks (2026-12-20): seed 9/9, web 51/51, API 89 passed + 2 skipped, `pnpm -r lint` clean, web build OK.
+Last checks (2026-12-20, after "open every day" + user's reset): seed 9/9, web 51/51, API 91 passed + 2 skipped (+ SEED_CHECK against the reset DB), `pnpm -r lint` clean, web build OK.
 **Git:** everything pushed to `origin/master` (`ada564b`, 2026-12-20). The user commits and pushes; Claude never does.
 
 ## Steps to start (new machine)
@@ -41,7 +41,7 @@ cd apps/api && pnpm start:dev                # terminal 1: API http://localhost:
 pnpm demo:reset                              # terminal 2, repo root: loads the fake data (type RESET; needs the API up)
 cd apps/web && pnpm dev                      # terminal 3: web http://localhost:5173
 ```
-Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824.
+Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128.
 Browser-only things (KPI edits, Chấm công card layout) stay in the old browser — the demo checklist clears them anyway.
 
 Only to move data someone **changed by hand** (uploads, rule edits) — a real export:
@@ -60,11 +60,11 @@ cd apps/web && pnpm dev                     # Web  http://localhost:5173
 ```
 Checks: `pnpm -r test`, `pnpm -r lint`, `cd apps/web && pnpm build`.
 `pnpm demo:reset` **wipes and reloads the local DB** (asks to type RESET) — the user runs it, never Claude.
-Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824.
+Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128.
 
 ## Layout
 
-- `apps/api` NestJS + Prisma. Summary SQL: `src/summary/daily.sql.ts` (`DEFAULT_DAYS_OFF = [0]`). `GET /dashboard/meta` → `{firstDate, lastDate, daysOff}`.
+- `apps/api` NestJS + Prisma. Summary SQL: `src/summary/daily.sql.ts` (skips days with no punch at all). `GET /dashboard/meta` → `{firstDate, lastDate}`.
 - `apps/web` React 19 + antd 6 + Recharts + dayjs. Pages in `src/pages/`, attendance helpers in `src/dashboard/`
   (`workdays.ts`, `trend.ts`, `attendanceDay.ts`, `kpis.ts`, `parts.tsx`), sales sample in `src/sales/`
   (`sampleSales.ts`, `kpiTargets.ts`, `useSampleSales.ts`), charts in `src/charts/` (shared text: `chartText.tsx`).
@@ -77,7 +77,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, op
 
 - Attendance cards show no day-to-day ▲/▼; the 14-day chart shows trends. Kinh doanh keeps "so với hôm qua cùng giờ".
 - Sales follow the real today; attendance follows uploaded files (usually 1 day behind) — the header line explains it.
-- Days off come from the API (`daysOff`), never hard-coded in the web. Orange only for **past working days** without a file.
+- No days off and no holiday list (user, 20/12): a day without data just says "… không có dữ liệu chấm công" (grey). No "ngày nghỉ" wording.
 - Week view = average per working day; needs ≥ 2 weeks with data.
 - Main color is near-black like the website; brand red is never a button/main color (red = error). antd's auto shades
   break for black/white, so `theme.tsx` sets the primary tints by hand. Number columns (right-aligned cells) use the
@@ -89,11 +89,11 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, op
 
 ## Data traps
 
-- **Sunday off is a guess** (attendance), but the sales sample assumes shops **open on Sunday**. Ask the client (Q11).
+- Pages read the date range (`/dashboard/meta`) once when opened: after a reset (or an upload in another tab) press **F5**, else the picker still stops at the old last day.
+- If one branch is closed while others are open, its staff show **Vắng** that day; rotating days off per person would too (ask the client).
 - Sales numbers change every 5 minutes / every day → never quote fixed sales numbers in the script (KPI 8,57 tỷ is fixed).
 - KPI edits live in **this browser's localStorage** (`hg.sketch.kpiTargets.v1`, `hg.sketch.kpiDefaults.v1`, `hg.sketch.kpiApproved.v1` — old plain-date approvals still load); the
-  "Cần ~276,5 tr/ngày" line and all % follow them.
-- The days-off summary skips Sundays completely, even if someone punched (shown nowhere yet).
+  dashed line on "Doanh thu theo ngày" (key under the chart: "KPI chia đều: cần 276,5 tr mỗi ngày") and all % follow them.
 - Browser checks: Recharts labels appear only after the ~1.5 s line animation; antd card titles are uppercase via CSS
   (match the original case); SVG `<text>` has no `innerText` (use `textContent`); the "Lỗi dữ liệu chưa xử lý" card is
   off in the default layout.
@@ -112,7 +112,6 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, op
 2. User: review the new look in the browser (only Chấm công light/dark and Chỉ tiêu KPI dark were screenshotted):
    Upload page, date pickers, checkboxes in dark mode. Open: in 1440×1000 headless screenshots the sidebar background
    ends at ~910 px — not checked whether a real browser shows it.
-3. After the demo, from the client's answers: Sunday/shifts/holidays (→ `daysOff`, holidays in Quy tắc chấm công,
-   people working on a day off), opening hours, KiotViet access, KPI per branch or per seller (→ maybe rename
+3. After the demo, from the client's answers: shifts / rotating days off per person, opening hours, KiotViet access, KPI per branch or per seller (→ maybe rename
    "Chỉ tiêu doanh thu"), meaning of "Vấn đề".
 4. Next modules (Báo cáo chi nhánh, Vấn đề, Thông báo, Người dùng…) only when the user asks.

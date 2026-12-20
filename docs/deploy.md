@@ -50,7 +50,7 @@ Trình duyệt ──► Vercel (web, React)  ──fetch VITE_API_URL──► 
    ```bash
    CLOUD_DATABASE_URL='<public url>' CLOUD_API_URL='https://<api-domain>' pnpm cloud:reset
    ```
-   Kết quả mong đợi: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824.
+   Kết quả mong đợi: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128.
    Cần Docker đang chạy (psql chạy trong container `postgres:16`).
 
 ## 3. Vercel: web

@@ -39,7 +39,7 @@ export function TrendChart({ data, grain, mark }: { data: TrendPoint[]; grain: '
           cursor={{ stroke: token.colorTextQuaternary }}
           labelFormatter={(label, items) => {
             const p = items?.[0]?.payload as TrendPoint | undefined;
-            return grain === 'week' && p ? `${label} · ${p.days} ngày làm việc` : label;
+            return grain === 'week' && p ? `${label} · ${p.days} ngày có dữ liệu` : label;
           }}
           formatter={(v, name, item) => {
             if (grain === 'day') return [`${v} người`, name];

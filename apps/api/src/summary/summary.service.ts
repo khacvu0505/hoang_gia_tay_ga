@@ -7,7 +7,6 @@ import {
   attendanceSelect,
   BRANCH_COLUMNS,
   branchSelect,
-  DEFAULT_DAYS_OFF,
   TZ,
   type Range,
 } from './daily.sql.js';
@@ -65,9 +64,9 @@ export class SummaryService {
    * Rebuilds mart.daily_attendance and mart.daily_branch for [from, to] (local dates):
    * delete the range, insert it again, in one transaction. Running it twice gives the same rows.
    */
-  async rebuild(from: string, to: string, daysOff: number[] = DEFAULT_DAYS_OFF) {
+  async rebuild(from: string, to: string) {
     checkRange(from, to);
-    const r: Range = { from, to, daysOff };
+    const r: Range = { from, to };
     return this.prisma.$transaction(
       async (tx) => {
         // One rebuild at a time, so two overlapping ranges cannot interleave.

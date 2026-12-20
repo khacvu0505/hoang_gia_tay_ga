@@ -14,7 +14,7 @@ describe('fold', () => {
 });
 
 let prisma: PrismaService | undefined;
-let meta: { firstDate: string; lastDate: string; daysOff: number[] } | null = null;
+let meta: { firstDate: string; lastDate: string } | null = null;
 try {
   const url = new URL(process.env.DATABASE_URL ?? '');
   url.searchParams.set('options', '-c default_transaction_read_only=on');
@@ -30,10 +30,6 @@ try {
 describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-only)', () => {
   const dash = () => new DashboardService(prisma!);
   afterAll(() => prisma?.$disconnect());
-
-  it('meta tells the web which weekdays the summary skips', () => {
-    expect(meta!.daysOff).toEqual([0]);
-  });
 
   it('every day: totals = sum of branches = people list', async () => {
     const days = await dash().days(meta!.firstDate, meta!.lastDate);

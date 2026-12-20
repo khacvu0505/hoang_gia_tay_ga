@@ -7,23 +7,17 @@ import type { Attention } from './attendanceDay';
 import type { Kpi, KpiContext } from './kpis';
 import { attendanceNote } from './workdays';
 
-/** The line under the header: why the newest attendance day is not today (orange = late, grey = normal). */
-export function AttendanceNoteLine({ lastDate, daysOff }: { lastDate?: string | null; daysOff?: number[] }) {
+/** The line under the header: which days have no data when the newest attendance day is not today (grey). */
+export function AttendanceNoteLine({ lastDate }: { lastDate?: string | null }) {
   const { token } = theme.useToken();
   if (!lastDate) return null;
   // Real today in Vietnam, not the computer's own time zone.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
-  const note = attendanceNote(lastDate, today, daysOff);
+  const note = attendanceNote(lastDate, today);
   if (!note) return null;
   return (
-    <div style={{ marginTop: 4, fontSize: 13, color: note.tone === 'warning' ? token.colorWarningText : token.colorTextSecondary }}>
-      ⓘ {note.text}
-      {note.upload && (
-        <>
-          {' '}
-          <a onClick={() => go('upload')}>Tải file lên ›</a>
-        </>
-      )}
+    <div style={{ marginTop: 4, fontSize: 13, color: token.colorTextSecondary }}>
+      ⓘ {note} <a onClick={() => go('upload')}>Tải file lên ›</a>
     </div>
   );
 }

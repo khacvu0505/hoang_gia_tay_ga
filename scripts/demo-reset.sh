@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONTAINER="hoanggia-db"
 API_URL="${API_URL:-http://localhost:3000}"
 OUT="$ROOT/packages/seed/out"
-MAIN_CSV="$OUT/attendance_2026-12-07_2026-12-19.csv"
+MAIN_CSV="$OUT/attendance_2026-12-07_2026-12-20.csv"
 NEXT_CSV="$OUT/attendance_2026-12-21.csv"
 
 DRY=0
@@ -77,8 +77,8 @@ if curl -sf -o /dev/null "$API_URL/rules"; then
   RES="$(curl -s -F "file=@$MAIN_CSV" "$API_URL/uploads")"
   echo "    $RES"
   case "$RES" in
-    *'"inserted":3530'*'"errors":177'*) echo "    OK: 3530 punches, 177 error rows (as expected)" ;;
-    *) echo "    WARNING: result is not the expected 3530 / 177. Check the API log." >&2 ;;
+    *'"inserted":4118'*'"errors":206'*) echo "    OK: 4118 punches, 206 error rows (as expected)" ;;
+    *) echo "    WARNING: result is not the expected 4118 / 206. Check the API log." >&2 ;;
   esac
 else
   echo "    API is not running at $API_URL. Start it (cd apps/api && pnpm start:dev), then run:"
@@ -96,6 +96,6 @@ docker exec "$CONTAINER" psql -U hoanggia -d hoanggia -tA -F ' | ' -c "
   SELECT 'open errors', count(*) FROM core.ingest_error WHERE status = 'open' UNION ALL
   SELECT 'summary rows', count(*) FROM mart.daily_attendance" | sed 's/^/    /'
 echo
-echo "Expected: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824."
+echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128."
 echo "For the live upload in the demo, use: $NEXT_CSV"
 echo "In the browser: Tổng quan → Chỉnh bố cục → Về mặc định (card layout is saved per browser)."

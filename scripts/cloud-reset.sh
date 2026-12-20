@@ -16,7 +16,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/packages/seed/out"
-MAIN_CSV="$OUT/attendance_2026-12-07_2026-12-19.csv"
+MAIN_CSV="$OUT/attendance_2026-12-07_2026-12-20.csv"
 
 DRY=0
 for a in "$@"; do
@@ -77,8 +77,8 @@ echo "4/4 Upload the 2-week file"
 RES="$(curl -s -F "file=@$MAIN_CSV" "$CLOUD_API_URL/uploads")"
 echo "    $RES"
 case "$RES" in
-  *'"inserted":3530'*'"errors":177'*) echo "    OK: 3530 punches, 177 error rows (as expected)" ;;
-  *) echo "    WARNING: result is not the expected 3530 / 177. Check the API logs." >&2 ;;
+  *'"inserted":4118'*'"errors":206'*) echo "    OK: 4118 punches, 206 error rows (as expected)" ;;
+  *) echo "    WARNING: result is not the expected 4118 / 206. Check the API logs." >&2 ;;
 esac
 
 echo
@@ -91,4 +91,4 @@ psql_cloud -tA -F ' | ' -c "
   SELECT 'punches', count(*) FROM core.punch UNION ALL
   SELECT 'open errors', count(*) FROM core.ingest_error WHERE status = 'open' UNION ALL
   SELECT 'summary rows', count(*) FROM mart.daily_attendance" | sed 's/^/    /'
-echo "Expected: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824."
+echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128."
