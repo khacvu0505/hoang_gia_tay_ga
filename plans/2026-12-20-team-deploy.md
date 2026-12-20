@@ -1,6 +1,6 @@
 # Team link: web on Vercel, API + Postgres on Railway
 
-Status: **code + guide done 2026-12-20** (approved: "ok làm theo đề xuất đi"); deploy itself = user, not done yet. Claude prepares code + guide; the user creates accounts,
+Status: **code + guide done 2026-12-20** (approved: "ok làm theo đề xuất đi"); deploy itself = user, not done. **Later the same day the user chose to keep running locally**; this stays ready but unused. Claude prepares code + guide; the user creates accounts,
 sets secrets, deploys and loads data. Claude never deploys or writes to the cloud database.
 
 ## Why this split (checked)

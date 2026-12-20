@@ -22,9 +22,35 @@ Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). 
 (shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
 
 Last checks (2026-12-20): seed 9/9, web 51/51, API 89 passed + 2 skipped, `pnpm -r lint` clean, web build OK.
-**Git:** remote `origin` (branch `master`) has only the README; the whole project is still **untracked** — the user commits.
+**Git:** everything pushed to `origin/master` (`ada564b`, 2026-12-20). The user commits and pushes; Claude never does.
 
-## Run it
+## Steps to start (new machine)
+
+The fake data is generated the same way every time, so a new machine rebuilds the **identical** database from the
+repo — no export needed (checked 2026-12-20: the local DB matched the reset counts exactly).
+Needs: Docker Desktop, Node **24+** (root `engines`), pnpm 10 (via corepack).
+
+```bash
+git clone git@github.com:khacvu0505/hoang_gia_tay_ga.git hoanggia-report
+cd hoanggia-report
+corepack enable && pnpm install
+cp apps/api/.env.example apps/api/.env       # values already match docker-compose.yml
+pnpm db:up                                   # starts Postgres in Docker (container hoanggia-db, port 5433)
+pnpm --filter api db:migrate                 # creates the tables (prisma migrate deploy)
+cd apps/api && pnpm start:dev                # terminal 1: API http://localhost:3000
+pnpm demo:reset                              # terminal 2, repo root: loads the fake data (type RESET; needs the API up)
+cd apps/web && pnpm dev                      # terminal 3: web http://localhost:5173
+```
+Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, open errors 177, summary rows 1824.
+Browser-only things (KPI edits, Chấm công card layout) stay in the old browser — the demo checklist clears them anyway.
+
+Only to move data someone **changed by hand** (uploads, rule edits) — a real export:
+```bash
+docker exec hoanggia-db pg_dump -U hoanggia -d hoanggia -Fc > hoanggia.dump                                   # old machine, read-only
+docker exec -i hoanggia-db pg_restore -U hoanggia -d hoanggia --clean --if-exists < hoanggia.dump             # new machine, after db:up + db:migrate
+```
+
+## Run it (daily)
 
 ```bash
 cd ~/Documents/Mine/hoanggia-report
@@ -79,11 +105,9 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 3530, op
 
 ## Việc tiếp theo
 
-0. **Team link** (user): follow `docs/deploy.md` — Vercel (web, `VITE_API_URL`) + Railway (API + Postgres,
-   dashboard settings, no config file), load data with `pnpm cloud:reset`. Code side is ready (`plans/2026-12-20-team-deploy.md`).
-   No login yet: the hosted API is open to anyone with its URL.
-
-1. User: commit + push (prepared commands in the last session; Claude never commits).
+1. **Decided 2026-12-20: keep running locally** (other machines use "Steps to start"). The hosted option stays
+   ready but unused: `docs/deploy.md` (Vercel web + Railway API/Postgres, `pnpm cloud:reset`); no login yet, so a
+   hosted API would be open to anyone with its URL.
 2. User: review the new look in the browser (only Chấm công light/dark and Chỉ tiêu KPI dark were screenshotted):
    Upload page, date pickers, checkboxes in dark mode. Open: in 1440×1000 headless screenshots the sidebar background
    ends at ~910 px — not checked whether a real browser shows it.
