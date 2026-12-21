@@ -16,6 +16,7 @@ Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB
 | **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). |
 | **Chỉ tiêu KPI** | Browser-only (localStorage). Tabs **Theo tháng** (edit, quick %, approve/reopen — approval freezes the numbers) and **Mức mặc định** (one 31-day amount per branch; unset months use it × days ÷ 31, **no carry-over**). Suggested defaults total **8,57 tỷ**. |
 | Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh & nhân sự, Thông báo, Người dùng | Greyed "Sắp có". Postponed on purpose. |
+| **Tin báo cáo qua Zalo** (trial, 21/12) | Not in the app. Only a trial script `scripts/zalo-bot-test.mjs` (sample text, **never run against Zalo yet** — waiting for the user's bot token). See "Zalo report trial" below. |
 
 **Look (20/12, later session):** follows the company website taygahoanggia.com — near-black main color, website greys,
 font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#0e0f12` page / `#16181d` cards), red logo in the sidebar (red `#e20600` only on logo / HG square / favicon; red in the app = error).
@@ -24,7 +25,8 @@ Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). 
 
 Last checks (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data not loaded yet): web 57/57, API 101 passed +
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
-**Git:** `origin/master` = `bcb9c2f` (2026-12-20). 21/12 work is **not committed** yet. The user commits and pushes; Claude never does.
+**Git:** `origin/master` = `c2c6467` (2026-12-21, includes Lịch nghỉ chi nhánh). **Not committed:** `scripts/zalo-bot-test.mjs` and
+this file's Zalo notes. The user commits and pushes; Claude never does.
 
 ## Steps to start (new machine)
 
@@ -108,6 +110,44 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
   (match the original case); SVG `<text>` has no `innerText` (use `textContent`); the "Lỗi dữ liệu chưa xử lý" card is
   off in the default layout.
 
+## Zalo report trial (started 2026-12-21, not finished)
+
+**Wish:** the owner gets the short morning report (attendance, yesterday's sales, Cần chú ý, link) on his personal Zalo
+every day. The sender does not matter (user, 21/12). Sample text: inside `scripts/zalo-bot-test.mjs` (882 characters).
+
+**Channel picked for the trial: Zalo Bot** (https://bot.zaloplatforms.com/docs/). Facts read on 21/12:
+- Any personal Zalo account creates a bot: OA "Zalo Bot Manager" (VNG, gold tick) → Tạo bot → "Zalo Bot Creator" → name
+  starts with "Bot" → the token arrives as a Zalo message. The app asked the user for a **verification step** first
+  (not in the docs; the user will do it later).
+- `POST https://bot-api.zaloplatforms.com/bot<TOKEN>/sendMessage` with `chat_id`, `text` (1–2000 characters), optional
+  `parse_mode` `markdown` / `html`. The `chat_id` comes from a message the person sends to the bot (`getUpdates` →
+  `result.message.chat.id`; `getUpdates` is for local tests only and does not work while a webhook is set).
+- Free plan: 3.000 messages/month, 50 users per bot, group chat is "Beta". Pro 129.000đ/tháng is "Sắp ra mắt".
+- Error codes: 422 = bot may not message this chat, 429 = monthly quota used up, 401 = bad token.
+
+**Not known yet (the trial answers these):**
+- Can the bot send by itself at 08:30 when the person has not messaged it recently? Docs do not say; the FAQ answer did not load.
+- Do plain line breaks show correctly? (If not, try `send --md`.)
+
+**Trial steps (user):**
+```bash
+mkdir -p .dev-tools && echo 'ZALO_BOT_TOKEN=<token>' > .dev-tools/.env          # git-ignored; never paste the token in chat
+node --env-file=.dev-tools/.env scripts/zalo-bot-test.mjs me                    # checks the token
+node --env-file=.dev-tools/.env scripts/zalo-bot-test.mjs chat                  # then message the bot; prints ZALO_CHAT_ID=… → add to .env
+node --env-file=.dev-tools/.env scripts/zalo-bot-test.mjs send                  # sends the sample report
+# two days later, without messaging the bot: run "send" again → tells us if the bot can send on its own
+```
+
+**Fallback if the bot cannot send on its own (code 422):** a chat group owned by a Zalo OA (GMF) — needs a verified
+business OA on the Tăng trưởng package (2.500.000 đ/năm) + group fee from 25.000 đ/tháng; the OA can post any time.
+OA "tin Tư vấn" by API only reaches a person within 7 days of their last interaction. ZNS templates do not fit
+(approved templates only, short parameters, no links). Prices from zalo.solutions/oa/pricing, read 21/12.
+
+**To build it for real (needs a plan in `plans/` first):** the API has no timer and no receiver table; the Cần chú ý
+logic lives in the browser (`apps/web/src/dashboard/attendanceDay.ts`, `apps/web/src/pages/OverviewPage.tsx`) and must
+move to the API; an always-on server and login are needed (the link in the message); sales lines stay sample numbers
+until KiotViet is connected. Keep the sender swappable (Zalo Bot / OA group / email).
+
 ## Before the demo (user)
 
 1. `pnpm demo:reset` (type RESET). Do **not** upload the 21/12 file beforehand (it is uploaded live).
@@ -120,6 +160,10 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
    (the closure SQL tests only run with the DB) → try the page. Decide whether it goes in the demo.
    Meeting prep: `docs/meeting-questions.md` (39 questions, by area); client requirements doc read 21/12
    (https://claude.ai/artifact/APcehFod2RgnTGeTdHPsST — Claude skills + Google Drive plan; we steer to the web, see questions 1, 27–30).
+
+0b. **User: Zalo report trial.** Finish the verification step in Zalo, create the bot, then follow "Trial steps" in
+   "Zalo report trial" above. Tell Claude the result (line breaks OK? second send after two days OK?) → then a plan.
+   Ask at the demo: does the company already have a verified Zalo OA (`docs/meeting-questions.md` question 26)?
 
 1. **Decided 2026-12-20: keep running locally** (other machines use "Steps to start"). The hosted option stays
    ready but unused: `docs/deploy.md` (Vercel web + Railway API/Postgres, `pnpm cloud:reset`); no login yet, so a
