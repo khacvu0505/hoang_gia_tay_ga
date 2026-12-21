@@ -19,6 +19,7 @@ import {
   type Meta,
   type TopLate,
 } from '../dashboard/attendanceDay';
+import { companyClosedReason, loadClosures, type Closure } from '../closures/closures';
 import { AttendanceNoteLine, AttentionList, KpiCard, RowItem, Rows } from '../dashboard/parts';
 import { dayPresets, rangePresets } from '../dashboard/datePresets';
 import { loadLayout, saveLayout } from '../dashboard/kpiLayout';
@@ -51,6 +52,7 @@ export function DashboardPage() {
   const [meta, setMeta] = useState<Meta | undefined>(undefined);
   const [date, setDate] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [closures, setClosures] = useState<Closure[]>([]); // Lịch nghỉ chi nhánh, to name a whole-company closed day
 
   // "Chi tiết ngày …": data for the chosen date.
   const [days14, setDays14] = useState<DayRow[]>([]);
@@ -87,6 +89,7 @@ export function DashboardPage() {
         }
       })
       .catch((e: Error) => setErr(e.message));
+    loadClosures().then(setClosures, () => undefined); // optional: without it the page keeps the plain wording
   }, []);
 
   useEffect(() => {
@@ -262,7 +265,11 @@ export function DashboardPage() {
               <Col span={24}>
                 <Card size="small">
                   <Empty
-                    description={`Ngày ${date ? fmt(date) : ''} không có dữ liệu.`}
+                    description={
+                      date && companyClosedReason(closures, date)
+                        ? `Ngày ${fmt(date)}: cả công ty nghỉ (${companyClosedReason(closures, date)}).`
+                        : `Ngày ${date ? fmt(date) : ''} không có dữ liệu.`
+                    }
                   />
                 </Card>
               </Col>
@@ -330,9 +337,12 @@ export function DashboardPage() {
                     key: 'present',
                     width: 220,
                     responsive: ['sm'],
-                    render: (_: unknown, b: BranchDay) => (
-                      <Meter value={b.present} total={b.staffTotal} color={colors.on_time} track={token.colorFillSecondary} />
-                    ),
+                    render: (_: unknown, b: BranchDay) =>
+                      b.sourceStatus === 'closed' ? (
+                        <Typography.Text type="secondary">—</Typography.Text>
+                      ) : (
+                        <Meter value={b.present} total={b.staffTotal} color={colors.on_time} track={token.colorFillSecondary} />
+                      ),
                   },
                   { title: 'Trễ', dataIndex: 'late', align: 'right' },
                   { title: 'Vắng', dataIndex: 'absent', align: 'right' },
@@ -341,8 +351,16 @@ export function DashboardPage() {
                   {
                     title: 'Dữ liệu',
                     dataIndex: 'sourceStatus',
-                    render: (s: BranchDay['sourceStatus']) =>
-                      s === 'received' ? <Tag color="success">✓ Đã nhận</Tag> : <Tag color="warning">⚠ Chưa nhận</Tag>,
+                    render: (s: BranchDay['sourceStatus'], b: BranchDay) =>
+                      s === 'closed' ? (
+                        <Tooltip title="Đã đặt trong Lịch nghỉ chi nhánh: không tính vắng, không báo chưa gửi">
+                          <Tag>Nghỉ · {b.closedReason}</Tag>
+                        </Tooltip>
+                      ) : s === 'received' ? (
+                        <Tag color="success">✓ Đã nhận</Tag>
+                      ) : (
+                        <Tag color="warning">⚠ Chưa nhận</Tag>
+                      ),
                   },
                 ]}
               />
@@ -481,6 +499,20 @@ export function DashboardPage() {
         size="large"
         title={drawer ? `${drawer.code} – ${drawer.name} · ${date ? fmt(date) : ''}` : ''}
       >
+        {drawer?.sourceStatus === 'closed' && (
+          <Alert
+            style={{ marginBottom: 12 }}
+            type={drawer.closedPunchStaff > 0 ? 'warning' : 'info'}
+            showIcon
+            title={`Chi nhánh nghỉ ngày này (${drawer.closedReason ?? ''}): không tính vắng.`}
+            description={
+              drawer.closedPunchStaff > 0
+                ? `Có ${drawer.closedPunchStaff} người vẫn chấm công, nhưng không được tính. Nếu chi nhánh thật ra có mở cửa, hãy sửa trong Lịch nghỉ chi nhánh.`
+                : undefined
+            }
+            action={<a onClick={() => go('closures')}>Lịch nghỉ ›</a>}
+          />
+        )}
         <Segmented
           style={{ marginBottom: 12 }}
           value={peopleFilter}

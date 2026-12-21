@@ -1,5 +1,5 @@
 // Daily attendance summary, written as SQL so the numbers come from one place.
-// The SELECTs read from four "source" CTEs. In the app they read core.* tables; in tests they read
+// The SELECTs read from five "source" CTEs. In the app they read core.* tables; in tests they read
 // VALUES lists, so the same SQL can be checked with read-only queries.
 import { Prisma } from '../generated/prisma/client.js';
 
@@ -7,13 +7,14 @@ export const TZ = 'Asia/Ho_Chi_Minh';
 
 export type Range = { from: string; to: string };
 
-export type Sources = { staff: Prisma.Sql; branch: Prisma.Sql; punch: Prisma.Sql; rule: Prisma.Sql };
+export type Sources = { staff: Prisma.Sql; branch: Prisma.Sql; punch: Prisma.Sql; rule: Prisma.Sql; closure: Prisma.Sql };
 
 export const TABLE_SOURCES: Sources = {
   staff: Prisma.sql`SELECT id, branch_id FROM core.staff`,
   branch: Prisma.sql`SELECT id FROM core.branch`,
   punch: Prisma.sql`SELECT staff_id, branch_id, punch_at, type::text AS type FROM core.punch`,
   rule: Prisma.sql`SELECT branch_id, late_after, grace_min, early_before, valid_from, valid_to FROM core.rule`,
+  closure: Prisma.sql`SELECT branch_id, date_from, date_to, reason FROM core.branch_closure`,
 };
 
 /**
@@ -24,7 +25,9 @@ export const TABLE_SOURCES: Sources = {
  * - early: last "out" is before early_before. early_min rounded up.
  * - missing_out: has an "in" but no "out".
  * - Shops open every day (client, 20/12). A day with no punch at all in the whole company (Tết, a holiday, or no file
- *   yet) gets no rows: it is "no data", not "everyone absent". No holiday list needed.
+ *   yet) gets no rows: it is "no data", not "everyone absent".
+ * - Branch closures (Lịch nghỉ chi nhánh, branch_id NULL = every branch): on a closed branch-day its staff get no row
+ *   (not absent), even if someone punched; the branch row says "closed" with the reason and how many staff punched.
  * - A day with only an "out" counts as present and on time (rare; ask the client).
  * Staff with no rule for a day get no row.
  */
@@ -34,6 +37,7 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
   branch_src AS (${src.branch}),
   punch_src AS (${src.punch}),
   rule_src AS (${src.rule}),
+  closure_src AS (${src.closure}),
   day_punch AS (
     SELECT staff_id,
            (punch_at AT TIME ZONE ${TZ})::date AS date,
@@ -69,6 +73,10 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
       LIMIT 1
     ) rl ON true
     LEFT JOIN day_punch p ON p.staff_id = s.id AND p.date = d.date
+    WHERE NOT EXISTS (
+      SELECT 1 FROM closure_src c
+      WHERE (c.branch_id = s.branch_id OR c.branch_id IS NULL) AND d.date BETWEEN c.date_from AND c.date_to
+    )
   ),
   att AS (
     SELECT date, staff_id, branch_id, first_in, last_out,
@@ -93,12 +101,15 @@ export function attendanceSelect(r: Range, src: Sources = TABLE_SOURCES): Prisma
 }
 
 export const BRANCH_COLUMNS = Prisma.raw(
-  'date, branch_id, staff_total, present, late, absent, early, missing_out, source_status',
+  'date, branch_id, staff_total, present, late, absent, early, missing_out, source_status, closed_reason, closed_punch_staff',
 );
 
 /**
- * One row per branch per work day. source_status = 'received' when any punch happened at that branch that day,
- * else 'missing' (data not sent yet: the dashboard shows "chưa nhận" instead of a wall of "absent").
+ * One row per branch per work day. source_status:
+ * - 'closed' when a closure covers that branch and day (its own closure wins over an all-branches one for the reason);
+ *   closed_punch_staff = how many staff punched there anyway, so the page can warn;
+ * - 'received' when any punch happened at that branch that day;
+ * - else 'missing' (data not sent yet: the dashboard shows "chưa nhận" instead of a wall of "absent").
  */
 export function branchSelect(r: Range, src: Sources = TABLE_SOURCES): Prisma.Sql {
   return Prisma.sql`WITH ${ctes(r, src)}
@@ -109,13 +120,26 @@ export function branchSelect(r: Range, src: Sources = TABLE_SOURCES): Prisma.Sql
     count(*) FILTER (WHERE a.status = 'absent')::int AS absent,
     count(*) FILTER (WHERE a.early_min > 0)::int AS early,
     count(*) FILTER (WHERE a.missing_out)::int AS missing_out,
-    CASE WHEN EXISTS (
-      SELECT 1 FROM punch_src p
+    CASE WHEN cl.closed THEN 'closed'
+         WHEN EXISTS (
+           SELECT 1 FROM punch_src p
+           WHERE p.branch_id = b.id AND (p.punch_at AT TIME ZONE ${TZ})::date = d.date
+         ) THEN 'received'
+         ELSE 'missing' END AS source_status,
+    cl.reason AS closed_reason,
+    CASE WHEN cl.closed THEN (
+      SELECT count(DISTINCT p.staff_id) FROM punch_src p
       WHERE p.branch_id = b.id AND (p.punch_at AT TIME ZONE ${TZ})::date = d.date
-    ) THEN 'received' ELSE 'missing' END AS source_status
+    ) ELSE 0 END::int AS closed_punch_staff
   FROM days d
   CROSS JOIN branch_src b
+  LEFT JOIN LATERAL (
+    SELECT true AS closed, c.reason FROM closure_src c
+    WHERE (c.branch_id = b.id OR c.branch_id IS NULL) AND d.date BETWEEN c.date_from AND c.date_to
+    ORDER BY c.branch_id NULLS LAST, c.date_from DESC
+    LIMIT 1
+  ) cl ON true
   LEFT JOIN att a ON a.date = d.date AND a.branch_id = b.id
-  GROUP BY d.date, b.id
+  GROUP BY d.date, b.id, cl.closed, cl.reason
   ORDER BY d.date, b.id`;
 }

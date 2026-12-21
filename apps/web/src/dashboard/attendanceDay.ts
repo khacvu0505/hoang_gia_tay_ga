@@ -15,7 +15,9 @@ export type BranchDay = {
   absent: number;
   early: number;
   missingOut: number;
-  sourceStatus: 'received' | 'missing';
+  sourceStatus: 'received' | 'missing' | 'closed'; // closed = Lịch nghỉ chi nhánh covers that day
+  closedReason: string | null;
+  closedPunchStaff: number; // closed, yet this many staff punched
 };
 export type TopLate = { staffId: number; code: string; name: string; branchCode: string; branchName: string; lateDays: number; lateMin: number };
 type FileRow = { uploadedAt: string; errorsOpen: number };
@@ -65,12 +67,22 @@ export function todayAndPrev(days14: DayRow[], date: string | null) {
   return { today, prev };
 }
 
-/** "Cần chú ý": branches that sent nothing, people often late, error rows waiting. Most urgent first. */
+/**
+ * "Cần chú ý": branches that sent nothing, closed branches where people punched anyway, people often late,
+ * error rows waiting. Most urgent first. Closed branches are never "chưa gửi".
+ */
 export function buildAttention(day: Pick<AttendanceDay, 'branches' | 'late7' | 'openErrors'>): Attention[] {
   return [
     ...day.branches
       .filter((b) => b.sourceStatus === 'missing' && b.staffTotal > 0)
       .map((b) => ({ key: `b${b.branchId}`, tag: 'Chưa gửi', text: `${b.code} – ${b.name}: chưa có dữ liệu chấm công` })),
+    ...day.branches
+      .filter((b) => b.sourceStatus === 'closed' && b.closedPunchStaff > 0)
+      .map((b) => ({
+        key: `c${b.branchId}`,
+        tag: 'Ngày nghỉ',
+        text: `${b.code} – ${b.name}: đang đặt nghỉ (${b.closedReason ?? ''}) nhưng có ${b.closedPunchStaff} người chấm công`,
+      })),
     ...day.late7.map((t) => ({
       key: `s${t.staffId}`,
       tag: `Trễ ${t.lateDays} lần`,

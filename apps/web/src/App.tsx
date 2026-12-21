@@ -4,6 +4,7 @@ import {
   AimOutlined,
   ApiOutlined,
   BellOutlined,
+  CalendarOutlined,
   CloudUploadOutlined,
   DatabaseOutlined,
   FileTextOutlined,
@@ -30,6 +31,7 @@ const SalesPage = lazy(() => import('./pages/SalesPage').then((m) => ({ default:
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })));
 const ErrorsPage = lazy(() => import('./pages/ErrorsPage').then((m) => ({ default: m.ErrorsPage })));
 const RulesPage = lazy(() => import('./pages/RulesPage').then((m) => ({ default: m.RulesPage })));
+const ClosuresPage = lazy(() => import('./pages/ClosuresPage').then((m) => ({ default: m.ClosuresPage })));
 import { BRAND_RED, useThemeMode, type ThemeMode } from './theme';
 import type { SearchPick } from './search/SearchPalette';
 import { OpenStaffCtx } from './search/staffLink';
@@ -39,7 +41,7 @@ const SearchPalette = lazy(() => import('./search/SearchPalette').then((m) => ({
 const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'rules', 'kpi-targets'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'rules', 'closures', 'kpi-targets'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 // Modules from the design doc. Built ones open a page; the rest are shown greyed with "Sắp có" so the roadmap is visible.
@@ -71,6 +73,7 @@ const MENU = [
   ] },
   { type: 'group' as const, label: 'Thiết lập', children: [
     { key: 'rules', icon: <FieldTimeOutlined />, label: 'Quy tắc chấm công' },
+    { key: 'closures', icon: <CalendarOutlined />, label: 'Lịch nghỉ chi nhánh' },
     { key: 'kpi-targets', icon: <AimOutlined />, label: 'Chỉ tiêu KPI' },
     soon('notifications', <BellOutlined />, 'Thông báo'),
     soon('users', <UserOutlined />, 'Người dùng'),
@@ -95,6 +98,7 @@ const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'upload', label: 'Tải file lên' },
   { key: 'errors', label: 'Lỗi dữ liệu' },
   { key: 'rules', label: 'Quy tắc chấm công' },
+  { key: 'closures', label: 'Lịch nghỉ chi nhánh' },
   { key: 'kpi-targets', label: 'Chỉ tiêu KPI' },
 ];
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -359,6 +363,7 @@ export function App() {
             {page === 'upload' && <UploadPage />}
             {page === 'errors' && <ErrorsPage />}
             {page === 'rules' && <RulesPage />}
+            {page === 'closures' && <ClosuresPage />}
           </Suspense>
         </Layout.Content>
         {/* One boundary each: if they shared one, the drawer's first load would hide the closing search box

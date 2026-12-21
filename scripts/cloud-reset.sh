@@ -40,7 +40,7 @@ psql_cloud() { docker run --rm -i postgres:16 psql "$CLOUD_DATABASE_URL" -v ON_E
 
 WIPE_SQL='BEGIN;
 TRUNCATE mart.daily_attendance, mart.daily_branch;
-TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.staff, core.branch RESTART IDENTITY CASCADE;
+TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.branch_closure, core.staff, core.branch RESTART IDENTITY CASCADE;
 COMMIT;'
 
 echo "== Cloud demo reset =="

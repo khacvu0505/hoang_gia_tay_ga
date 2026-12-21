@@ -8,6 +8,7 @@ export type DayRow = {
   early: number;
   missingOut: number;
   branchesMissing: number;
+  branchesClosed: number; // Lịch nghỉ chi nhánh: closed that day, not counted in staffTotal
   avgLateMin: number | null;
 };
 
@@ -29,7 +30,9 @@ export const KPIS: Kpi[] = [
     key: 'present',
     title: 'Có mặt',
     value: (c) => `${c.today.present}/${c.today.staffTotal}`,
-    sub: (c) => `${pct(c.today.present, c.today.staffTotal)} nhân viên đã chấm công`,
+    sub: (c) =>
+      `${pct(c.today.present, c.today.staffTotal)} nhân viên đã chấm công` +
+      (c.today.branchesClosed > 0 ? ` · ${c.today.branchesClosed} chi nhánh nghỉ` : ''),
   },
   {
     key: 'late',

@@ -29,6 +29,7 @@ export type DayRow = {
   early: number;
   missingOut: number;
   branchesMissing: number;
+  branchesClosed: number;
   avgLateMin: number | null;
 };
 
@@ -59,7 +60,8 @@ export class DashboardService {
         SELECT date,
                sum(staff_total)::int AS "staffTotal", sum(present)::int AS present, sum(late)::int AS late,
                sum(absent)::int AS absent, sum(early)::int AS early, sum(missing_out)::int AS "missingOut",
-               count(*) FILTER (WHERE source_status = 'missing' AND staff_total > 0)::int AS "branchesMissing"
+               count(*) FILTER (WHERE source_status = 'missing' AND staff_total > 0)::int AS "branchesMissing",
+               count(*) FILTER (WHERE source_status = 'closed')::int AS "branchesClosed"
         FROM mart.daily_branch
         WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
         GROUP BY date
@@ -71,12 +73,12 @@ export class DashboardService {
         GROUP BY date
       )
       SELECT to_char(br.date, 'YYYY-MM-DD') AS date, br."staffTotal", br.present, br.late, br.absent, br.early,
-             br."missingOut", br."branchesMissing", lm."avgLateMin"
+             br."missingOut", br."branchesMissing", br."branchesClosed", lm."avgLateMin"
       FROM br LEFT JOIN lm USING (date)
       ORDER BY br.date`;
   }
 
-  /** Per-branch numbers for one day. */
+  /** Per-branch numbers for one day. A closed branch has sourceStatus 'closed', its reason, and how many staff punched anyway. */
   async branchDay(date: string) {
     checkDate(date);
     return this.prisma.$queryRaw<
@@ -90,11 +92,14 @@ export class DashboardService {
         absent: number;
         early: number;
         missingOut: number;
-        sourceStatus: 'received' | 'missing';
+        sourceStatus: 'received' | 'missing' | 'closed';
+        closedReason: string | null;
+        closedPunchStaff: number;
       }[]
     >`
       SELECT d.branch_id AS "branchId", b.code, b.name, d.staff_total AS "staffTotal", d.present, d.late, d.absent,
-             d.early, d.missing_out AS "missingOut", d.source_status AS "sourceStatus"
+             d.early, d.missing_out AS "missingOut", d.source_status AS "sourceStatus",
+             d.closed_reason AS "closedReason", d.closed_punch_staff AS "closedPunchStaff"
       FROM mart.daily_branch d JOIN core.branch b ON b.id = d.branch_id
       WHERE d.date = ${date}::date
       ORDER BY b.code`;

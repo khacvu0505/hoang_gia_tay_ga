@@ -3,7 +3,7 @@
 Read this first in every new session. Update **Trạng thái** and **Việc tiếp theo** at the end of every session.
 Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB7CVRixmbvPmGmHBLd
 
-## Trạng thái (2026-12-20, end of session)
+## Trạng thái (2026-12-21)
 
 **Goal now:** client demo around **22–23/12/2026**, on fake data, running locally. Script: `docs/demo-script.md`.
 
@@ -12,6 +12,7 @@ Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB
 | **Chấm công** | Real slice: upload CSV → punches + error rows → daily summary (API + Postgres). 22 real branch names, 152 fake staff, 07/12–20/12/2026 (every day). Shops open every day (client, 20/12); a day with no punch in the whole company = "không có dữ liệu" (Tết/holidays, no list). Plan `plans/2026-12-20-no-sunday-off.md`. |
 | **Tổng quan** | Company page: Cần chú ý (attendance + sales + KPI reminder), data status, attendance cards, sales block. |
 | **Tải file lên / Lỗi dữ liệu / Quy tắc chấm công** | Real (DB). Rules are versioned by start date. |
+| **Lịch nghỉ chi nhánh** (new 21/12) | Real (DB), Thiết lập menu. Days a branch (or all) is closed: its staff are not Vắng, branch shows "Nghỉ · lý do", not "Chưa nhận". **Built and unit-tested, not yet run against a DB or seen in a browser** (needs `db:migrate`). Plan `plans/2026-12-21-branch-closures.md`. |
 | **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). |
 | **Chỉ tiêu KPI** | Browser-only (localStorage). Tabs **Theo tháng** (edit, quick %, approve/reopen — approval freezes the numbers) and **Mức mặc định** (one 31-day amount per branch; unset months use it × days ÷ 31, **no carry-over**). Suggested defaults total **8,57 tỷ**. |
 | Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh & nhân sự, Thông báo, Người dùng | Greyed "Sắp có". Postponed on purpose. |
@@ -21,8 +22,9 @@ font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#
 Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). Sidebar fold button sits next to the logo
 (shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
 
-Last checks (2026-12-20, after "open every day" + user's reset): seed 9/9, web 51/51, API 91 passed + 2 skipped (+ SEED_CHECK against the reset DB), `pnpm -r lint` clean, web build OK.
-**Git:** everything pushed to `origin/master` (`ada564b`, 2026-12-20). The user commits and pushes; Claude never does.
+Last checks (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data not loaded yet): web 57/57, API 101 passed +
+15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
+**Git:** `origin/master` = `bcb9c2f` (2026-12-20). 21/12 work is **not committed** yet. The user commits and pushes; Claude never does.
 
 ## Steps to start (new machine)
 
@@ -53,8 +55,9 @@ docker exec -i hoanggia-db pg_restore -U hoanggia -d hoanggia --clean --if-exist
 ## Run it (daily)
 
 ```bash
-cd ~/Documents/Mine/hoanggia-report
+cd ~/Documents/Mine/hoang_gia_tay_ga
 pnpm db:up                                  # Postgres in Docker, container hoanggia-db, port 5433
+pnpm --filter api db:migrate                # after pulling code with a new migration (21/12: branch_closure)
 cd apps/api && pnpm start:dev               # API  http://localhost:3000
 cd apps/web && pnpm dev                     # Web  http://localhost:5173
 ```
@@ -77,7 +80,11 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 
 - Attendance cards show no day-to-day ▲/▼; the 14-day chart shows trends. Kinh doanh keeps "so với hôm qua cùng giờ".
 - Sales follow the real today; attendance follows uploaded files (usually 1 day behind) — the header line explains it.
-- No days off and no holiday list (user, 20/12): a day without data just says "… không có dữ liệu chấm công" (grey). No "ngày nghỉ" wording.
+- A day with no punch in the whole company just says "… không có dữ liệu chấm công" (grey) — no holiday list needed for that (user, 20/12).
+  **Changed 21/12:** branches can close on their own days (Tết reopening mùng 8 vs mùng 9, a staff trip) → **Lịch nghỉ chi nhánh**,
+  set by hand. Closed branch-day: staff not Vắng, branch not "chưa gửi"; the closure wins even if someone punched (shown as a
+  warning in Cần chú ý). Holidays / Tết: no daily message (when messages exist). Not decided: KPI effect of closed days
+  (later), who may set closures (later, with roles — user thinks branch manager or owner).
 - Week view = average per working day; needs ≥ 2 weeks with data.
 - Main color is near-black like the website; brand red is never a button/main color (red = error). antd's auto shades
   break for black/white, so `theme.tsx` sets the primary tints by hand. Number columns (right-aligned cells) use the
@@ -88,6 +95,9 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 - KPI month with nothing set = **Mức mặc định** × days ÷ 31 (user, 20/12: option A, not carry-over); approved months keep their numbers.
 
 ## Data traps
+
+- **New migration 21/12 (`branch_closure`)**: until `pnpm --filter api db:migrate` runs, the API breaks (summary SQL reads the
+  new table) and `pnpm demo:reset` fails (it truncates it). Run migrate first, then reset.
 
 - Pages read the date range (`/dashboard/meta`) once when opened: after a reset (or an upload in another tab) press **F5**, else the picker still stops at the old last day.
 - If one branch is closed while others are open, its staff show **Vắng** that day; rotating days off per person would too (ask the client).
@@ -105,6 +115,11 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 3. Chỉ tiêu KPI: every month with a dot → Mở lại để sửa (if approved) → Bỏ sửa đổi tháng này; tab Mức mặc định → Đưa tất cả về số gợi ý. December total back to **8,57 tỷ**.
 
 ## Việc tiếp theo
+
+0. **User (21/12 evening): review Lịch nghỉ chi nhánh.** `pnpm db:up` → `pnpm --filter api db:migrate` → `pnpm -r test`
+   (the closure SQL tests only run with the DB) → try the page. Decide whether it goes in the demo.
+   Meeting prep: `docs/meeting-questions.md` (38 questions, by area); client requirements doc read 21/12
+   (https://claude.ai/artifact/APcehFod2RgnTGeTdHPsST — Claude skills + Google Drive plan; we steer to the web, see questions 1, 27–30).
 
 1. **Decided 2026-12-20: keep running locally** (other machines use "Steps to start"). The hosted option stays
    ready but unused: `docs/deploy.md` (Vercel web + Railway API/Postgres, `pnpm cloud:reset`); no login yet, so a
