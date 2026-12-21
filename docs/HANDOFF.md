@@ -118,7 +118,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 
 0. **User (21/12 evening): review Lịch nghỉ chi nhánh.** `pnpm db:up` → `pnpm --filter api db:migrate` → `pnpm -r test`
    (the closure SQL tests only run with the DB) → try the page. Decide whether it goes in the demo.
-   Meeting prep: `docs/meeting-questions.md` (38 questions, by area); client requirements doc read 21/12
+   Meeting prep: `docs/meeting-questions.md` (39 questions, by area); client requirements doc read 21/12
    (https://claude.ai/artifact/APcehFod2RgnTGeTdHPsST — Claude skills + Google Drive plan; we steer to the web, see questions 1, 27–30).
 
 1. **Decided 2026-12-20: keep running locally** (other machines use "Steps to start"). The hosted option stays
