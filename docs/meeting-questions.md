@@ -24,7 +24,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
    - Trả lời:
 8. 🟡 Mở / đóng chi nhánh, nhân viên chuyển chi nhánh hoặc nghỉ việc: ai báo, báo cách nào?
    - Trả lời:
-9. 🟡 Lễ, Tết: mỗi chi nhánh nghỉ từ ngày nào, mở lại ngày nào (ví dụ chi nhánh mở mùng 8, chi nhánh mở mùng 9)? Ai báo lịch này?
+9. 🟡 Web đã có chỗ đặt lịch nghỉ chi nhánh (Tết, du lịch…). Ai sẽ đặt: trưởng chi nhánh hay anh? Có cần anh duyệt không?
    - Trả lời:
 
 ## 3. Chấm công: lấy dữ liệu
@@ -33,7 +33,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
     - Trả lời:
 11. 🔴 Cho em xin **1 file xuất thật** (vài ngày là đủ).
     - Trả lời:
-12. 🔴 Mấy giờ mỗi ngày có dữ liệu? Ai gửi, hay để hệ thống tự lấy?
+12. 🔴 Mấy giờ mỗi ngày có dữ liệu? Ai gửi, hay để hệ thống tự lấy? Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
     - Trả lời:
 13. 🟡 Có cần đưa dữ liệu chấm công cũ (các tháng trước) vào không?
     - Trả lời:
@@ -59,67 +59,86 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
 
 ## 5. Kinh doanh và chỉ tiêu KPI
 
-22. 🟡 KiotViet: dùng gói nào, ai quản trị? Mở được quyền API chỉ xem không, hay chỉ xuất Excel?
+22. 🔴 Số doanh thu lấy từ KiotViet, hay từ báo cáo ngày chi nhánh gửi lên? *(Tài liệu 17/12 không nhắc KiotViet; bản demo đang giả định KiotViet.)*
     - Trả lời:
-23. 🟡 Chỉ tiêu KPI đặt theo chi nhánh từng tháng, hay theo nhân viên bán? Ai nhập, ai duyệt?
+23. 🟡 KiotViet: dùng gói nào, ai quản trị? Mở được quyền API chỉ xem không, hay chỉ xuất Excel?
     - Trả lời:
-24. 🟡 Giờ mở cửa thật của các chi nhánh?
+24. 🟡 Chỉ tiêu KPI đặt theo chi nhánh từng tháng, hay theo nhân viên bán? Ai nhập, ai duyệt?
+    - Trả lời:
+25. 🟡 Giờ mở cửa thật của các chi nhánh?
     - Trả lời:
 
 ## 6. Tin nhắn báo cáo hằng ngày
 
-25. 🟡 Gửi qua đâu: Zalo OA, nhóm Zalo hay email? Đã có tài khoản Zalo OA chưa?
+26. 🟡 Gửi qua đâu: Zalo OA, nhóm Zalo hay email? Đã có tài khoản Zalo OA chưa?
     - Trả lời:
-26. 🟡 Gửi lúc mấy giờ: 8:30 / 20:30 hay 9:30 / 20:35? Ai nhận?
+27. 🟡 Gửi lúc mấy giờ: 8:30 / 20:30 hay 9:30 / 20:35? Ai nhận?
     - Trả lời:
-27. 🟡 Ngày lễ, Tết không gửi tin, đúng không? Chi nhánh còn nghỉ thì không báo "chưa gửi", không tính nhân viên vắng.
+28. 🟡 Ngày lễ, Tết không gửi tin, đúng không?
     - Trả lời:
-28. 🟡 Tin gồm những gì: chỉ chấm công, chỉ doanh thu, hay cả hai?
+29. 🟡 Tin gồm những gì: chỉ chấm công, chỉ doanh thu, hay cả hai?
     - Trả lời:
-29. 🟡 22 chi nhánh × (chấm công + doanh thu) thì tin rất dài. Anh chọn cách viết gọn nào?
+30. 🟡 22 chi nhánh × (chấm công + doanh thu) thì tin rất dài. Anh chọn cách viết gọn nào?
     - **A.** Chỉ số tổng cả công ty + link xem chi tiết
     - **B.** Số tổng + **chỉ liệt kê chi nhánh có vấn đề** (vắng/trễ nhiều, chưa gửi dữ liệu, doanh thu dưới KPI) + link *(em đề xuất)*
     - **C.** Số tổng + 3 chi nhánh tốt nhất / 3 chi nhánh kém nhất + link
     - **D.** Đủ 22 chi nhánh, mỗi chi nhánh 1 dòng (dài, khó đọc trên điện thoại)
     - Trả lời:
 
-    Ví dụ cách B (số để trống là minh hoạ):
+    Ví dụ cách B (**số minh hoạ**, tên người và chi nhánh lấy từ dữ liệu mẫu):
     ```
-    [Hoàng Gia] Sáng dd/mm
-    Chấm công: có mặt …/… · trễ … · vắng …
-    Doanh thu hôm qua: … (…% KPI tháng)
-    Cần chú ý:
-    • CN07: vắng 3 người
-    • CN12: doanh thu thấp hơn mức cần mỗi ngày
-    • CN15: chưa gửi dữ liệu chấm công
-    Xem chi tiết: <link>
+    [Hoàng Gia] Báo cáo sáng 21/12
+
+    CHẤM CÔNG SÁNG NAY
+    Có mặt 147/152 · Trễ 20 · Vắng 5 (không phép 3)
+
+    DOANH THU HÔM QUA 20/12: 268,4 tr
+    • Nồi Tay Ga (14 CN): 171,2 tr
+    • Tay Ga Hoàng Gia (5 CN): 63,5 tr
+    • Sài Gòn Tay Ga (3 CN): 33,7 tr
+    Luỹ kế 01–20/12: 5,40 tỷ / KPI 8,57 tỷ (63%)
+    Dẫn đầu KPI: Tay Ga Hoàng Gia 135 Nguyễn Chí Thanh – dự kiến cuối tháng khoảng 112%
+    Chậm nhất:  Nồi Tay Ga 533 Cách Mạng Tháng Tám – dự kiến khoảng 87%
+
+    CẦN CHÚ Ý
+    Nhân sự
+    • Hoàng Thanh Châu – Nồi Tay Ga 513 Phạm Văn Đồng: trễ 4 lần trong 7 ngày
+    • Đỗ Thanh Khoa – Sài Gòn Tay Ga 75 Ký Con: trễ 4 lần trong 7 ngày
+    • Hoàng Hữu Quân – Nồi Tay Ga 222 Bình Long: trễ 40 phút sáng nay
+    Chưa gửi (hôm qua)
+    • Báo cáo cuối ngày: Nồi Tay Ga Lô F C/c Ngô Gia Tự
+    • Dữ liệu chấm công: không có (22/22 đã gửi)
+    Kinh doanh
+    • Giảm mạnh: Nồi Tay Ga 242A Lãnh Binh Thăng – hôm qua thấp hơn 35% so với trung bình 7 ngày
+
+    Xem đủ 22 chi nhánh: <link>
     ```
-30. 🟡 Mỗi người nhận tin khác nhau không? (Anh: cả công ty; quản lý chi nhánh: chỉ chi nhánh mình)
+31. 🟡 Mỗi người nhận tin khác nhau không? (Anh: cả công ty; quản lý chi nhánh: chỉ chi nhánh mình)
     - Trả lời:
 
 ## 7. Báo cáo chi nhánh
 
-31. ⚪ Còn cần đọc báo cáo chi nhánh từ file Excel / PDF / ảnh chụp không? Chi nhánh đang gửi dạng gì?
+32. ⚪ Còn cần đọc báo cáo chi nhánh từ file Excel / PDF / ảnh chụp không? Chi nhánh đang gửi dạng gì?
     - Trả lời:
 
 ## 8. Người dùng, tài khoản, đưa lên mạng
 
-32. 🔴 Ai sẽ xem (anh, quản lý chi nhánh, nhân sự)? Quản lý chi nhánh chỉ thấy chi nhánh mình hay thấy hết?
+33. 🔴 Ai sẽ xem (anh, quản lý chi nhánh, nhân sự)? Quản lý chi nhánh chỉ thấy chi nhánh mình hay thấy hết?
     - Trả lời:
-33. 🔴 Anh chủ yếu **xem trên web**, hay **chỉ cần nhận tin nhắn**? Xem bằng điện thoại hay máy tính?
+34. 🔴 Anh chủ yếu **xem trên web**, hay **chỉ cần nhận tin nhắn**? Xem bằng điện thoại hay máy tính?
     - Trả lời:
-34. 🟡 Ai được sửa quy tắc chấm công, sửa dòng lỗi, chốt KPI?
+35. 🟡 Ai được sửa quy tắc chấm công, sửa dòng lỗi, chốt KPI?
     - Trả lời:
-35. 🔴 Đồng ý đưa lên mạng không (phải làm đăng nhập trước)? Chi phí khoảng $10–15/tháng có ổn không? *(con số lấy từ kịch bản demo, chưa kiểm lại)*
+36. 🔴 Đồng ý đưa lên mạng không (phải làm đăng nhập trước)? Chi phí khoảng $10–15/tháng có ổn không? *(con số lấy từ kịch bản demo, chưa kiểm lại)*
     - Trả lời:
-36. 🟡 Tài khoản máy chủ, tên miền, Zalo OA, KiotViet đứng tên ai? *(Nên là tài khoản công ty, không phải cá nhân.)*
+37. 🟡 Tài khoản máy chủ, tên miền, Zalo OA, KiotViet đứng tên ai? *(Nên là tài khoản công ty, không phải cá nhân.)*
     - Trả lời:
 
 ## 9. Sau khi chạy
 
-37. 🟡 Báo lỗi hoặc xin sửa thì gửi qua đâu, cho ai?
+38. 🟡 Báo lỗi hoặc xin sửa thì gửi qua đâu, cho ai?
     - Trả lời:
-38. ⚪ Có báo cho nhân viên biết việc chấm công được xử lý tự động không?
+39. ⚪ Có báo cho nhân viên biết việc chấm công được xử lý tự động không?
     - Trả lời:
 
 ---
