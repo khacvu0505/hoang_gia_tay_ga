@@ -1,6 +1,6 @@
 # Sổ thu + hóa đơn photos → customers and their repair history
 
-Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3 done in code (3a tables, 3b rules, 3c reader + saving), reading off until `OPENAI_API_KEY` is set. First real reading right (23/12). Next: step 4. Not for the 22–23/12 demo.
+Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3 done in code (3a tables, 3b rules, 3c reader + saving), reading off until `OPENAI_API_KEY` is set. First real reading right (23/12). Step 4 done in code (23/12), not yet used by a person. Next: step 5. Not for the 22–23/12 demo.
 
 ## Goal (user, 22/12)
 
@@ -122,6 +122,14 @@ Seen on the sample page: a "Bill" line with no plate and no amount, and a phone 
      - Reads directly at full price. The half-price overnight batch is still to do before all branches use it (~$250 → ~$130 a month at 25 photos).
      - iPhone HEIC photos are refused with a message ("cần gửi ảnh JPG"); converting them is still to do.
 4. Page **Duyệt sổ thu**: photo on the left, fields on the right, reason in red, Lưu / Duyệt.
+   - **Done in code 23/12, no approval saved for real yet:** `review.service.ts` + `review.controller.ts` (`/ledger/...`), web `pages/LedgerPage.tsx` + `ledger/`.
+     Owner: every branch; trưởng cửa hàng: only their own. The menu item shows only when at least one photo was read.
+   - A person can: correct and approve a line, approve several as read (all or none), leave a line out, reopen it, set the page's day, join or take
+     off a hóa đơn, remove a loose hóa đơn. Every step is in `core.review_log`; the nightly job never undoes a person's choice.
+   - Each reason says what is wrong, with the hóa đơn's value beside it; "Xem ảnh hóa đơn" is on the line and the photo shows when the line is open.
+   - To approve: an amount and the page's day are needed. A phone or plate may be empty (then no customer / no bike); if given it must be valid.
+   - Reopening deletes the customer or bike that only that line had made, so a wrong phone does not stay.
+   - The photo comes from Drive through the API (only for that branch), so nobody needs to be let into the Drive folder. Photo gone from Drive = not shown.
 5. Page **Khách hàng**: search by phone or plate, history, photo.
 6. Kinh doanh uses sổ thu (per day, no hourly numbers); "Số hoá đơn" → "Số lượt thu"; Cần chú ý gets "chưa gửi sổ thu" and "N dòng chờ duyệt".
 

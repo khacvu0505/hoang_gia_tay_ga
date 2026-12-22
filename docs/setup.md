@@ -73,4 +73,22 @@ ZALO_BOT_NAME=tên bot trong Zalo
 - Chỉ đặt token trên **một máy**, nếu không người nhận có thể bị tin trùng.
 - Đang bật Tự động gửi thì hệ thống gửi thật, kể cả khi là số liệu mẫu.
 
+## Đọc ảnh sổ thu, hóa đơn (không bắt buộc)
+
+Không có phần này thì app vẫn chạy, chỉ là Sổ thu, hóa đơn báo "Chưa kết nối".
+
+1. Chép file khóa Google `drive-key.json` từ máy cũ (USB, AirDrop hoặc trình quản lý mật khẩu) vào thư mục `.dev-tools/` (tự tạo nếu chưa có).
+2. Thêm vào `apps/api/.env` rồi tắt và bật lại API:
+
+```
+GOOGLE_DRIVE_KEY_FILE=../../.dev-tools/drive-key.json
+OPENAI_API_KEY=...
+```
+
+3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh, bấm **Quét ngay**. Đọc xong thì có menu **Duyệt sổ thu**.
+
+- Hai khóa này là **bí mật**: không dán vào chat, không đưa lên git.
+- Có `OPENAI_API_KEY` thì ảnh (có số điện thoại, biển số khách) được gửi sang OpenAI. Mỗi máy có dữ liệu riêng nên máy nào cũng đọc lại và **tốn tiền lại**; mức trần 10 USD một tháng cũng tính riêng từng máy.
+- API đang chạy thì tự quét lúc 00:30 và 7:00.
+
 Đưa lên mạng: xem `docs/deploy.md`.

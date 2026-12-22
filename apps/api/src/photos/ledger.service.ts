@@ -3,16 +3,30 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type BillReading, check, type CheckedLine, dong, type PageReading, type Reason } from './check.js';
+import { type BillReading, check, dong, type PageReading, type Reason } from './check.js';
 
 /** Older photos are settled: they are not compared again when new ones arrive. */
 const WINDOW_DAYS = 14;
 type Tx = Prisma.TransactionClient;
 
+/** The day a person set on the page wins over the day that was read. */
+const withDate = (r: PageReading, saved: Date | null | undefined): PageReading => (saved ? { ...r, date: saved.toISOString().slice(0, 10) } : r);
+
 /** A real calendar day, or null. */
 export function dayOf(s: string | null): Date | null {
   const d = s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
   return d && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s!) ? d : null;
+}
+
+/** Makes the customer and the bike if they are new. A name or a bike that is already there is kept. No plate = no bike. */
+export async function keepCustomer(tx: Tx, c: { phone: string; plate: string | null; bike: string | null; name: string | null }): Promise<{ customerId: number; vehicleId: number | null }> {
+  const customer = await tx.customer.upsert({ where: { phone: c.phone }, create: { phone: c.phone, name: c.name }, update: {} });
+  if (c.name && !customer.name) await tx.customer.update({ where: { id: customer.id }, data: { name: c.name } });
+  if (c.plate === null) return { customerId: customer.id, vehicleId: null };
+  const key = { customerId: customer.id, plate: c.plate };
+  const vehicle = await tx.vehicle.upsert({ where: { customerId_plate: key }, create: { ...key, bike: c.bike }, update: {} });
+  if (c.bike && !vehicle.bike) await tx.vehicle.update({ where: { id: vehicle.id }, data: { bike: c.bike } });
+  return { customerId: customer.id, vehicleId: vehicle.id };
 }
 
 @Injectable()
@@ -35,7 +49,7 @@ export class LedgerService {
         });
         // Either saved before, or read completely now.
         const usable = photos.filter((p) => p.reads.length > 0 && (p.page || p.bill || ready.has(p.id)));
-        const pages = usable.filter((p) => p.kind === 'so_thu').map((p) => ({ ...p, first: p.reads[0].payload as PageReading, second: (p.reads[1]?.payload ?? null) as PageReading | null }));
+        const pages = usable.filter((p) => p.kind === 'so_thu').map((p) => ({ ...p, first: withDate(p.reads[0].payload as PageReading, p.page?.date), second: (p.reads[1]?.payload ?? null) as PageReading | null }));
         const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed').map((p) => ({ ...p, reading: p.reads[0].payload as BillReading }));
 
         const result = check(
@@ -67,7 +81,7 @@ export class LedgerService {
             const confirm = l.reasons.length === 0;
             let id = old?.id;
             if (!settled) {
-              const state = { reasons: l.reasons, status: confirm ? ('confirmed' as const) : ('draft' as const), ...(confirm && { confirmedAt: now, ...(await this.customer(tx, l, nameOf.get(l.billPhotoId ?? 0) ?? null)) }) };
+              const state = { reasons: l.reasons, status: confirm ? ('confirmed' as const) : ('draft' as const), ...(confirm && { confirmedAt: now, ...(await keepCustomer(tx, { phone: l.phone!, plate: l.plate, bike: l.bike, name: nameOf.get(l.billPhotoId ?? 0) ?? null })) }) };
               if (id) await tx.ledgerLine.update({ where: { id }, data: state });
               else {
                 const { rowNo, plate, phone, bike, work, isBill, cash, transfer } = l;
@@ -112,16 +126,6 @@ export class LedgerService {
       },
       { timeout: 60_000 },
     );
-  }
-
-  /** Makes the customer and the bike if they are new. A name or a bike that is already there is kept. */
-  private async customer(tx: Tx, l: CheckedLine, name: string | null): Promise<{ customerId: number; vehicleId: number }> {
-    const customer = await tx.customer.upsert({ where: { phone: l.phone! }, create: { phone: l.phone!, name }, update: {} });
-    if (name && !customer.name) await tx.customer.update({ where: { id: customer.id }, data: { name } });
-    const key = { customerId: customer.id, plate: l.plate! };
-    const vehicle = await tx.vehicle.upsert({ where: { customerId_plate: key }, create: { ...key, bike: l.bike }, update: {} });
-    if (l.bike && !vehicle.bike) await tx.vehicle.update({ where: { id: vehicle.id }, data: { bike: l.bike } });
-    return { customerId: customer.id, vehicleId: vehicle.id };
   }
 
   private async phonesOf(tx: Tx, plates: string[]): Promise<Map<string, string[]>> {

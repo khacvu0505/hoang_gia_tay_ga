@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Dropdown, Grid, Layout, Menu, Space, Spin, Tag, theme, Tooltip, Typography, type MenuProps } from 'antd';
 import {
   AimOutlined,
+  AuditOutlined,
   ApiOutlined,
   BellOutlined,
   CalendarOutlined,
@@ -27,6 +28,7 @@ import {
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const KpiTargetsPage = lazy(() => import('./pages/KpiTargetsPage').then((m) => ({ default: m.KpiTargetsPage })));
+const LedgerPage = lazy(() => import('./pages/LedgerPage').then((m) => ({ default: m.LedgerPage })));
 const SalesPage = lazy(() => import('./pages/SalesPage').then((m) => ({ default: m.SalesPage })));
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })));
 const ErrorsPage = lazy(() => import('./pages/ErrorsPage').then((m) => ({ default: m.ErrorsPage })));
@@ -41,14 +43,14 @@ import { MANAGER_PAGES, mayOpen, useMe, type Role } from './auth/auth';
 import { BRAND_RED, useThemeMode, type ThemeMode } from './theme';
 import type { SearchPick } from './search/SearchPalette';
 import { OpenStaffCtx } from './search/staffLink';
-import { useTodoCount } from './todo';
+import { useLedgerCount, useTodoCount } from './todo';
 
 // Loaded the first time they are opened, so they stay out of the first download.
 const SearchPalette = lazy(() => import('./search/SearchPalette').then((m) => ({ default: m.SearchPalette })));
 const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 const withCount = (label: string, n: number) => (
@@ -73,13 +75,17 @@ const soon = (key: string, icon: ReactNode, label: string) => ({
 });
 type MenuItems = NonNullable<MenuProps['items']>;
 const errorsItem = (todo: number) => ({ key: 'errors', icon: <ExclamationCircleOutlined />, label: todo > 0 ? withCount('Cần xử lý', todo) : 'Cần xử lý' });
-/** A trưởng cửa hàng: three items, no groups, nothing greyed. Order = MANAGER_PAGES. */
-const managerMenu = (todo: number): MenuItems => [
+type Ledger = ReturnType<typeof useLedgerCount>;
+/** Only once photos have been read; before that there is nothing to approve. */
+const ledgerItem = ({ todo, any }: Ledger): MenuItems => (any ? [{ key: 'ledger', icon: <AuditOutlined />, label: todo > 0 ? withCount('Duyệt sổ thu', todo) : 'Duyệt sổ thu' }] : []);
+/** A trưởng cửa hàng: a few items, no groups, nothing greyed. Order = MANAGER_PAGES. */
+const managerMenu = (todo: number, ledger: Ledger): MenuItems => [
   { key: 'upload', icon: <CloudUploadOutlined />, label: 'Nhập chấm công' },
   errorsItem(todo),
+  ...ledgerItem(ledger),
   { key: 'attendance', icon: <TeamOutlined />, label: 'Chấm công' },
 ];
-const menu = (role: Role, todo: number): MenuItems => role === 'manager' ? managerMenu(todo) : [
+const menu = (role: Role, todo: number, ledger: Ledger): MenuItems => role === 'manager' ? managerMenu(todo, ledger) : [
   { key: 'overview', icon: <HomeOutlined />, label: 'Tổng quan' },
   { type: 'group' as const, label: 'Vận hành', children: [
     { key: 'attendance', icon: <TeamOutlined />, label: 'Chấm công' },
@@ -90,6 +96,7 @@ const menu = (role: Role, todo: number): MenuItems => role === 'manager' ? manag
   { type: 'group' as const, label: 'Dữ liệu', children: [
     { key: 'upload', icon: <CloudUploadOutlined />, label: 'Nhập chấm công' },
     errorsItem(todo),
+    ...ledgerItem(ledger),
     { key: 'catalog', icon: <DatabaseOutlined />, label: 'Chi nhánh, nhân sự' },
   ] },
   { type: 'group' as const, label: 'Thiết lập', children: [
@@ -102,7 +109,7 @@ const menu = (role: Role, todo: number): MenuItems => role === 'manager' ? manag
   ] },
 ];
 // When folded, group titles would waste rows: show the items only.
-const menuFolded = (role: Role, todo: number): MenuItems => menu(role, todo).flatMap((m): MenuItems => (m && 'children' in m && m.children ? m.children : [m]));
+const menuFolded = (role: Role, todo: number, ledger: Ledger): MenuItems => menu(role, todo, ledger).flatMap((m): MenuItems => (m && 'children' in m && m.children ? m.children : [m]));
 
 const SIDER_KEY = 'hg.sider.folded';
 
@@ -119,6 +126,7 @@ const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'sales', label: 'Kinh doanh' },
   { key: 'upload', label: 'Nhập chấm công' },
   { key: 'errors', label: 'Cần xử lý' },
+  { key: 'ledger', label: 'Duyệt sổ thu' },
   { key: 'catalog', label: 'Chi nhánh, nhân sự' },
   { key: 'rules', label: 'Quy tắc chấm công' },
   { key: 'closures', label: 'Lịch nghỉ chi nhánh' },
@@ -196,6 +204,7 @@ export function App() {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const todo = useTodoCount();
+  const ledger = useLedgerCount();
   const [staffId, setStaffId] = useState<number | null>(null);
   const [searchUsed, setSearchUsed] = useState(false); // mount once, then keep (so closing animates)
   const [drawerUsed, setDrawerUsed] = useState(false);
@@ -293,7 +302,7 @@ export function App() {
         <Menu
           mode="inline"
           selectedKeys={[page]}
-          items={siderCollapsed && wide ? menuFolded(me.role, todo) : menu(me.role, todo)}
+          items={siderCollapsed && wide ? menuFolded(me.role, todo, ledger) : menu(me.role, todo, ledger)}
           onClick={(e) => {
             go(e.key as PageKey);
             if (!wide) setPhoneMenuOpen(false);
@@ -360,6 +369,7 @@ export function App() {
             {page === 'kpi-targets' && <KpiTargetsPage />}
             {page === 'upload' && <UploadPage />}
             {page === 'errors' && <ErrorsPage />}
+            {page === 'ledger' && <LedgerPage />}
             {page === 'sources' && <SourcesPage />}
             {page === 'catalog' && <CatalogPage />}
             {page === 'rules' && <RulesPage />}
@@ -371,7 +381,7 @@ export function App() {
         {/* One boundary each: if they shared one, the drawer's first load would hide the closing search box
             mid-animation, and its invisible layer would stay on top and block every click. */}
         <Suspense fallback={null}>
-          {searchUsed && <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={onPick} pages={PAGE_LABELS.filter((p) => mayOpen(me.role, p.key))} />}
+          {searchUsed && <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={onPick} pages={PAGE_LABELS.filter((p) => mayOpen(me.role, p.key) && (p.key !== 'ledger' || ledger.any))} />}
         </Suspense>
         <Suspense fallback={null}>
           {drawerUsed && <StaffHistoryDrawer staffId={staffId} onClose={() => setStaffId(null)} />}

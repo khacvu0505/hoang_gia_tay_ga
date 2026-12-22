@@ -3,7 +3,7 @@
 Read this first in every new session. Update **Trạng thái** and **Việc tiếp theo** at the end of every session.
 Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB7CVRixmbvPmGmHBLd
 
-## Trạng thái (2026-12-22)
+## Trạng thái (2026-12-23)
 
 **Goal now:** client demo around **22–23/12/2026**, on fake data, running locally. Script: `docs/demo-script.md`.
 
@@ -22,7 +22,7 @@ Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB
 | ↑ both | Plan `plans/2026-12-22-catalog-and-sources.md`. Needs `pnpm --filter api db:migrate` on each machine. Real saves tried by the user 22/12 with `scripts/try-saves.mjs --save`: 24/24 checks right. |
 | **Người dùng, Đăng nhập** (new 22/12) | Real (DB). Roles: chủ công ty (everything), trưởng cửa hàng (3 pages, own store only; the API enforces it). 30-day cookie, first password shown once. The login page shows the two demo accounts as one-click buttons, only under `pnpm dev`, never in the built web (user, 22/12). Code `apps/api/src/auth/`, `apps/web/src/auth/`, `#/users`. A new API route is owner-only unless marked `@AlsoManager()` / `@Public()`; `auth.spec.ts` lists the open ones. Migrated, login tried by the user 22/12. Plan `plans/2026-12-22-users-login.md`. |
 | **Thông báo** (new 22/12) | Real (DB), `#/notifications`, owner only: on/off, 1–3 hours a day, Zalo, receivers (they send a 6-digit code to the bot), Gửi thử. A timer in the API (`apps/api/src/reports/`) sends the attendance message by itself; same rules as Cần chú ý in `attendanceDay.ts`, change both (`morning.ts`). No sales yet. Migrated 22/12. **Never sent to the real Zalo yet: needs `ZALO_BOT_TOKEN` in `apps/api/.env`.** Plan `plans/2026-12-22-notifications.md`. |
-| **Sổ thu, hóa đơn → khách hàng** (22/12) | Plan only, nothing built, not in the demo. Plan `plans/2026-12-22-ledger-photos-to-customers.md`. |
+| **Sổ thu, hóa đơn → khách hàng** (22/12) | Real (DB), **not in the demo**. Built: Drive scan, reading with OpenAI, Confirm / Draft rules, page **Duyệt sổ thu** (`#/ledger`, 23/12). Not built: Khách hàng, Kinh doanh from sổ thu. Off without the two keys (`docs/setup.md`). Plan `plans/2026-12-22-ledger-photos-to-customers.md`. |
 | Báo cáo chi nhánh, Vấn đề | Greyed "Sắp có". Postponed on purpose. |
 | **Tin báo cáo qua Zalo** (trial, 21/12) | Not in the app. Only a trial script `scripts/zalo-bot-test.mjs` (sample text, **never run against Zalo yet** — waiting for the user's bot token). See "Zalo report trial" below. |
 
@@ -31,7 +31,8 @@ font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#
 Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). Sidebar fold button sits next to the logo
 (shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
 
-Last checks (2026-12-22, simple flow + login): web 101/101, API 221 passed + 2 skipped, seed 9/9, lint and builds clean.
+Last checks (2026-12-23, Duyệt sổ thu): web 108/108, API 275 passed + 2 skipped, lint and web build clean; page seen in Chrome with faked answers (desktop, phone).
+Before that (2026-12-22, simple flow + login): web 101/101, API 221 passed + 2 skipped, seed 9/9, lint and builds clean.
 Part B and login walked through in Chrome with faked answers. Migrations `type_words` and `users` are in the local DB (user, 22/12); after the reset: 4,118 punches, 165 waiting, 1 file;
 CN01's account sees 9 of 152 people, 1 of 22 branches, no company file. Not tried yet: a real store file sent by `cn01`, a real .xlsx.
 The demo is frozen on another machine (user, 22/12), so this machine is free for new work.
@@ -40,8 +41,7 @@ Before that (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data n
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
 **Git (22/12):** everything up to the Zalo report is commit `ce3eae4` on branch **`feat/new_func`**, pushed; `master` is still `99819bc` (not merged).
 The user commits and pushes; Claude never does.
-**Not committed (22/12 evening):** KiotViet wording removed (text only), the sổ thu plan, docs — moved from `master` to `feat/new_func` by stash;
-the clashes were solved by keeping the branch's code.
+**Git (23/12):** Drive scan, tables and photo reading are committed (last `db9d200`). The page Duyệt sổ thu + docs is the commit after it (the user commits; check `git log`).
 
 ## Steps to start (new machine)
 
@@ -148,7 +148,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 ## Sổ thu and hóa đơn (paper books, photos read 2026-12-22)
 
 Source: the user's explanation + photos of 1 sổ thu page (10/10/2026) and 7 hóa đơn (18–20/12/2026). Photos are **not** in the
-repo (they show customer phones and plates) — keep it that way. Nothing is built from this yet.
+repo (they show customer phones and plates) — keep it that way.
 
 **Planned use (user, 22/12):** branches upload the photos to Google Drive before midnight → a morning job reads them → matching data =
 Confirm, the rest = Draft for the branch manager → originals kept in R2 → **customers are created / updated so their history can be
@@ -163,7 +163,8 @@ Confirm, 0 wrong, 7 of 7 planted mistakes caught. Still needed before going live
 `apps/web/src/sources/PhotosCard.tsx`). Off until `GOOGLE_DRIVE_KEY_FILE` is in `apps/api/.env`. R2 left for later. Steps 3a (tables, migration
 `20261223100000_ledger`) and 3b (Confirm / Draft rules, `apps/api/src/photos/check.ts`) and 3c (reading with OpenAI + saving)
 are done. Reading is off until `OPENAI_API_KEY` is in `apps/api/.env`; then every photo found is sent to OpenAI, up to $10 a month. First real reading
-23/12: 8 of 8 photos, one phone digit wrong, $0.14, all Draft because the sample page is dated 10/10. Next: step 4, the page Duyệt sổ thu.
+23/12: 8 of 8 photos, one phone digit wrong, $0.14, all Draft because the sample page is dated 10/10. Step 4, the page **Duyệt sổ thu**
+(menu Dữ liệu, hidden until a photo was read), is done in code 23/12; no approval saved for real yet. Next: step 5, the page Khách hàng.
 Tried for real 23/12: 8 of 8 photos saved. **Before the demo:** take `GOOGLE_DRIVE_KEY_FILE` and `OPENAI_API_KEY` out of `apps/api/.env`, restart the API, `pnpm demo:reset`,
 so the card says "Chưa kết nối" as in the demo script.
 
@@ -240,6 +241,17 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
 
 ## Việc tiếp theo
 
+**START HERE (night of 23/12; the user goes on at the work computer in a new session):**
+- **New machine for the photos:** the keys, the DB and `.dev-tools/` are not in git. Steps: `docs/setup.md`, last section. Its DB starts empty: paste the
+  CN01 folder link again; the 8 photos are read again (about $0.14).
+- **User: test a line that has a hóa đơn.** A made-up page `so_thu_thu_nghiem_18-12.jpg` (in Downloads on the home computer, customer data, not in git)
+  goes into the Drive folder `so_thu`, then "Quét ngay". Expected from the rules (the picture was not read by the AI yet): page 18/12/2026, rows 1, 2, 3, 5
+  Confirm + 4 customers, row 4 (plate 07083) Draft "Khác số tiền trên hóa đơn (2.020)" with the photo link. **Only until 25/12** (page day at most 7 days old).
+- **User: first real approval** on the page 10/10: nothing was approved yet (17 lines Draft, 0 customers). Then Claude checks the rows (read-only).
+- **Waiting for the user's yes:** (a) let the manager correct the item names of a hóa đơn (read badly, and the customer's history needs them) before
+  step 5, the page Khách hàng; (b) `demo-reset.sh` / `cloud-reset.sh` also clear `core.customer` (today customers stay after a reset).
+- A hóa đơn removed with "Bỏ" cannot be brought back on the screen.
+
 00000. **User: `node scripts/rehearse.mjs --run`** before the demo: resets, imports the 21/12 file, checks the script's numbers, resets again.
 0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Committed and pushed.
    To confirm with the client: a trưởng cửa hàng may add new people at their own store; people who help at another store (their rows are
@@ -267,7 +279,7 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
    Ask at the demo: does the company already have a verified Zalo OA (`docs/meeting-questions.md` question 26)?
 
 0c. **User: get real photos** of one branch, sổ thu + all hóa đơn of the same day, into the Drive test folder → then the matching trial.
-   Building goes on meanwhile (`plans/2026-12-22-ledger-photos-to-customers.md`, step 3 next). Also decide: rename "Số hoá đơn" → "Số lượt thu"?
+   Building goes on meanwhile (`plans/2026-12-22-ledger-photos-to-customers.md`, step 5 next). Also decide: rename "Số hoá đơn" → "Số lượt thu"?
 
 1. **Decided 2026-12-20: keep running locally** (other machines use "Steps to start"). The hosted option stays
    ready but unused: `docs/deploy.md` (Vercel web + Railway API/Postgres, `pnpm cloud:reset`); no login yet, so a

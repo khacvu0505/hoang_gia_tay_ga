@@ -6,9 +6,11 @@ import { PhotosService } from './photos.service.js';
 import { PhotosTimer } from './photos.timer.js';
 import { Reader } from './reader.js';
 import { ReadingService } from './reading.service.js';
+import { ReviewController } from './review.controller.js';
+import { ReviewService } from './review.service.js';
 
 @Module({
-  controllers: [PhotosController],
-  providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService],
+  controllers: [PhotosController, ReviewController],
+  providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService, ReviewService],
 })
 export class PhotosModule {}

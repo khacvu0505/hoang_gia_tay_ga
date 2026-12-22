@@ -19,3 +19,22 @@ export function useTodoCount(): number {
   }, []);
   return n;
 }
+
+const LEDGER_EVENT = 'hg:ledger';
+/** Call after a line of the sổ thu, or a hóa đơn, was settled. */
+export const ledgerChanged = () => window.dispatchEvent(new Event(LEDGER_EVENT));
+
+/** Lines waiting on Duyệt sổ thu. `any` = false: no photo was read yet, so the menu does not show the page. */
+export function useLedgerCount(): { todo: number; any: boolean } {
+  const [c, setC] = useState({ todo: 0, any: false });
+  useEffect(() => {
+    const load = () =>
+      api<{ todo: number; any: boolean }>('/ledger/count')
+        .then((x) => setC({ todo: x.todo ?? 0, any: x.any === true }))
+        .catch(() => setC({ todo: 0, any: false }));
+    void load();
+    window.addEventListener(LEDGER_EVENT, load);
+    return () => window.removeEventListener(LEDGER_EVENT, load);
+  }, []);
+  return c;
+}

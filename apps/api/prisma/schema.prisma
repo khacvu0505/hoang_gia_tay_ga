@@ -493,7 +493,7 @@ model ReviewLog {
   lineId  Int?     @map("line_id")
   billId  Int?     @map("bill_id")
   userId  Int?     @map("user_id") // null = the account was deleted
-  action  String // "fix" | "confirm" | "remove"
+  action  String // "fix" | "confirm" | "remove" | "reopen"
   changes Json? // { field: [old, new] }
   at      DateTime @default(now()) @db.Timestamptz
 
