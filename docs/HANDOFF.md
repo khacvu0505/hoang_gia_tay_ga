@@ -160,7 +160,10 @@ plates right on the 8 samples, about $130/month at 25 photos per branch per day.
 user's machine (git-ignored; results hold customer data). Matching on a pretend day: 10–11 of 12 lines
 Confirm, 0 wrong, 7 of 7 planted mistakes caught. Still needed before going live: photos of one branch, same day.
 **Building started 22/12:** steps 2a + 2b done: Drive folder per branch, "Quét ngay", timer 00:30 / 7:00 (`apps/api/src/photos/`,
-`apps/web/src/sources/PhotosCard.tsx`). Off until `GOOGLE_DRIVE_KEY_FILE` is in `apps/api/.env`. R2 left for later. Next: step 3 (reading).
+`apps/web/src/sources/PhotosCard.tsx`). Off until `GOOGLE_DRIVE_KEY_FILE` is in `apps/api/.env`. R2 left for later. Step 3a (tables, migration
+`20261223100000_ledger`) is written; nothing uses the tables yet, so the app runs with or without it. Next: 3b, check + match.
+Tried for real 23/12: 8 of 8 photos saved. **Before the demo:** take `GOOGLE_DRIVE_KEY_FILE` out of `apps/api/.env`, restart the API, `pnpm demo:reset`,
+so the card says "Chưa kết nối" as in the demo script.
 
 **Meaning (user, 22/12):** sổ thu = every payment, including the hóa đơn and small jobs (an oil change). Hóa đơn = for bikes with
 bigger repairs, kept so the shop knows what was done when the customer returns. So **revenue = sổ thu only; never add hóa đơn on top**.

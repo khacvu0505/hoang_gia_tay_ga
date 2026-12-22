@@ -83,10 +83,32 @@ model Photo {
   uploadedAt DateTime  @map("uploaded_at") @db.Timestamptz // when it reached Drive, not the day written on the paper
   foundAt    DateTime  @default(now()) @map("found_at") @db.Timestamptz
 
-  branch Branch @relation(fields: [branchId], references: [id])
+  branch Branch      @relation(fields: [branchId], references: [id])
+  reads  PhotoRead[]
+  page   LedgerPage?
+  bill   RepairBill?
 
   @@index([branchId, uploadedAt])
   @@map("photo")
+  @@schema("raw")
+}
+
+// One reading of a photo by the AI model, kept unchanged. A sổ thu page is read twice, so two readings can be compared.
+model PhotoRead {
+  id        Int      @id @default(autoincrement())
+  photoId   Int      @map("photo_id")
+  model     String
+  payload   Json? // the answer as given, amounts in thousand đồng as on the paper; null = failed
+  error     String? // why it failed
+  tokensIn  Int      @default(0) @map("tokens_in") // for the monthly cost limit
+  tokensOut Int      @default(0) @map("tokens_out")
+  readAt    DateTime @default(now()) @map("read_at") @db.Timestamptz
+
+  photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@index([photoId])
+  @@index([readAt])
+  @@map("photo_read")
   @@schema("raw")
 }
 
@@ -106,6 +128,8 @@ model Branch {
   users    AppUser[]
   files    UploadFile[]
   photos   Photo[]
+  pages    LedgerPage[]
+  bills    RepairBill[]
 
   photoFolder PhotoFolder?
 
@@ -202,6 +226,7 @@ model AppUser {
   branch   Branch?      @relation(fields: [branchId], references: [id])
   sessions Session[]
   files    UploadFile[]
+  reviews  ReviewLog[]
 
   @@map("app_user")
   @@schema("core")
@@ -323,6 +348,162 @@ model IngestError {
 
   @@index([status])
   @@map("ingest_error")
+  @@schema("core")
+}
+
+// ---------- sổ thu, hóa đơn, customers (plans/2026-12-22-ledger-photos-to-customers.md). Money in đồng. ----------
+
+/// draft = the store manager must check it; confirmed = counted; removed = the manager said it is not a real entry.
+enum ReviewStatus {
+  draft
+  confirmed
+  removed
+
+  @@schema("core")
+}
+
+// One photographed page of the sổ thu. A busy day can have more than one page.
+model LedgerPage {
+  id              Int       @id @default(autoincrement())
+  branchId        Int       @map("branch_id")
+  photoId         Int       @unique @map("photo_id")
+  date            DateTime? @db.Date // the day written on the paper; null = could not be read
+  // Totals as written under the table; null = not written or not readable.
+  writtenCash     Int?      @map("written_cash")
+  writtenTransfer Int?      @map("written_transfer")
+  writtenIncome   Int?      @map("written_income")
+  writtenExpense  Int?      @map("written_expense")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  branch Branch       @relation(fields: [branchId], references: [id])
+  photo  Photo        @relation(fields: [photoId], references: [id])
+  lines  LedgerLine[]
+
+  @@index([branchId, date])
+  @@map("ledger_page")
+  @@schema("core")
+}
+
+// One payment. The only source of revenue, and only when confirmed: a hóa đơn never adds money.
+model LedgerLine {
+  id          Int          @id @default(autoincrement())
+  pageId      Int          @map("page_id")
+  rowNo       Int          @map("row_no")
+  plate       String? // digits as written, without the province part
+  phone       String?
+  bike        String?
+  work        String?
+  isBill      Boolean      @map("is_bill") // the page says "Bill": a hóa đơn should exist
+  cash        Int? // TM; null = nothing written
+  transfer    Int? // CK
+  status      ReviewStatus @default(draft)
+  reasons     String[] // why it is a draft
+  customerId  Int?         @map("customer_id") // set when confirmed and the phone is known
+  vehicleId   Int?         @map("vehicle_id")
+  confirmedAt DateTime?    @map("confirmed_at") @db.Timestamptz
+
+  page     LedgerPage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  customer Customer?   @relation(fields: [customerId], references: [id])
+  vehicle  Vehicle?    @relation(fields: [vehicleId], references: [id])
+  bill     RepairBill?
+  reviews  ReviewLog[]
+
+  @@unique([pageId, rowNo])
+  @@index([status])
+  @@index([customerId])
+  @@map("ledger_line")
+  @@schema("core")
+}
+
+// A hóa đơn: what was done on a bike with bigger repairs. Customer and bike come from its sổ thu line.
+model RepairBill {
+  id           Int          @id @default(autoincrement())
+  branchId     Int          @map("branch_id")
+  photoId      Int          @unique @map("photo_id")
+  lineId       Int?         @unique @map("line_id") // null = not found in the sổ thu
+  serial       String? // the printed number
+  date         DateTime?    @db.Date
+  plate        String?
+  phone        String?
+  bike         String?
+  customerName String?      @map("customer_name")
+  writtenTotal Int?         @map("written_total") // some hóa đơn have none
+  notes        String? // worn parts, advice
+  status       ReviewStatus @default(draft)
+  reasons      String[]
+
+  branch  Branch           @relation(fields: [branchId], references: [id])
+  photo   Photo            @relation(fields: [photoId], references: [id])
+  line    LedgerLine?      @relation(fields: [lineId], references: [id], onDelete: SetNull)
+  items   RepairBillItem[]
+  reviews ReviewLog[]
+
+  @@index([branchId, date])
+  @@index([status])
+  @@map("repair_bill")
+  @@schema("core")
+}
+
+model RepairBillItem {
+  billId Int     @map("bill_id")
+  no     Int // order on the paper
+  work   String? // null = could not be read
+  amount Int? // null = no price written; 0 = free
+
+  bill RepairBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@id([billId, no])
+  @@map("repair_bill_item")
+  @@schema("core")
+}
+
+// A customer is a phone number, shared by all stores. Made only from confirmed lines.
+model Customer {
+  id        Int      @id @default(autoincrement())
+  phone     String   @unique
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  vehicles Vehicle[]
+  lines    LedgerLine[]
+
+  @@map("customer")
+  @@schema("core")
+}
+
+// Plates are written without the province part, so one plate can belong to two customers.
+model Vehicle {
+  id         Int     @id @default(autoincrement())
+  customerId Int     @map("customer_id")
+  plate      String
+  bike       String?
+
+  customer Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lines    LedgerLine[]
+
+  @@unique([customerId, plate])
+  @@index([plate])
+  @@map("vehicle")
+  @@schema("core")
+}
+
+// Who changed or approved what: money is involved, so nothing is changed without a trace.
+model ReviewLog {
+  id      Int      @id @default(autoincrement())
+  lineId  Int?     @map("line_id")
+  billId  Int?     @map("bill_id")
+  userId  Int?     @map("user_id") // null = the account was deleted
+  action  String // "fix" | "confirm" | "remove"
+  changes Json? // { field: [old, new] }
+  at      DateTime @default(now()) @db.Timestamptz
+
+  line LedgerLine? @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  bill RepairBill? @relation(fields: [billId], references: [id], onDelete: Cascade)
+  user AppUser?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([lineId])
+  @@index([billId])
+  @@map("review_log")
   @@schema("core")
 }
 

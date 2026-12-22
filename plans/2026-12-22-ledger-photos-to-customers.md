@@ -1,6 +1,6 @@
 # Sổ thu + hóa đơn photos → customers and their repair history
 
-Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Next: step 3. Not for the 22–23/12 demo.
+Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3a (tables) written. Next: 3b. Not for the 22–23/12 demo.
 
 ## Goal (user, 22/12)
 
@@ -77,11 +77,15 @@ Seen on the sample page: a "Bill" line with no plate and no amount, and a phone 
 
 ## Database (new; I write the migration, the user runs it)
 
-- `raw.photo` (branch, Drive id, sha256 unique, R2 key, uploaded at, late) · `raw.photo_read` (JSON as read, model, time)
-- `core.ledger_day` · `core.ledger_line` (TM, CK, plate, phone, status, draft reasons) — **the only source of money**
-- `core.repair_bill` · `core.repair_bill_item` (linked to its ledger line)
-- `core.customer` · `core.vehicle`
-- `core.review_log` (who changed what, old and new value) · `core.job_run`
+- Done (step 2a): `raw.photo`, `core.photo_folder`.
+- Written (step 3a, `20261223100000_ledger`, only adds): `raw.photo_read` (answer unchanged, tokens for the cost limit) · `core.ledger_page`
+  (one photo of the sổ thu; a day can have several) · `core.ledger_line` (TM, CK, plate, phone, status, reasons) — **the only source of money** ·
+  `core.repair_bill` + `core.repair_bill_item` (linked to its line) · `core.customer` (phone, unique) · `core.vehicle` (customer + plate) ·
+  `core.review_log` (who changed what).
+- Money is in full đồng (the paper is in thousands: ×1000 when saving; `photo_read` keeps the paper's number).
+- To handle in step 3b: a page photographed twice has another sha256, so a second page with the same rows for one branch-day must be Draft,
+  or the money counts twice.
+- To handle when customers are first written: `demo-reset.sh` and `cloud-reset.sh` clear the branch tables but not `core.customer`.
 
 ## Steps (each one approved and finished before the next)
 
@@ -96,8 +100,11 @@ Seen on the sample page: a "Bill" line with no plate and no amount, and a phone 
      test folder with a fake database: 8 of 8 photos, second run adds 0.
    - **2b done:** Kết nối phần mềm → card "Sổ thu, hóa đơn" → drawer "Thư mục ảnh" (folder link per branch, checked on Drive before saving;
      "Quét ngay"; what went wrong in the last run), timer 00:30 / 7:00. Owner only. Off until `GOOGLE_DRIVE_KEY_FILE` is set: the card then looks
-     as before. The last run is kept in memory only (gone after a restart). Seen in a browser with made-up answers; **not yet used for real**.
+     as before. The last run is kept in memory only (gone after a restart). **Used for real 23/12 00:08** by the user: folder on CN01,
+     "Quét ngay" saved 8 of 8 photos (1 sổ thu, 7 hóa đơn), sha256 equal to the originals. The timer has not been seen running yet.
 3. Reading + check + match, with tests for each Draft reason.
+   - **3a written 23/12:** tables (above). 3b next: check + match as plain functions with tests. 3c: the reader (OpenAI), off without a key and a
+     monthly limit.
 4. Page **Duyệt sổ thu**: photo on the left, fields on the right, reason in red, Lưu / Duyệt.
 5. Page **Khách hàng**: search by phone or plate, history, photo.
 6. Kinh doanh uses sổ thu (per day, no hourly numbers); "Số hoá đơn" → "Số lượt thu"; Cần chú ý gets "chưa gửi sổ thu" and "N dòng chờ duyệt".
