@@ -61,7 +61,8 @@ export class CatalogService {
                OR EXISTS (SELECT 1 FROM core.branch_closure c WHERE c.branch_id = b.id)
                OR EXISTS (SELECT 1 FROM core.staff_move m WHERE m.from_branch_id = b.id)
                OR EXISTS (SELECT 1 FROM core.app_user u WHERE u.branch_id = b.id)
-               OR EXISTS (SELECT 1 FROM raw.upload_file f WHERE f.branch_id = b.id)) AS "canDelete"
+               OR EXISTS (SELECT 1 FROM raw.upload_file f WHERE f.branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM raw.photo h WHERE h.branch_id = b.id)) AS "canDelete"
       FROM core.branch b
       WHERE ${store ?? null}::int IS NULL OR b.id = ${store ?? null}::int
       ORDER BY b.code`;
@@ -89,11 +90,11 @@ export class CatalogService {
       await lockFor(tx, LOCK);
       const b = await tx.branch.findUnique({
         where: { id },
-        select: { _count: { select: { staff: true, punches: true, rules: true, closures: true, movesOut: true, users: true, files: true } } },
+        select: { _count: { select: { staff: true, punches: true, rules: true, closures: true, movesOut: true, users: true, files: true, photos: true } } },
       });
       if (!b) throw new NotFoundException('Không tìm thấy chi nhánh này.');
       if (Object.values(b._count).some((n) => n > 0)) {
-        throw new ConflictException('Chi nhánh này đang có nhân viên, lượt chấm, quy tắc, ngày nghỉ, file hoặc tài khoản nên không xoá được.');
+        throw new ConflictException('Chi nhánh này đang có nhân viên, lượt chấm, quy tắc, ngày nghỉ, file, ảnh hoặc tài khoản nên không xoá được.');
       }
       await tx.dailyBranch.deleteMany({ where: { branchId: id } });
       await tx.branch.delete({ where: { id } });

@@ -36,7 +36,7 @@ model UploadFile {
   @@schema("raw")
 }
 
-/// What a file feeds. Only attendance exists today; sales (KiotViet) and branch reports come later.
+/// What a file feeds. Only attendance exists today; sổ thu / hóa đơn photos and branch reports come later.
 enum UploadKind {
   attendance
 
@@ -63,6 +63,33 @@ model AttendanceRow {
   @@schema("raw")
 }
 
+enum PhotoKind {
+  so_thu
+  hoa_don
+
+  @@schema("raw")
+}
+
+// A photo of a sổ thu page or a hóa đơn, as found on Google Drive. The picture itself stays on Drive for now (R2 comes later).
+// See plans/2026-12-22-ledger-photos-to-customers.md
+model Photo {
+  id         Int       @id @default(autoincrement())
+  branchId   Int       @map("branch_id")
+  kind       PhotoKind
+  driveId    String    @unique @map("drive_id")
+  filename   String
+  mimeType   String    @map("mime_type")
+  sha256     String    @unique // the same picture sent twice is kept once
+  uploadedAt DateTime  @map("uploaded_at") @db.Timestamptz // when it reached Drive, not the day written on the paper
+  foundAt    DateTime  @default(now()) @map("found_at") @db.Timestamptz
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, uploadedAt])
+  @@map("photo")
+  @@schema("raw")
+}
+
 // ---------- core ----------
 
 model Branch {
@@ -78,8 +105,22 @@ model Branch {
   movesOut StaffMove[]
   users    AppUser[]
   files    UploadFile[]
+  photos   Photo[]
+
+  photoFolder PhotoFolder?
 
   @@map("branch")
+  @@schema("core")
+}
+
+// The Google Drive folder of a branch; the folder is what tells which branch a photo belongs to.
+model PhotoFolder {
+  branchId Int    @id @map("branch_id")
+  driveId  String @unique @map("drive_id")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@map("photo_folder")
   @@schema("core")
 }
 

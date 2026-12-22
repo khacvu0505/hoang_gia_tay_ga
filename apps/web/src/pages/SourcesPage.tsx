@@ -5,6 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
 import { api } from '../api';
 import { KeysPanel } from '../sources/KeysPanel';
+import { PhotosCard } from '../sources/PhotosCard';
 import { dayState, loadDays, recalculate, type DayState, type ReceivedDay } from '../sources/sources';
 
 const FileDetailDrawer = lazy(() => import('../upload/FileDetailDrawer').then((m) => ({ default: m.FileDetailDrawer })));
@@ -63,9 +64,13 @@ export function SourcesPage() {
           )}{' '}
           <a onClick={() => go('upload')}>Nhập chấm công ›</a>
         </SourceCard>
-        <SourceCard name="Bán hàng (KiotViet)" status={<Tag>Chưa kết nối</Tag>}>
-          Cần tài khoản quản trị KiotViet của công ty. Số ở trang Kinh doanh đang là số mẫu.
-        </SourceCard>
+        <PhotosCard
+          card={(status, body) => (
+            <SourceCard name="Sổ thu, hóa đơn" status={status}>
+              {body}
+            </SourceCard>
+          )}
+        />
         <SourceCard name="Báo cáo chi nhánh" status={<Tag>Chưa kết nối</Tag>}>
           Cần chốt mẫu báo cáo mà các chi nhánh gửi mỗi ngày.
         </SourceCard>
@@ -129,11 +134,6 @@ export function SourcesPage() {
                   <KeysPanel />
                 </Card>
                 <Recalculate today={today} onDone={load} />
-                <Card size="small" title="Kết nối KiotViet">
-                  <Typography.Text type="secondary">
-                    Chưa làm. Cần tên gian hàng, Client ID và Mã bảo mật, lấy ở KiotViet: Thiết lập → Thiết lập cửa hàng → Thiết lập kết nối API.
-                  </Typography.Text>
-                </Card>
               </Space>
             ),
           },

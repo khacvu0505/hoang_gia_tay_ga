@@ -49,13 +49,13 @@ Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm c
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
 | Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; 3 nhóm **Vận hành / Dữ liệu / Thiết lập**; Kinh doanh và Chỉ tiêu KPI có trang (số giả, ghi rõ trong trang); số đỏ cạnh **Cần xử lý** = số dòng đang chờ (**165**); mục mờ **"Sắp có"** = chưa làm (Báo cáo chi nhánh, Vấn đề); thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**); khi thu gọn, nút nằm dưới ô **HG** đỏ |
-| Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Bán hàng (KiotViet) và Báo cáo chi nhánh: **Chưa kết nối** |
+| Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Sổ thu, hóa đơn và Báo cáo chi nhánh: **Chưa kết nối** |
 | Cần chú ý | Giống trang Chấm công (cùng một cách tính): 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý |
 | Khối **Chấm công** | 4 thẻ: Có mặt 146/152, Đi trễ 10, Vắng 6, Về sớm 10 |
-| Khối **Kinh doanh** (viền đứt) | "Chưa kết nối KiotViet…" — không có số |
+| Khối **Kinh doanh** (viền đứt) | Ghi "số liệu giả" — số chỉ để xem bố cục |
 
-> Nói: "Đây là trang anh/chị mở từ tin nhắn buổi sáng: mọi bộ phận trên một trang. Hôm nay mới có chấm công; kinh doanh
-> sẽ nằm ngay dưới khi nối KiotViet."
+> Nói: "Đây là trang anh/chị mở từ tin nhắn buổi sáng: mọi bộ phận trên một trang. Hôm nay mới có chấm công; khối kinh
+> doanh bên dưới là số giả, sau này lấy từ sổ thu."
 
 Bấm **Xem chi tiết →** ở khối Chấm công (hoặc **Chấm công** trên thanh bên).
 
@@ -175,7 +175,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | --- | --- |
 | **Chi nhánh, nhân sự** → **Sửa** một người → đổi chi nhánh | Hiện lựa chọn "Chuyển từ CN…: những ngày trước vẫn tính cho CN…" và ngày chuyển → **Huỷ** |
 | **Cần xử lý** → ô **"Mã này là của ai?"** | Mã nhiều lượt chấm nhất đứng đầu (**NV900**, 3 lượt): chọn người, hoặc **Người mới** |
-| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; KiotViet ghi rõ **Chưa kết nối** và cần những gì |
+| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; Sổ thu, hóa đơn ghi rõ **Chưa kết nối** |
 
 > Nói: "Mỗi người tự chọn thẻ mình quan tâm. Hiện lưu theo trình duyệt; khi có đăng nhập sẽ lưu theo tài khoản."
 
@@ -216,7 +216,7 @@ Xem chi tiết: <link trang Tổng quan>
 
 ## 8. Giai đoạn sau (1 phút)
 
-> "Bản này mới là phần chấm công. Giai đoạn sau: lấy dữ liệu bán hàng từ **KiotViet**, gửi báo cáo tự động qua **Zalo**,
+> "Bản này mới là phần chấm công. Giai đoạn sau: đọc **ảnh sổ thu, hóa đơn** các chi nhánh gửi lên, gửi báo cáo tự động qua **Zalo**,
 > **đăng nhập + phân quyền** theo vai trò, đưa lên mạng. Chi phí hạ tầng giai đoạn đầu khoảng **$10–15/tháng**."
 
 Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, khách chọn thứ tự ưu tiên.
@@ -224,11 +224,11 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 > Nói thêm: "**Báo cáo chi nhánh** là phần tài liệu 17/12 muốn đọc từ file Excel, PDF, Word và ảnh chụp sổ. Phần đó chưa có
 > trong bản này. Anh còn cần không, chi nhánh hiện gửi báo cáo dạng gì?"
 
-**Kinh doanh — số liệu giả (2 phút):** bấm **Kinh doanh** hoặc khối Kinh doanh viền đứt ("chưa nối KiotViet") ở Tổng quan.
+**Kinh doanh — số liệu giả (2 phút):** bấm **Kinh doanh** hoặc khối Kinh doanh viền đứt ("số liệu giả") ở Tổng quan.
 
 | Chỉ vào | Nói |
 | --- | --- |
-| Dải xanh "Chưa nối KiotViet — số liệu giả để xem bố cục" | "Số trên trang này là **giả**, chỉ để anh/chị hình dung. Khi nối KiotViet, bố cục giữ nguyên, số thật thay vào." |
+| Dải xanh "Số liệu giả để xem bố cục" | "Số trên trang này là **giả**, chỉ để anh/chị hình dung. Số thật sẽ lấy từ sổ thu, nên có vào **sáng hôm sau**, không theo từng giờ." |
 | ⚠ **Số Kinh doanh đổi theo ngày và giờ** (theo ngày thật, hôm nay tính đến giờ hiện tại) — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8,57 tỷ**. | |
 | 4 thẻ: **Hôm nay (đến hh:mm)**, doanh thu 01–hôm nay (trên KPI **8,57 tỷ**), **Đã đạt KPI tháng** (thanh có vạch mốc), số hoá đơn | "Hôm nay so với **hôm qua cùng giờ**, không so cả ngày hôm qua. Mốc trên thanh = phần tháng đã qua (tính cả phần hôm nay). Rê chuột lên số tỷ để xem số chính xác." |
 | Biểu đồ theo ngày, 3 màu = 3 thương hiệu; chỉ vào một cột, số hiện ở **dòng phía trên** | "Mỗi cột là cả công ty, chia theo thương hiệu. Dòng trên cho biết ngày đó cao hay thấp hơn KPI ngày." |
@@ -246,12 +246,12 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | Dọn sau demo: tab Theo tháng, ở **01/2027 và 12/2026**: **Mở lại để sửa** → **Bỏ sửa đổi tháng này**; tab Mức mặc định → **Đưa tất cả về số gợi ý** (nếu đã sửa) | Chỉ tiêu KPI chỉ lưu trên trình duyệt này. Kinh doanh lại ghi "tạm tính" như ban đầu. |
 
 **Hỏi (Kinh doanh):**
-- KiotViet: gói nào, ai là quản trị tài khoản? 3 thương hiệu chung 1 tài khoản hay nhiều?
-- Có tạo được **quyền API chỉ đọc** không, hay chỉ xuất Excel?
+- Sổ thu, hóa đơn: ở mỗi chi nhánh ai chụp, ai tải lên Drive, lúc mấy giờ?
+- Các mã TT / FB / XQ / ĐN / GT trong sổ thu nghĩa là gì?
 - Chỉ tiêu KPI đặt theo **chi nhánh / tháng** hay theo nhân viên bán? Ai nhập chỉ tiêu?
 - Ngưỡng xanh/vàng/đỏ; có cần **nhóm hàng** (dịch vụ, phụ tùng, nhớt), **nhân viên bán**, **công nợ**, **trả hàng** không?
 - Doanh thu có đưa vào tin **08:30 / 20:30** không?
-- **Giờ mở cửa** các chi nhánh (hiện giả định 8:00–20:00 để tính "hôm nay đến giờ" và so với hôm qua cùng giờ)? KiotViet kéo về bao lâu một lần?
+- **Giờ mở cửa** các chi nhánh (hiện giả định 8:00–20:00 để tính "hôm nay đến giờ" và so với hôm qua cùng giờ)?
 - Nếu **chưa kịp chốt KPI** tháng mới: dùng **mức mặc định** (hiện đang làm vậy), **số tháng trước**, **cùng kỳ năm trước + x%**, hay **để trống** (không tô xanh/đỏ)? Ai được chốt / mở lại?
 
 ---
@@ -274,7 +274,7 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | 12 | Quên chấm vào (chỉ có giờ ra) tính sao? | |
 | 13 | Nội dung tin 08:30 / 20:30 ổn không? Giờ gửi? | |
 | 14 | Kênh gửi (Zalo OA / nhóm / email), ai nhận? | |
-| 15 | KiotViet: tài khoản, quyền API hay xuất Excel? | |
+| 15 | Sổ thu, hóa đơn: ai chụp, ai tải lên Drive, lúc mấy giờ? | Nguồn doanh thu = sổ thu, không dùng KiotViet (22/12). |
 | 16 | KPI kinh doanh: theo chi nhánh/tháng hay nhân viên? Ngưỡng màu? Nhóm hàng, công nợ? | |
 | 17 | Chưa kịp chốt KPI: mức mặc định (đang làm) / tháng trước / cùng kỳ + x% / để trống? Ai chốt, ai sửa mức mặc định? | |
 | 18 | Chủ yếu xem trang web, hay chỉ cần tin nhắn? | |

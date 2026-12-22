@@ -1,6 +1,6 @@
-// SAMPLE sales numbers for the "Kinh doanh" sketch page. Not real, not from KiotViet: made here from a seed, so the
-// page shows the same numbers on every load. When KiotViet is connected, the page gets these shapes from the API
-// instead (daily totals per branch), and this file goes away.
+// SAMPLE sales numbers for the "Kinh doanh" sketch page. Not real: made here from a seed, so the page
+// shows the same numbers on every load. Later the real numbers come from the branches' sổ thu (daily totals per branch,
+// see plans/2026-12-22-ledger-photos-to-customers.md), and this file goes away.
 import dayjs from 'dayjs';
 
 export type SalesBranch = { code: string; name: string; brand: string };

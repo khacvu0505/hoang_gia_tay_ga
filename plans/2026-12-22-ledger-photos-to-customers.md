@@ -1,0 +1,161 @@
+# Sổ thu + hóa đơn photos → customers and their repair history
+
+Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Next: step 3. Not for the 22–23/12 demo.
+
+## Goal (user, 22/12)
+
+Branches upload photos of the day's sổ thu page and hóa đơn to Google Drive before midnight. A job (00:30, again at 7:00) reads the
+previous day's photos. Data that surely matches is marked **Confirm**; anything wrong or not matching is **Draft**, for the
+branch manager to check. Original photos go to Cloudflare R2, linked from the data. **Purpose: create the customer if new, or
+add the hóa đơn to the existing customer, so their history can be seen.**
+
+What the papers look like: `docs/HANDOFF.md` → "Sổ thu and hóa đơn". Revenue = sổ thu only; a hóa đơn never adds money.
+
+## What exists today (checked in code)
+
+- Reusable patterns: same-file guard by `sha256` and raw → checked → core in one transaction (`ingest.service.ts`), draft-like
+  error queue with fix / ignore (`errors.service.ts`), DB lock (`prisma/lock.ts`), closed days (`BranchClosure`).
+- On `feat/new_func` (22/12): **login and roles are built** (`apps/api/src/auth/`: owner = everything, manager = own branch only, checked by the
+  API), a timer inside the API (`reports/reports.timer.ts`), the page Cần xử lý that managers already use, and Kết nối phần mềm.
+- Missing: Drive, R2, photo reading, customers.
+- `UploadKind` only has `attendance`. Kinh doanh is a browser-only sample.
+
+## Flow
+
+```
+Drive (one folder per branch) ─► copy original to R2 ─► read photo to JSON ─► check + match ─► Confirm ─► customer + history
+                                                                                      └────► Draft ─► manager fixes / approves ─┘
+```
+
+1. **Drive.** One folder per branch, e.g. `CN17 - 120 Nguyễn Xí`, with `Sổ thu` and `Hóa đơn` inside. The **folder tells the branch**,
+   because the paper does not clearly show it. Each branch can open only its own folder. The app gets view-only access: the folder
+   is shared with a service account's email (Google's documented way, no admin rights needed).
+2. **Copy to R2 first**, then read. If reading fails, the original is still safe. Both sổ thu and hóa đơn are kept. Private bucket;
+   the app shows a photo through a short-lived link, only to a logged-in person allowed to see that branch.
+3. **Read** with a vision model (OpenAI gpt-6.2-sol, kept behind one small module so it can be swapped) into a fixed JSON shape. Unreadable = empty + "unclear", never a guess. The raw answer
+   is stored unchanged with the model name, so a later re-read can be compared.
+4. **Check + match** by plain code (rules below), not by the model's own opinion of how sure it is.
+5. **Save.** Only Confirm (by rule or by the manager) creates or updates a customer. A Draft never touches customers.
+
+**Time (user, 22/12):** main run **00:30**, second run **7:00** for late photos, results ready before 8:00 so managers can approve
+before the 8:30 report. Reading in batch is half price; most batches finish within 1 hour but the limit is 24 hours, so what is
+unfinished at 7:00 is read directly, and late photos are read directly too. Every run also looks back 7 days. Late photos are
+accepted and marked "gửi trễ". After 7:00 a photo waits for the next 00:30 run, or someone presses "Chạy lại" for that branch-day.
+
+## Confirm or Draft
+
+**The page (money):** sum of TM = written TM, sum of CK = written CK, and TM + CK = Tổng thu. If not, **every line of the page is Draft**,
+because we cannot know which amount is wrong.
+
+**Revenue counts Confirm lines only.** Next to it the app always shows "chưa tính: N dòng, X tr chờ duyệt", so a low number is not
+mistaken for a bad day. A day is "Đã chốt" when no Draft is left.
+
+**A "Bill" line + its hóa đơn:** Confirm when all are true:
+- exactly one hóa đơn of the same branch and day fits the line;
+- plate, phone and amount are equal on both papers;
+- the item lines add up to the hóa đơn total (no written total is fine if the items equal the sổ thu amount);
+- the page adds up; the phone is a valid Vietnamese number; the date on the paper is the expected day.
+
+**A line without a hóa đơn** (normal, not an error): there is no second paper to compare with. Confirm when the page adds up and two separate readings agree
+on plate, phone and amount. Else Draft.
+
+**Always Draft, with the reason shown:** Bill line without a hóa đơn photo · hóa đơn that is not in sổ thu (every payment must be there) · different amount / plate /
+phone · unclear or missing plate, phone or amount · two hóa đơn fit one line · wrong date · possible duplicate photo of one hóa đơn.
+Seen on the sample page: a "Bill" line with no plate and no amount, and a phone that does not start with 0 → both Draft.
+
+**No sổ thu at 7:00:** the branch shows "Chưa gửi sổ thu" in Cần chú ý (not on a closed day). The app can report this, not prevent it.
+
+## Customers
+
+- **Customer = phone number**, company-wide (one history across all branches). **Bike = customer + plate**: the sample page has one
+  phone with two bikes, and plates are written without the province part, so a plate alone is not a safe key.
+- No phone: the payment is kept, no customer is created.
+- Known plate with a new phone (bike sold, family member): Draft, the manager picks "same customer" or "new customer".
+- History shows each visit: date, branch, bike, work done, amount, notes about worn parts, original photo. Small jobs from sổ thu are
+  included too, not only hóa đơn.
+- A name already typed by a person is never overwritten by a reading.
+
+## Database (new; I write the migration, the user runs it)
+
+- `raw.photo` (branch, Drive id, sha256 unique, R2 key, uploaded at, late) · `raw.photo_read` (JSON as read, model, time)
+- `core.ledger_day` · `core.ledger_line` (TM, CK, plate, phone, status, draft reasons) — **the only source of money**
+- `core.repair_bill` · `core.repair_bill_item` (linked to its ledger line)
+- `core.customer` · `core.vehicle`
+- `core.review_log` (who changed what, old and new value) · `core.job_run`
+
+## Steps (each one approved and finished before the next)
+
+0. **Reading trial, no app changes.** A script reads real photos and I compare them with the paper. Starts with the 8 sample photos
+   (reading only). Matching needs 2 branches × 3 days with sổ thu **and** all hóa đơn of the **same day**.
+   Proposed pass mark: no wrong line marked Confirm; ≥ 80% of lines Confirm without help. Compares 3 models and gives the real cost.
+1. **Login + roles: done** on `feat/new_func` (`plans/2026-12-22-users-login.md`). Left: the manager may open the two new pages, own branch only.
+2. DB tables + finding new photos on Drive. **R2 is left for later (user, 22/12)**: photos stay on Drive, so nobody may delete them there until
+   R2 exists; `raw.photo.drive_id` is what a later copy needs.
+   - **2a done:** `raw.photo`, `core.photo_folder` (`20261223000000_photos`, run on the user's machine 22/12); `apps/api/src/photos/` = Drive reader +
+     `scan()` (7 days back, same picture kept once by Drive's own sha256, a problem in one branch does not stop the others). Tried on the real
+     test folder with a fake database: 8 of 8 photos, second run adds 0.
+   - **2b done:** Kết nối phần mềm → card "Sổ thu, hóa đơn" → drawer "Thư mục ảnh" (folder link per branch, checked on Drive before saving;
+     "Quét ngay"; what went wrong in the last run), timer 00:30 / 7:00. Owner only. Off until `GOOGLE_DRIVE_KEY_FILE` is set: the card then looks
+     as before. The last run is kept in memory only (gone after a restart). Seen in a browser with made-up answers; **not yet used for real**.
+3. Reading + check + match, with tests for each Draft reason.
+4. Page **Duyệt sổ thu**: photo on the left, fields on the right, reason in red, Lưu / Duyệt.
+5. Page **Khách hàng**: search by phone or plate, history, photo.
+6. Kinh doanh uses sổ thu (per day, no hourly numbers); "Số hoá đơn" → "Số lượt thu"; Cần chú ý gets "chưa gửi sổ thu" and "N dòng chờ duyệt".
+
+## Reading trial, first result (22/12, 8 sample photos, OpenAI — the user has that key; photos sent with the user's OK)
+
+23 plates and 23 phones (16 sổ thu rows + 7 hóa đơn), compared with a reading by eye; amounts are proven by the sums.
+
+| Model | Plates | Phones | Sổ thu amounts | Hóa đơn amounts | 8 photos, direct |
+|---|---|---|---|---|---|
+| **gpt-6.2-sol** (3 runs) | **23/23 each run** | 20, 22, 21 | **16/16 each run** | **7/7 each run** | **$0.125** |
+| gpt-5.6-terra | 15 | 18 | 14/16 | 6/7 | $0.228 |
+| gpt-5.6-luna | 15 | 5 | 13/16 | 6/7 | $0.029 |
+| gpt-6-luna | 13 | 19 | 14/16 | 7/7 | $0.011 |
+
+- **Choice: gpt-6.2-sol for every photo.** "Cheap model first, better one for the misses" does not pay: the cheap one gets almost every photo
+  wrong somewhere, so nearly all would be read twice.
+- It once "corrected" a phone that is written wrong on the paper, and did not mark it unclear → its own "unclear" is not enough; keep the
+  plain-code checks. Two readings that differ caught 2 of the 3 phone problems; the third is hard to read by eye too.
+- **Names of the work are the weak part**: some came back empty or wrong, notes too. Give the model a list of the shop's usual jobs and parts;
+  work names never decide Confirm / Draft.
+- Small sample, one handwriting per paper, and matching was only tried on a pretend day (next section).
+
+**Cost from the measured tokens** (22 branches × 30 days, overnight half price, sổ thu read twice): 25 photos per branch per day ≈ **$130/month**;
+12 photos ≈ $68/month. Read directly = double. R2: about 10 GB more each month at 25 photos, under $2/month after a year. The server is extra.
+The $10–15/month told to the client (meeting question 36) does not include this.
+
+## Matching trial on a pretend day (22/12, user: "assume" the Drive photos are one branch, one day)
+
+Offline, on the saved gpt-6.2-sol readings (`.dev-tools/match-trial.mjs`). The date on the paper was not checked.
+
+- **Photos as they are:** 4 of 17 lines Confirm, 13 Draft, 7 hóa đơn "not in sổ thu". Correct: no plate or phone is on both papers.
+- **Pretend page** (5 real small lines + the 7 real hóa đơn typed in as Bill lines): **10, 11, 10 of 12 Confirm** over 3 readings, **0 wrong Confirm**.
+  Drafts were the phone written wrong in the book and one phone misread by the model.
+- **7 planted mistakes, 7 caught:** amount, phone, plate, missing hóa đơn photo, same hóa đơn sent twice, hóa đơn not in sổ thu, wrong page total.
+- **Limit:** the 7 Bill lines were typed, not read from handwriting, so real days will have more Drafts. The pass mark in step 0 still needs real days.
+
+## Risks
+
+- **Handwriting.** Amounts and plates read well in the first trial, phones mostly, work names poorly. Only 8 photos so far.
+- **Personal data.** Phones, names and plates would be sent to an AI provider abroad and stored in Cloudflare. Vietnam's Personal Data
+  Protection Law (91/2025/QH15) is in force since 01/01/2026 and has rules on sending data abroad. I have not read the law text or
+  which rules apply to a business this size → the client should ask a lawyer. OpenAI's own data retention was not checked.
+- **Photo quality / format.** iPhone HEIC photos are not accepted by the API → convert first. Upload originals, not Zalo-compressed ones.
+- **Branch codes clash** between the printed form and the demo → settle meeting question 6 before creating folders.
+- **Too many Drafts** makes managers approve without looking → watch the Confirm rate per branch.
+- **A manager who does not review** leaves the branch's revenue too low → remind in Cần chú ý, show the waiting amount.
+
+## Decided (user, 22/12)
+
+- Draft money is **not** revenue. The manager of each branch **must** check and approve every Draft.
+- Sổ thu must hold **every** payment. A hóa đơn is optional and depends on the shop, so a line without one is normal.
+- **No KiotViet.** Sổ thu is the only revenue source.
+- Runs at 00:30 and 7:00. One Drive folder per branch. Customer = phone number, shared by all branches. Login + roles come first (already built).
+- The 8 sample photos show the format only; their numbers are not meant to match each other.
+
+## Still open
+
+1. Real photos of one branch with sổ thu **and** hóa đơn of the same day. Matching passed on a pretend day; real days are needed before going live, not to start building.
+2. Monthly budget: ~$130 at 25 photos per branch per day — OK for the client?
+3. Kinh doanh: change from "hôm nay đến giờ này" to "hôm qua" (sổ thu arrives after the day ends)?
