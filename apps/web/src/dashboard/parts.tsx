@@ -1,5 +1,5 @@
 // Small pieces shared by Tổng quan (company) and Chấm công.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Card, Space, Tag, theme, Typography } from 'antd';
 import { go } from '../App';
 import { companyClosedReason, loadClosures, type Closure } from '../closures/closures';
@@ -30,7 +30,7 @@ export function AttendanceNoteLine({ lastDate }: { lastDate?: string | null }) {
   if (!note) return null;
   return (
     <div style={{ marginTop: 4, fontSize: 13, color: token.colorTextSecondary }}>
-      ⓘ {note} <a onClick={() => go('upload')}>Tải file lên ›</a>
+      ⓘ {note} <a onClick={() => go('upload')}>Nhập chấm công ›</a>
     </div>
   );
 }
@@ -40,14 +40,30 @@ export function greeting() {
   return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
 }
 
-/** One number card. No day-to-day comparison: ±2 people is normal noise; the 14-day chart shows the trend. */
-export function KpiCard({ kpi, ctx }: { kpi: Kpi; ctx: KpiContext }) {
+/** One number card. No day-to-day comparison: ±2 people is normal noise; the 14-day chart shows the trend.
+ * With `onOpen` the whole card is a button (mouse, Tab + Enter / Space). */
+export function KpiCard({ kpi, ctx, onOpen }: { kpi: Kpi; ctx: KpiContext; onOpen?: () => void }) {
   const { token } = theme.useToken();
+  const button = onOpen && {
+    hoverable: true,
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': `${kpi.title}: ${kpi.value(ctx)}. Xem chi tiết`,
+    onClick: onOpen,
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); // Space would scroll the page
+      onOpen();
+    },
+  };
   return (
-    <Card size="small" style={{ height: '100%' }}>
-      <Typography.Text type="secondary" style={{ fontSize: 12, letterSpacing: 0.4 }}>
-        {kpi.title.toUpperCase()}
-      </Typography.Text>
+    <Card size="small" style={{ height: '100%' }} {...button}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        <Typography.Text type="secondary" style={{ fontSize: 12, letterSpacing: 0.4 }}>
+          {kpi.title.toUpperCase()}
+        </Typography.Text>
+        {onOpen && <span style={{ fontSize: 12, color: token.colorLink, whiteSpace: 'nowrap' }}>Xem ›</span>}
+      </div>
       <div style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.3, color: token.colorText }}>{kpi.value(ctx)}</div>
       {kpi.sub && (
         <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>

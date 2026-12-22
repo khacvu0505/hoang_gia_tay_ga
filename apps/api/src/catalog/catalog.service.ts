@@ -1,0 +1,248 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ErrorsService, type CodeKind, type RetryResult } from '../errors/errors.service.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { lockFor } from '../prisma/lock.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { localDate, SummaryService } from '../summary/summary.service.js';
+import { asDate, BEGINNING, changedFrom, ymd, type AliasInput, type BranchInput, type StaffCreate, type StaffUpdate } from './catalog.input.js';
+
+/** What a rebuild did; the change itself is saved either way. */
+export type Rebuilt = { from: string; to: string } | { error: string } | null;
+
+export type StaffRow = {
+  id: number;
+  code: string;
+  name: string;
+  branch: { id: number; code: string; name: string };
+  startDate: string | null;
+  endDate: string | null;
+  aliases: { id: number; code: string }[];
+  /** Newest first: until the day before `date` the person worked at `fromBranch`. */
+  moves: { date: string; fromBranch: string }[];
+  /** No punch yet, so the person can be deleted (a typing mistake). */
+  canDelete: boolean;
+};
+
+export type BranchRow = {
+  id: number;
+  code: string;
+  name: string;
+  staffCount: number;
+  lastDay: string | null;
+  aliases: { id: number; code: string }[];
+  canDelete: boolean;
+};
+
+const LOCK = 'core.catalog';
+const OTHER_STORE = 'Bạn chỉ chọn được người và cửa hàng của mình.';
+const orNull = (d: string | null) => (d === null ? null : asDate(d));
+
+@Injectable()
+export class CatalogService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly summary: SummaryService,
+    private readonly errors: ErrorsService,
+  ) {}
+
+  // ---------- branches ----------
+
+  /** `store`: only that one. */
+  async branches(store?: number): Promise<BranchRow[]> {
+    const today = localDate(new Date());
+    return this.prisma.$queryRaw<BranchRow[]>`
+      SELECT b.id, b.code, b.name,
+             (SELECT count(*)::int FROM core.staff s WHERE s.branch_id = b.id AND (s.end_date IS NULL OR s.end_date >= ${today}::date)) AS "staffCount",
+             (SELECT to_char(max(d.date), 'YYYY-MM-DD') FROM mart.daily_branch d WHERE d.branch_id = b.id AND d.source_status = 'received') AS "lastDay",
+             COALESCE((SELECT json_agg(json_build_object('id', a.id, 'code', a.code) ORDER BY a.code) FROM core.code_alias a WHERE a.branch_id = b.id), '[]') AS aliases,
+             NOT (EXISTS (SELECT 1 FROM core.staff s WHERE s.branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM core.punch p WHERE p.branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM core.rule r WHERE r.branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM core.branch_closure c WHERE c.branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM core.staff_move m WHERE m.from_branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM core.app_user u WHERE u.branch_id = b.id)
+               OR EXISTS (SELECT 1 FROM raw.upload_file f WHERE f.branch_id = b.id)) AS "canDelete"
+      FROM core.branch b
+      WHERE ${store ?? null}::int IS NULL OR b.id = ${store ?? null}::int
+      ORDER BY b.code`;
+  }
+
+  /** Adds a branch, then retries error rows that were waiting for its code. */
+  async createBranch(input: BranchInput) {
+    const { id } = await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      await this.checkFree(tx, 'branch', input.code);
+      return tx.branch.create({ data: input, select: { id: true } });
+    });
+    return { id, retry: await this.errors.retry('branch', input.code) };
+  }
+
+  async renameBranch(id: number, name: string) {
+    const res = await this.prisma.branch.updateMany({ where: { id }, data: { name } });
+    if (res.count === 0) throw new NotFoundException('Không tìm thấy chi nhánh này.');
+    return { id };
+  }
+
+  /** Only a branch nothing refers to. A branch with a rule must stay: deleting it would make that rule apply to everyone. */
+  async removeBranch(id: number) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      const b = await tx.branch.findUnique({
+        where: { id },
+        select: { _count: { select: { staff: true, punches: true, rules: true, closures: true, movesOut: true, users: true, files: true } } },
+      });
+      if (!b) throw new NotFoundException('Không tìm thấy chi nhánh này.');
+      if (Object.values(b._count).some((n) => n > 0)) {
+        throw new ConflictException('Chi nhánh này đang có nhân viên, lượt chấm, quy tắc, ngày nghỉ, file hoặc tài khoản nên không xoá được.');
+      }
+      await tx.dailyBranch.deleteMany({ where: { branchId: id } });
+      await tx.branch.delete({ where: { id } });
+    });
+    return { id };
+  }
+
+  // ---------- staff ----------
+
+  /** `store`: only the people who work there now. */
+  async staff(store?: number): Promise<StaffRow[]> {
+    const [rows, punched] = await Promise.all([
+      this.prisma.staff.findMany({
+        where: store === undefined ? undefined : { branchId: store },
+        orderBy: { code: 'asc' },
+        select: {
+          id: true, code: true, name: true, startDate: true, endDate: true,
+          branch: { select: { id: true, code: true, name: true } },
+          aliases: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
+          moves: { select: { date: true, fromBranch: { select: { code: true } } }, orderBy: { date: 'desc' } },
+        },
+      }),
+      this.prisma.$queryRaw<{ id: number }[]>`SELECT DISTINCT staff_id AS id FROM core.punch`,
+    ]);
+    const has = new Set(punched.map((p) => p.id));
+    return rows.map(({ startDate, endDate, moves, ...s }) => ({
+      ...s,
+      startDate: startDate && ymd(startDate),
+      endDate: endDate && ymd(endDate),
+      moves: moves.map((m) => ({ date: ymd(m.date), fromBranch: m.fromBranch.code })),
+      canDelete: !has.has(s.id),
+    }));
+  }
+
+  /** Adds a person, retries error rows that were waiting for this code, then rebuilds from the first working day. */
+  async createStaff(input: StaffCreate, store?: number) {
+    if (store !== undefined && input.branchId !== store) throw new ForbiddenException(OTHER_STORE);
+    const { startDate, endDate, ...data } = input;
+    const { id } = await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      await this.checkBranch(tx, input.branchId);
+      await this.checkFree(tx, 'staff', input.code);
+      return tx.staff.create({ data: { ...data, startDate: orNull(startDate), endDate: orNull(endDate) }, select: { id: true } });
+    });
+    const retry = await this.errors.retry('staff', input.code, store);
+    return { id, retry, rebuilt: await this.rebuild(startDate ?? BEGINNING) };
+  }
+
+  async updateStaff(id: number, input: StaffUpdate) {
+    const { name, branchId, moveDate, startDate, endDate } = input;
+    const from = await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      const old = await tx.staff.findUnique({ where: { id }, select: { branchId: true, startDate: true, endDate: true } });
+      if (!old) throw new NotFoundException('Không tìm thấy nhân viên này.');
+      if (branchId !== old.branchId) {
+        await this.checkBranch(tx, branchId);
+        await this.saveMove(tx, id, old.branchId, branchId, moveDate);
+      }
+      await tx.staff.update({ where: { id }, data: { name, branchId, startDate: orNull(startDate), endDate: orNull(endDate) } });
+      return changedFrom({ branchId: old.branchId, startDate: old.startDate && ymd(old.startDate), endDate: old.endDate && ymd(old.endDate) }, input);
+    });
+    return { id, rebuilt: from === null ? null : await this.rebuild(from) };
+  }
+
+  private async saveMove(tx: Prisma.TransactionClient, staffId: number, fromBranchId: number, toBranchId: number, date: string | null) {
+    if (date === null) {
+      await tx.staffMove.deleteMany({ where: { staffId } }); // "always worked there"
+      return;
+    }
+    if (date > localDate(new Date())) throw new BadRequestException('Ngày chuyển không được sau hôm nay.');
+    const last = await tx.staffMove.findFirst({ where: { staffId }, orderBy: { date: 'desc' } });
+    const lastDay = last && ymd(last.date);
+    if (lastDay && date < lastDay) {
+      throw new BadRequestException(`Người này đã chuyển chi nhánh ngày ${lastDay.split('-').reverse().join('/')}. Chọn ngày sau đó.`);
+    }
+    if (last && lastDay === date) {
+      // Correcting today's move: the branch before that day stays the same. Back to it = no move at all.
+      if (last.fromBranchId === toBranchId) await tx.staffMove.delete({ where: { id: last.id } });
+      return;
+    }
+    await tx.staffMove.create({ data: { staffId, fromBranchId, date: asDate(date) } });
+  }
+
+  /** Only a person without punches (a typing mistake). Someone who left gets a last working day instead. */
+  async removeStaff(id: number) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      const s = await tx.staff.findUnique({ where: { id }, select: { _count: { select: { punches: true } } } });
+      if (!s) throw new NotFoundException('Không tìm thấy nhân viên này.');
+      if (s._count.punches > 0) throw new ConflictException('Người này đã có lượt chấm nên không xoá được. Nếu đã nghỉ việc, hãy đặt ngày làm cuối.');
+      await tx.staff.delete({ where: { id } });
+    });
+    return { id, rebuilt: await this.rebuild(BEGINNING) };
+  }
+
+  // ---------- other codes ----------
+
+  /** "This code is also that person / branch", then retries the error rows that were waiting for it. */
+  async addAlias({ kind, code, targetId }: AliasInput, store?: number): Promise<{ id: number; retry: RetryResult }> {
+    const { id } = await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      await this.checkFree(tx, kind, code);
+      let at = targetId; // the store this code will belong to
+      if (kind === 'branch') await this.checkBranch(tx, targetId);
+      else {
+        const person = await tx.staff.findUnique({ where: { id: targetId }, select: { branchId: true } });
+        if (!person) throw new BadRequestException('Không tìm thấy nhân viên này.');
+        at = person.branchId;
+      }
+      if (store !== undefined && at !== store) throw new ForbiddenException(OTHER_STORE);
+      return tx.codeAlias.create({ data: { kind, code, ...(kind === 'staff' ? { staffId: targetId } : { branchId: targetId }) }, select: { id: true } });
+    });
+    return { id, retry: await this.errors.retry(kind, code, store) };
+  }
+
+  /** New rows with this code are asked about on Cần xử lý again; punches already taken in stay. */
+  async removeAlias(id: number) {
+    const res = await this.prisma.codeAlias.deleteMany({ where: { id } });
+    if (res.count === 0) throw new NotFoundException('Không tìm thấy mã này.');
+    return { id };
+  }
+
+  // ---------- shared ----------
+
+  private async checkBranch(tx: Prisma.TransactionClient, id: number) {
+    if (!(await tx.branch.findUnique({ where: { id }, select: { id: true } }))) throw new BadRequestException('Không tìm thấy chi nhánh này.');
+  }
+
+  /** A code means one person / one branch. Capital letters do not make it another code. */
+  private async checkFree(tx: Prisma.TransactionClient, kind: CodeKind, code: string) {
+    const same = { equals: code, mode: 'insensitive' as const };
+    const owner =
+      kind === 'staff'
+        ? await tx.staff.findFirst({ where: { code: same }, select: { code: true, name: true } })
+        : await tx.branch.findFirst({ where: { code: same }, select: { code: true, name: true } });
+    if (owner) throw new ConflictException(`Mã ${code} đã có: ${owner.code} – ${owner.name}.`);
+    const alias = await tx.codeAlias.findFirst({
+      where: { kind, code: same },
+      select: { staff: { select: { code: true, name: true } }, branch: { select: { code: true, name: true } } },
+    });
+    const used = alias?.staff ?? alias?.branch;
+    if (used) throw new ConflictException(`Mã ${code} đang là mã khác của ${used.code} – ${used.name}.`);
+  }
+
+  private async rebuild(from: string): Promise<Rebuilt> {
+    try {
+      return await this.summary.rebuildData(from);
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  }
+}

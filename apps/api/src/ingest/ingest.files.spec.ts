@@ -17,6 +17,8 @@ try {
   process.env.DATABASE_URL = url.toString();
   prisma = new PrismaService();
   const [ro] = await prisma.$queryRaw<{ v: string }[]>`SELECT current_setting('default_transaction_read_only') AS v`;
+  const [t] = await prisma.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('core.app_user') IS NOT NULL AS ok`;
+  if (!t.ok) throw new Error('the 2026-12-22 migrations have not run yet');
   if (ro.v !== 'on') throw new Error('session is not read-only');
   const [col] = await prisma.$queryRaw<{ n: number }[]>`
     SELECT count(*)::int AS n FROM information_schema.columns

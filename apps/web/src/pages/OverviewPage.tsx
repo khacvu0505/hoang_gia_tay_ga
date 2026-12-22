@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
 import { buildAttention, loadAttendanceDay, todayAndPrev, type Attention, type AttendanceDay, type Meta } from '../dashboard/attendanceDay';
+import { CARD_LIST } from '../dashboard/dayLists';
 import { KPIS } from '../dashboard/kpis';
 import { AttendanceNoteLine, AttentionList, greeting, KpiCard, RowItem, Rows } from '../dashboard/parts';
 import { behindBranches, branchMonth, paceOn, paceStatus, pct1, money, type BranchMonth, vndExact } from '../sales/sampleSales';
@@ -69,8 +70,8 @@ export function OverviewPage() {
 
   if (meta === null) {
     return (
-      <Empty description="Chưa có số liệu. Hãy tải dữ liệu chấm công lên.">
-        <a onClick={() => go('upload')}>Tải file lên</a>
+      <Empty description="Chưa có số liệu. Hãy nhập file chấm công.">
+        <a onClick={() => go('upload')}>Nhập chấm công</a>
       </Empty>
     );
   }
@@ -128,8 +129,8 @@ export function OverviewPage() {
                   <>
                     Ngày mới nhất {date ? fmt(date) : '—'}
                     {closedCount > 0 ? ` · ${closedCount} chi nhánh nghỉ` : ''}
-                    {day?.lastUpload ? ` · tải lúc ${dayjs(day.lastUpload).format('HH:mm DD/MM')}` : ''} ·{' '}
-                    <a onClick={() => go('upload')}>Tải file lên</a>
+                    {day?.lastUpload ? ` · nhập lúc ${dayjs(day.lastUpload).format('HH:mm DD/MM')}` : ''} ·{' '}
+                    <a onClick={() => go('upload')}>Nhập chấm công</a>
                   </>
                 }
               />
@@ -163,7 +164,7 @@ export function OverviewPage() {
               <Row gutter={[16, 16]}>
                 {HEADLINE_KPIS.map((k) => KPIS.find((x) => x.key === k)!).map((k) => (
                   <Col key={k.key} xs={12} md={6}>
-                    <KpiCard kpi={k} ctx={ctx} />
+                    <KpiCard kpi={k} ctx={ctx} onOpen={() => go('attendance', `list=${CARD_LIST[k.key]}`)} />
                   </Col>
                 ))}
               </Row>

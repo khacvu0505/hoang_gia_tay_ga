@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Puts the LOCAL demo database back to the starting state for a dry run or the client meeting:
-#   - empties every table (uploads, punches, errors, rules, closures, staff, branches, summary), ids restart at 1
+#   - empties every table (uploads, punches, errors, rules, closures, staff, branches, summary, accounts), ids restart at 1
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
+#   - makes two demo accounts: admin / demo1234 (chủ công ty) and cn01 / demo1234 (trưởng cửa hàng CN01)
 #   - uploads the 2-week file through the API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded: it is uploaded live during the demo.
 #
 # Usage:  scripts/demo-reset.sh            (asks you to type RESET)
 #         scripts/demo-reset.sh --yes      (no question)
 #         scripts/demo-reset.sh --dry-run  (prints what it would do, changes nothing)
-# Needs: Docker container "hoanggia-db" running (pnpm db:up). The API on :3000 for step 3 (optional).
+# Needs: Docker container "hoanggia-db" running (pnpm db:up), the API built (pnpm --filter api build) and running on :3000.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,6 +21,8 @@ NEXT_CSV="$OUT/attendance_2026-12-21.csv"
 
 DRY=0
 YES=0
+DEMO_PASSWORD="demo1234" # local demo only; cloud-reset.sh never uses it
+CREATE_USER="$ROOT/apps/api/dist/auth/create-user.js"
 for a in "$@"; do
   case "$a" in
     --dry-run) DRY=1 ;;
@@ -32,7 +35,7 @@ psql_run() { docker exec -i "$CONTAINER" psql -U hoanggia -d hoanggia -v ON_ERRO
 
 WIPE_SQL='BEGIN;
 TRUNCATE mart.daily_attendance, mart.daily_branch;
-TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.branch_closure, core.staff, core.branch RESTART IDENTITY CASCADE;
+TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.type_word, core.branch_closure, core.staff, core.app_user, core.session, core.branch RESTART IDENTITY CASCADE;
 COMMIT;'
 
 echo "== Demo reset (local only) =="
@@ -51,6 +54,7 @@ if [ "$DRY" = 1 ]; then
   echo "2/4 (dry run) would run on $CONTAINER:"
   echo "$WIPE_SQL" | sed 's/^/    /'
   echo "3/4 (dry run) would load $OUT/seed.sql (22 branches, 152 staff, rule 07:30)"
+  echo "    (dry run) would make the accounts admin and cn01"
   echo "4/4 (dry run) would POST $MAIN_CSV to $API_URL/uploads"
   echo "Dry run: nothing was changed."
   exit 0
@@ -63,6 +67,8 @@ if [ "$YES" != 1 ]; then
   [ "$answer" = "RESET" ] || { echo "Cancelled. Nothing changed."; exit 1; }
 fi
 
+[ -f "$CREATE_USER" ] || { echo "The API is not built. Run first: pnpm --filter api build. Nothing changed." >&2; exit 1; }
+
 # 2. Empty everything (one transaction).
 echo "2/4 Empty all tables"
 echo "$WIPE_SQL" | psql_run
@@ -70,19 +76,23 @@ echo "$WIPE_SQL" | psql_run
 # 3. Master data + default rule.
 echo "3/4 Load branches, staff, default rule"
 psql_run < "$OUT/seed.sql"
+(cd "$ROOT/apps/api" && node "$CREATE_USER" --login admin --name "Chủ công ty" --password "$DEMO_PASSWORD" | sed 's/^/    /'
+ node "$CREATE_USER" --login cn01 --name "Trưởng cửa hàng CN01" --branch CN01 --password "$DEMO_PASSWORD" | sed 's/^/    /')
 
 # 4. Upload the 2-week file through the API (the API also rebuilds the summary).
 echo "4/4 Upload the 2-week file"
-if curl -sf -o /dev/null "$API_URL/rules"; then
-  RES="$(curl -s -F "file=@$MAIN_CSV" "$API_URL/uploads")"
+COOKIES="$(mktemp)"
+trap 'rm -f "$COOKIES"' EXIT
+if curl -sf -o /dev/null "$API_URL/"; then
+  curl -s -o /dev/null -c "$COOKIES" -H 'content-type: application/json' -d "{\"login\":\"admin\",\"password\":\"$DEMO_PASSWORD\"}" "$API_URL/auth/login"
+  RES="$(curl -s -b "$COOKIES" -F "file=@$MAIN_CSV" "$API_URL/uploads")"
   echo "    $RES"
   case "$RES" in
-    *'"inserted":4118'*'"errors":206'*) echo "    OK: 4118 punches, 206 error rows (as expected)" ;;
-    *) echo "    WARNING: result is not the expected 4118 / 206. Check the API log." >&2 ;;
+    *'"inserted":4118'*'"errors":165'*) echo "    OK: 4118 punches, 165 rows to look at (as expected)" ;;
+    *) echo "    WARNING: result is not the expected 4118 / 165. Check the API log." >&2 ;;
   esac
 else
-  echo "    API is not running at $API_URL. Start it (cd apps/api && pnpm start:dev), then run:"
-  echo "    curl -s -F file=@$MAIN_CSV $API_URL/uploads; echo"
+  echo "    API is not running at $API_URL. Start it (cd apps/api && pnpm start:dev), then run this script again."
 fi
 
 echo
@@ -96,6 +106,7 @@ docker exec "$CONTAINER" psql -U hoanggia -d hoanggia -tA -F ' | ' -c "
   SELECT 'open errors', count(*) FROM core.ingest_error WHERE status = 'open' UNION ALL
   SELECT 'summary rows', count(*) FROM mart.daily_attendance" | sed 's/^/    /'
 echo
-echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128."
+echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128."
+echo "Log in: admin / $DEMO_PASSWORD (chủ công ty) or cn01 / $DEMO_PASSWORD (trưởng cửa hàng CN01)"
 echo "For the live upload in the demo, use: $NEXT_CSV"
 echo "In the browser: Tổng quan → Chỉnh bố cục → Về mặc định (card layout is saved per browser)."

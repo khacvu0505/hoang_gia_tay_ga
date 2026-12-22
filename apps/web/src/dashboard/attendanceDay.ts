@@ -35,7 +35,7 @@ export type Attention = {
   tag: string;
   text: string;
   staff?: { id: number; label: string }; // shown as a link before the text
-  toErrors?: boolean; // ends with a "Xem" link to Lỗi dữ liệu
+  toErrors?: boolean; // ends with a "Xem" link to Cần xử lý
   tagColor?: string; // default 'warning'; sales sketch items use 'processing' (sample numbers)
   open?: () => void; // ends with a "Xem" link that runs this
 };
@@ -89,6 +89,6 @@ export function buildAttention(day: Pick<AttendanceDay, 'branches' | 'late7' | '
       staff: { id: t.staffId, label: `${t.code} ${t.name}` },
       text: ` (${t.branchCode} · ${t.branchName}): ${t.lateDays} lần trong 7 ngày, tổng ${t.lateMin} phút`,
     })),
-    ...(day.openErrors > 0 ? [{ key: 'err', tag: 'Lỗi dữ liệu', text: `${day.openErrors} dòng dữ liệu lỗi chưa xử lý`, toErrors: true }] : []),
+    ...(day.openErrors > 0 ? [{ key: 'err', tag: 'Cần xử lý', text: `${day.openErrors} dòng chấm công hệ thống chưa hiểu`, toErrors: true }] : []),
   ];
 }

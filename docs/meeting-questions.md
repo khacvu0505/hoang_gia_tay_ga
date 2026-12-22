@@ -33,7 +33,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
     - Trả lời:
 11. 🔴 Cho em xin **1 file xuất thật** (vài ngày là đủ).
     - Trả lời:
-12. 🔴 Mấy giờ mỗi ngày có dữ liệu? Ai gửi, hay để hệ thống tự lấy? Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
+12. 🔴 Mấy giờ mỗi ngày có dữ liệu? **Dự kiến: mỗi cửa hàng 1 file, cùng một mẫu, trưởng cửa hàng nhập. Đúng không?** Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
     - Trả lời:
 13. 🟡 Có cần đưa dữ liệu chấm công cũ (các tháng trước) vào không?
     - Trả lời:
@@ -70,7 +70,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
 
 ## 6. Tin nhắn báo cáo hằng ngày
 
-26. 🟡 Gửi qua đâu: Zalo OA, nhóm Zalo hay email? Đã có tài khoản Zalo OA chưa?
+26. 🟡 Dự kiến gửi bằng **Zalo Bot** (công ty chưa có Zalo OA, bot không cần OA). Đúng không?
     - Trả lời:
 27. 🟡 Gửi lúc mấy giờ: 8:30 / 20:30 hay 9:30 / 20:35? Ai nhận?
     - Trả lời:
@@ -127,7 +127,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
     - Trả lời:
 34. 🔴 Anh chủ yếu **xem trên web**, hay **chỉ cần nhận tin nhắn**? Xem bằng điện thoại hay máy tính?
     - Trả lời:
-35. 🟡 Ai được sửa quy tắc chấm công, sửa dòng lỗi, chốt KPI?
+35. 🟡 Ai được sửa quy tắc chấm công, chốt KPI? **Dự kiến: trưởng cửa hàng tự sửa dòng chấm công của cửa hàng mình, không sửa được nơi khác. Đúng không, có cần anh duyệt?**
     - Trả lời:
 36. 🔴 Đồng ý đưa lên mạng không (phải làm đăng nhập trước)? Chi phí khoảng $10–15/tháng có ổn không? *(con số lấy từ kịch bản demo, chưa kiểm lại)*
     - Trả lời:

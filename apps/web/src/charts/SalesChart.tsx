@@ -1,7 +1,9 @@
 // Revenue per day, stacked by brand: one y-axis (VND), the 3 brands in palette slots 1–3 (validated as a set of 3,
-// light and dark), 2px gap between stacked segments, rounded top, hover tooltip, legend for 3 series.
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { theme } from 'antd';
+// light and dark), 2px gap between stacked segments, rounded top. The numbers of the day pointed at (else the newest
+// day) sit above the chart, with the brand colors, so that line is the legend too.
+import { useEffect, useState } from 'react';
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Grid, theme } from 'antd';
 import dayjs from 'dayjs';
 import { useThemeMode } from '../theme';
 import { money } from '../sales/sampleSales';
@@ -9,6 +11,13 @@ import { useChartText } from './chartText';
 
 const LIGHT = ['#257de0', '#f47230', '#00b894'];
 const DARK = ['#338ced', '#e76624', '#00a888'];
+
+/** Draws nothing: tells the chart which day is pointed at (mouse, touch or arrow keys). */
+function ActiveDay({ active, label, onChange }: { active?: boolean; label?: string | number; onChange: (date: string | null) => void }) {
+  const date = active && label !== undefined ? String(label) : null;
+  useEffect(() => onChange(date), [date, onChange]);
+  return null;
+}
 
 export function SalesChart({
   data,
@@ -29,9 +38,40 @@ export function SalesChart({
   const { token } = theme.useToken();
   const { dark } = useThemeMode();
   const colors = dark ? DARK : LIGHT;
-  const { axis, tooltip, legend } = useChartText();
+  const { axis } = useChartText();
+  const phone = !Grid.useBreakpoint().sm;
+  const [hovered, setHovered] = useState<string | null>(null);
+  const day = data.find((d) => d.date === hovered) ?? data.at(-1);
+  const total = day ? brands.reduce((a, b) => a + (day[b] ?? 0), 0) : 0;
+  const overKpi = perDayTarget ? total - perDayTarget : null;
   return (
     <>
+    {day && (
+      <div style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
+        {/* The note has its own line on a phone, and amounts keep one width: the chart must not jump when the day changes on a phone. */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 12 }}>
+          <span style={{ whiteSpace: 'nowrap' }}>
+            <b>{dayjs(day.date).format('DD/MM/YYYY')}</b> · tổng <b>{money(total)}</b>
+          </span>
+          <span style={{ whiteSpace: 'nowrap', color: token.colorTextSecondary, flexBasis: phone ? '100%' : undefined }}>
+            {day.date === partialDate
+              ? `${partialNote ?? ''} (chưa hết ngày)`
+              : overKpi !== null && `${overKpi >= 0 ? 'cao hơn' : 'thấp hơn'} KPI ngày ${money(Math.abs(overKpi))}`}
+          </span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 16px', marginTop: 4 }}>
+          {brands.map((b, i) => (
+            <span key={b} style={{ whiteSpace: 'nowrap' }}>
+              <span
+                aria-hidden
+                style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, marginInlineEnd: 6, background: colors[i % colors.length] }}
+              />
+              {b} <b style={{ display: 'inline-block', minWidth: 56 }}>{money(day[b] ?? 0)}</b>
+            </span>
+          ))}
+        </div>
+      </div>
+    )}
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} margin={{ top: 20, right: 16, bottom: 0, left: 0 }} barCategoryGap="20%">
         <CartesianGrid stroke={token.colorBorderSecondary} vertical={false} />
@@ -44,19 +84,8 @@ export function SalesChart({
           tickFormatter={(d: string) => dayjs(d).format('DD/MM')}
         />
         <YAxis {...axis} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => `${Math.round(v / 1_000_000)} tr`} />
-        <Tooltip
-          {...tooltip}
-          cursor={{ fill: token.colorFillTertiary }}
-          labelFormatter={(d, items) => {
-            const total = (items ?? []).reduce((a, it) => a + Number(it.value ?? 0), 0);
-            const part = String(d) === partialDate && partialNote ? ` · ${partialNote} (chưa hết ngày)` : '';
-            return `${dayjs(String(d)).format('DD/MM/YYYY')}${part} — tổng ${money(total)}`;
-          }}
-          // Same order as the stack, top first.
-          itemSorter={(it) => -brands.indexOf(String(it.dataKey))}
-          formatter={(v, name) => [money(Number(v)), name]}
-        />
-        <Legend {...legend} itemSorter={null} />
+        {/* The numbers go to the line above the chart: a box here would hide the bars being compared. */}
+        <Tooltip cursor={{ fill: token.colorFillSecondary, stroke: 'none' }} content={<ActiveDay onChange={setHovered} />} />
         {brands.map((b, i) => (
           <Bar
             key={b}

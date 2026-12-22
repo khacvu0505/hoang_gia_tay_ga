@@ -6,19 +6,24 @@ câu hỏi bên dưới. Đây là bản mẫu chạy trên máy, số liệu l�
 Số liệu ghi trong file này đúng **sau khi chạy reset** (`pnpm demo:reset`) và làm theo đúng thứ tự.
 Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
+> **Bản kịch bản này đi theo code mới ở máy phát triển (từ 22/12, trang Cần xử lý hỏi theo câu).** Máy demo đã chốt riêng dùng
+> bản kịch bản **nằm trong máy đó**: các số 206 / 15 / 221 / 219 ở máy đó vẫn đúng cho máy đó.
+
 ---
 
 ## 0. Chuẩn bị (30 phút trước)
 
 > **20/12: dữ liệu giả mới** (cửa hàng mở cả tuần, có Chủ nhật; file chính 07/12–20/12). Số bên dưới đã đọc lại sau `pnpm demo:reset` ngày 20/12.
 
-1. `pnpm db:up` (bật Postgres). **Lần đầu sau khi lấy code 21/12:** `pnpm --filter api db:migrate` (thêm bảng Lịch nghỉ chi nhánh), làm trước bước 3.
+1. `pnpm db:up` (bật Postgres). **Lần đầu sau khi lấy code 21/12:** `pnpm --filter api db:migrate` (thêm bảng Lịch nghỉ chi nhánh), làm trước bước 3. **Code 22/12 cũng cần chạy lại lệnh này** (Chi nhánh, nhân sự; Kết nối phần mềm; câu trả lời ở Cần xử lý; đăng nhập). Rồi `pnpm --filter api build` (bước 3 dùng bản build để tạo tài khoản mẫu).
 2. Terminal 1: `cd apps/api && pnpm start:dev` — đợi dòng "Nest application successfully started".
 3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. Kỳ vọng cuối cùng:
-   `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128`.
-4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173`.
+   `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128`.
+   Bước này cũng tạo 2 tài khoản mẫu: `admin` / `demo1234` (chủ công ty) và `cn01` / `demo1234` (trưởng cửa hàng CN01).
+4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173` → bấm **Chủ công ty** dưới nút Đăng nhập (tài khoản dùng thử, chỉ hiện khi chạy `pnpm dev`) trước khi khách tới (giữ 30 ngày; mỗi lần reset phải đăng nhập lại).
+   Muốn cho xem phần trưởng cửa hàng: mở **cửa sổ ẩn danh**, đăng nhập **`cn01`** → menu chỉ còn 3 mục, chỉ thấy CN01.
 5. Trên trình duyệt: **Chấm công → Chỉnh bố cục → Về mặc định → Lưu**. Vào **Chỉ tiêu KPI**: tháng nào có chấm màu trên lịch chọn tháng thì **Mở lại để sửa** (nếu đã chốt) → **Bỏ sửa đổi tháng này**; tab **Mức mặc định** → **Đưa tất cả về số gợi ý** (nếu bật) — phải còn tổng **8,57 tỷ**, chữ "Chưa cập nhật lần nào" chỉ có khi trình duyệt sạch. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
-   **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
+   **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm nút mở rộng ngay dưới ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
 6. Mở sẵn Finder ở `packages/seed/out/` (để kéo file `attendance_2026-12-21.csv` khi demo).
 7. Tắt thông báo máy, phóng to trình duyệt 110–125% nếu chiếu.
 
@@ -43,9 +48,9 @@ Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm c
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; 3 nhóm **Vận hành / Dữ liệu / Thiết lập**; Kinh doanh và Chỉ tiêu KPI có trang (số giả, ghi rõ trong trang); mục mờ **"Sắp có"** = chưa làm (Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh, nhân sự, Thông báo, Người dùng); thu gọn menu: rê chuột vào thanh bên → biểu tượng nhỏ cạnh logo (hoặc **⌘B / Ctrl+B**); khi thu gọn, rê vào ô **HG** đỏ để mở lại |
+| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; 3 nhóm **Vận hành / Dữ liệu / Thiết lập**; Kinh doanh và Chỉ tiêu KPI có trang (số giả, ghi rõ trong trang); số đỏ cạnh **Cần xử lý** = số dòng đang chờ (**165**); mục mờ **"Sắp có"** = chưa làm (Báo cáo chi nhánh, Vấn đề); thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**); khi thu gọn, nút nằm dưới ô **HG** đỏ |
 | Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Bán hàng (KiotViet) và Báo cáo chi nhánh: **Chưa kết nối** |
-| Cần chú ý | Giống trang Chấm công (cùng một cách tính): 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 206 dòng lỗi |
+| Cần chú ý | Giống trang Chấm công (cùng một cách tính): 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý |
 | Khối **Chấm công** | 4 thẻ: Có mặt 146/152, Đi trễ 10, Vắng 6, Về sớm 10 |
 | Khối **Kinh doanh** (viền đứt) | "Chưa kết nối KiotViet…" — không có số |
 
@@ -57,8 +62,9 @@ Bấm **Xem chi tiết →** ở khối Chấm công (hoặc **Chấm công** tr
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
 | Thẻ số | Có mặt **146/152**, Đi trễ **10**, Vắng **6**, Về sớm **10**, Thiếu giờ ra **4**. Không so với hôm trước (±2 người là dao động bình thường) — xu hướng xem ở biểu đồ 14 ngày. |
-| Cần chú ý | **NV019 Võ Hữu Châu (CN03)**, **NV110 Hoàng Thanh Châu (CN15)**, **NV151 Đỗ Thanh Khoa (CN22)**: trễ **4 lần** trong 7 ngày (NV019: 111 phút); 5 người trễ 3 lần (NV125, NV150, NV050, NV022, NV035); **206 dòng lỗi** chưa xử lý |
-| Theo chi nhánh | Cả **22 chi nhánh Đã nhận**, tên dạng "Tay Ga Hoàng Gia · 135 Nguyễn Chí Thanh"; nhiều trễ nhất **CN02, CN18, CN22** (mỗi nơi 2 người) |
+| Cần chú ý | **NV019 Võ Hữu Châu (CN03)**, **NV110 Hoàng Thanh Châu (CN15)**, **NV151 Đỗ Thanh Khoa (CN22)**: trễ **4 lần** trong 7 ngày (NV019: 111 phút); 5 người trễ 3 lần (NV125, NV150, NV050, NV022, NV035); **165 dòng** cần xử lý |
+| Bấm thẻ **Vắng 6** (dòng "Xem ›") | Mở danh sách đúng **6 người vắng**, kèm chi nhánh; bấm **Trễ (10)** ở hàng lọc để đổi danh sách. Thẻ ở trang Tổng quan cũng bấm được |
+| Theo chi nhánh | Nơi nhiều trễ + vắng xếp trước: **CN02, CN18, CN15, CN22** đứng đầu; bấm tên cột để sắp xếp; **Chỉ nơi có vấn đề (17)**. Cả **22 chi nhánh Đã nhận**, tên dạng "Tay Ga Hoàng Gia · 135 Nguyễn Chí Thanh"; nhiều trễ nhất **CN02, CN18, CN22** (mỗi nơi 2 người) |
 | Bấm tên **NV019 Võ Hữu Châu** trong "Cần chú ý" | Mở lịch sử: 07/12 → 20/12 (14 ngày làm), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý") |
 | Bấm dòng **CN03** | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
 | **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Thẻ số, "Cần chú ý", bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Bấm dòng **CN03** → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Theo thời gian ngay bên dưới." |
@@ -74,20 +80,23 @@ Bấm **Xem chi tiết →** ở khối Chấm công (hoặc **Chấm công** tr
 
 ---
 
-## 3. Tải file lên — "hôm sau" (3 phút)
+## 3. Nhập chấm công — "hôm sau" (3 phút)
 
-Mở **Tải file lên** (tab **Chấm công**; tab Bán hàng và Báo cáo chi nhánh mờ, nhãn "Sắp có") → kéo file
-**`attendance_2026-12-21.csv`**.
+Mở **Nhập chấm công**. Hộp vàng trên cùng nhắc những ngày chưa có dữ liệu (demo ngày 22/12: "Chưa có dữ liệu ngày 21/12.";
+demo ngày khác thì có thêm ngày). Kéo file **`attendance_2026-12-21.csv`** vào khung.
 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
-| Sau khi chọn file | Tự ghép đủ 4 cột (staff_code, branch_code, punch_time, type) + bảng xem trước 5 dòng |
-| Bấm **Tải lên** | 312 dòng, **297 lượt chấm đã nhận**, 15 dòng lỗi: Thiếu dữ liệu 3, Mã NV lạ 3, Giờ sai 3, Loại sai 3, Trùng 3; "Đã tính lại 2026-12-21 → 2026-12-21" |
-| Chọn lại **đúng file đó**, Tải lên | Hộp vàng: **"File này đã được tải lên rồi (file #2). Không có gì thay đổi."** |
-| Bấm dòng **file #2** trong "Các file chấm công đã tải lên" | Ngăn chi tiết: ngày có dữ liệu **21/12/2026 → 21/12/2026**, 312 dòng, **297 lượt chấm (147 nhân viên)**, dòng lỗi **Chưa xử lý: 15**, số lượt theo từng chi nhánh (22 nhãn) |
-| Trong ngăn đó, **Chỉ dòng lỗi (15)** | 15 dòng đúng như trong file gốc, cột "Kết quả" ghi lý do |
+| Sau khi chọn file (bước **2. Xem lại**) | **"✓ Đã đọc được 312 dòng"** + 5 dòng đầu, tiêu đề tiếng Việt; không phải ghép cột |
+| Bấm **Nhập vào hệ thống** (bước **3. Xong**) | **"✓ Đã nhận 297 lượt chấm ngày 21/12/2026"**, còn 12 dòng cần xem lại: Thiếu dữ liệu 3, Mã NV lạ 3, Giờ sai 3, Không rõ Vào hay Ra 3; "3 dòng đã có từ trước nên được bỏ qua" |
+| Nút **Xem chấm công ngày 21/12/2026 ›** | Mở trang Chấm công đúng ngày 21/12 (bấm xong quay lại **Nhập chấm công** để làm bước sau) |
+| Chọn lại **đúng file đó**, Nhập vào hệ thống | Hộp vàng: **"File này đã được nhập rồi. Không có gì thay đổi."** |
+| Bấm dòng **đầu tiên** trong "Các file đã nhập" | Ngăn chi tiết: ngày có dữ liệu **21/12/2026 → 21/12/2026**, 312 dòng, **297 lượt chấm (147 nhân viên)**, dòng cần xử lý **Chưa xử lý: 12**, bỏ qua 3, số lượt theo từng chi nhánh (22 nhãn) |
+| Trong ngăn đó, **Chỉ dòng cần xử lý (15)** | 15 dòng đúng như trong file gốc, cột "Kết quả" ghi lý do |
 
-> Nói: "File gửi lại 2 lần cũng không bị đếm đôi. Dòng nào sai thì không mất, mà vào hàng đợi lỗi để người phụ trách sửa.
+> Nói: "File Excel (.xlsx) hay CSV đều được, xuất từ máy Windows cũng dùng thẳng."
+>
+> Nói: "File gửi lại 2 lần cũng không bị đếm đôi. Dòng nào sai thì không mất, mà vào mục Cần xử lý để người phụ trách sửa.
 > Mỗi file đều xem lại được: nó chứa những ngày nào, chi nhánh nào, và từng dòng gốc đã đi đâu."
 
 **Hỏi:**
@@ -98,17 +107,18 @@ Mở **Tải file lên** (tab **Chấm công**; tab Bán hàng và Báo cáo chi
 
 ---
 
-## 4. Lỗi dữ liệu (2 phút)
+## 4. Cần xử lý (2 phút)
 
-Trong ngăn chi tiết file #2, bấm **Xem và sửa ›** → trang **Lỗi dữ liệu** chỉ hiện 15 dòng của file này
-(toàn bộ có **221** dòng chưa xử lý: 206 + 15; tab **Chấm công (221)**, 2 tab nguồn khác mờ "Sắp có").
+Trong ngăn chi tiết của file vừa nhập, bấm **Xem lại ›** → trang **Cần xử lý** chỉ hiện **12 dòng** của file này, gom thành câu hỏi
+(toàn bộ có **177** dòng: 165 + 12, đúng số đỏ trên thanh bên).
 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
-| Dòng **NV009**, giờ (trống) → **Sửa** → nhập `2026-12-21 07:11:15` → Lưu | Báo **"Vẫn còn lỗi: Trùng"** — lượt chấm này đã có rồi |
-| Dòng đó → **Bỏ qua** | Chuyển sang tab "Bỏ qua" |
-| Dòng **NV930** (Mã NV lạ) → **Bỏ qua** | File này còn **13** dòng; toàn bộ còn **190** (bỏ chọn file ở ô lọc để thấy) |
-| (Chỉ nói, **không bấm**) nút **"Bỏ qua tất cả dòng Trùng (3)"** (đếm theo file đang lọc) và ô chọn nhiều dòng | "Dòng Trùng là lượt chấm đã có, bỏ qua cả loạt một lần." Bấm thật sẽ làm lệch số ở các mục sau |
+| Ô **"Chữ này là Vào hay Ra?"** (IN1, OUT1, 3) → bấm **Vào** ở IN1 | Hỏi lại "IN1 là Vào?" → bấm **Huỷ** (trả lời thật sẽ lệch số ở các mục sau). Nói: "Trả lời một lần, lần sau hệ thống tự hiểu." |
+| Ô **"Mã này là của ai?"** (NV930, NV931, NV945) → **Chọn người** ở NV945 | Gõ tên không dấu cũng tìm ra → **Huỷ** |
+| Ô **"Dòng thiếu hoặc sai"**: dòng **NV096** (file chỉ ghi `21/12/2026`, thiếu giờ) → **Sửa** | Người, chi nhánh, Vào đã chọn sẵn, chỉ còn chọn giờ → **Huỷ** |
+| Dòng **NV009**, giờ (trống) → **Bỏ qua** | Chuyển sang mục "Đã bỏ qua" |
+| Mã **NV930** → **Bỏ qua** → **Bỏ qua** | File này còn **10** dòng; toàn bộ còn **175** (bấm ✕ ở nhãn "Chỉ file vừa nhập" để thấy) |
 
 > Nói: "Hệ thống không cho nhập trùng. Dữ liệu mẫu cố ý có khoảng 5% dòng sai để thấy cách xử lý."
 
@@ -155,9 +165,17 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Enter | Mở lịch sử **NV019** (người trong "Cần chú ý"): 08/12 → 21/12, 14 ngày làm, **trễ 7 lần, tổng 171 phút**; 21/12 vào 06:54, đúng giờ |
 | (Nếu khách hỏi) gõ **`nguyễn văn`** có dấu hoặc không dấu | Ra 3 người; **NV010 Nguyễn Văn Nam**: 14 ngày làm, 0 lần trễ — nhân viên mẫu mực |
 | Gõ **`CN03`** → Enter | Mở danh sách người của CN03 trong ngày |
-| Chấm công → **Chỉnh bố cục** → bật "Lỗi dữ liệu chưa xử lý", **kéo** ⠿ lên đầu → Lưu | Thẻ "Lỗi dữ liệu chưa xử lý: **190**" đứng đầu; tải lại trang vẫn giữ |
+| Chấm công → **Chỉnh bố cục** → bật "Dòng chấm công cần xử lý", **kéo** ⠿ lên đầu → Lưu | Thẻ "Dòng chấm công cần xử lý: **175**" đứng đầu; tải lại trang vẫn giữ |
 | Bấm biểu tượng giao diện (góc phải trên) → **Tối**, rồi **Sáng** | Đổi giao diện; "Theo thiết bị" là mặc định |
-| Rê chuột vào thanh bên → bấm biểu tượng thu gọn cạnh logo (hoặc **⌘B / Ctrl+B**) | Thanh bên thu về biểu tượng, nhường chỗ cho bảng số; rê vào ô **HG** đỏ → bấm để mở lại |
+| Bấm nút thu gọn cạnh logo (hoặc **⌘B / Ctrl+B**) | Thanh bên thu về biểu tượng, nhường chỗ cho bảng số; bấm nút ngay dưới ô **HG** đỏ để mở lại |
+
+**Nếu khách hỏi "có người mới / nghỉ việc / chuyển chi nhánh thì sao" hoặc "máy chấm công có tự gửi được không"** (chỉ mở xem, **không bấm Lưu**: số trong kịch bản sẽ đổi):
+
+| Bước | Kỳ vọng thấy |
+| --- | --- |
+| **Chi nhánh, nhân sự** → **Sửa** một người → đổi chi nhánh | Hiện lựa chọn "Chuyển từ CN…: những ngày trước vẫn tính cho CN…" và ngày chuyển → **Huỷ** |
+| **Cần xử lý** → ô **"Mã này là của ai?"** | Mã nhiều lượt chấm nhất đứng đầu (**NV900**, 3 lượt): chọn người, hoặc **Người mới** |
+| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; KiotViet ghi rõ **Chưa kết nối** và cần những gì |
 
 > Nói: "Mỗi người tự chọn thẻ mình quan tâm. Hiện lưu theo trình duyệt; khi có đăng nhập sẽ lưu theo tài khoản."
 
@@ -165,7 +183,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 
 ## 7. Báo cáo 08:30 / 20:30 (2 phút)
 
-Màn xem trước báo cáo **chưa làm** trong bản này. Đọc mẫu dưới đây (số liệu ngày 21/12, sau khi tải file ở bước 3):
+Mở **Thông báo** (cuối thanh bên): bật/tắt, chọn 1–3 giờ gửi mỗi ngày, gửi qua Zalo, thêm người nhận bằng mã 6 số. Nếu đã nối bot: bấm **Gửi thử ngay** cho khách thấy tin tới điện thoại. Chưa nối thì nói rõ là chưa gửi thật. Tin hiện tại là bản ngắn, sáng và chiều cùng một mẫu; hai mẫu dài hơn dưới đây để hỏi ý (số liệu ngày 21/12, sau khi tải file ở bước 3):
 
 **Tin 08:30 — tình hình đầu ngày**
 ```
@@ -184,7 +202,7 @@ Xem chi tiết: <link trang Tổng quan>
 [Hoàng Gia] Tổng kết chấm công 21/12 (dữ liệu mẫu)
 • Có mặt 147/152 · Trễ 20 · Vắng 5 · Về sớm 5 · Thiếu giờ ra 1
 • Về sớm: CN09, CN12, CN14, CN15, CN18 (mỗi nơi 1 người)
-• Dòng dữ liệu lỗi chưa xử lý: 190
+• Dòng chấm công cần xử lý: 175
 Xem chi tiết: <link trang Tổng quan>
 ```
 
@@ -213,10 +231,10 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | Dải xanh "Chưa nối KiotViet — số liệu giả để xem bố cục" | "Số trên trang này là **giả**, chỉ để anh/chị hình dung. Khi nối KiotViet, bố cục giữ nguyên, số thật thay vào." |
 | ⚠ **Số Kinh doanh đổi theo ngày và giờ** (theo ngày thật, hôm nay tính đến giờ hiện tại) — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8,57 tỷ**. | |
 | 4 thẻ: **Hôm nay (đến hh:mm)**, doanh thu 01–hôm nay (trên KPI **8,57 tỷ**), **Đã đạt KPI tháng** (thanh có vạch mốc), số hoá đơn | "Hôm nay so với **hôm qua cùng giờ**, không so cả ngày hôm qua. Mốc trên thanh = phần tháng đã qua (tính cả phần hôm nay). Rê chuột lên số tỷ để xem số chính xác." |
-| Biểu đồ theo ngày, 3 màu = 3 thương hiệu | "Mỗi cột là cả công ty, chia theo thương hiệu." |
+| Biểu đồ theo ngày, 3 màu = 3 thương hiệu; chỉ vào một cột, số hiện ở **dòng phía trên** | "Mỗi cột là cả công ty, chia theo thương hiệu. Dòng trên cho biết ngày đó cao hay thấp hơn KPI ngày." |
 | 3 thẻ thương hiệu | "Mỗi thương hiệu: doanh thu tháng, % KPI, và nếu bán đều như hiện tại thì cuối tháng đạt bao nhiêu." |
-| Cao nhất / thấp nhất; bảng 22 chi nhánh xanh/vàng/đỏ, lọc theo thương hiệu | "Ngưỡng xanh/vàng/đỏ là đề xuất, anh/chị chốt." |
-| Cột **Còn thiếu / Cần/ngày / Dự kiến cuối tháng** | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu và mỗi ngày cần bán bao nhiêu**." |
+| Cao nhất / thấp nhất; bảng 22 chi nhánh xanh/vàng/đỏ, **nơi đạt KPI thấp nhất xếp trước**; nút gạt **Chỉ nơi dưới mốc**; lọc theo thương hiệu | "Ngưỡng xanh/vàng/đỏ là đề xuất, anh/chị chốt." |
+| Cột **Còn thiếu / Cần/ngày / Dự kiến** (% KPI cuối tháng) | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu và mỗi ngày cần bán bao nhiêu**." |
 | Bấm dòng **CN10** (thường là chi nhánh chậm nhất) → ngăn chi tiết | "Đường xanh dưới đường nét đứt = đang chậm. Đọc 2 dòng: **cần bán mỗi ngày** so với **trung bình hiện tại** → dự kiến cuối tháng chỉ đạt khoảng 85–90%." |
 | Quay lại Tổng quan → "Cần chú ý" dòng xanh **KD** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy. Bấm Xem mở thẳng chi nhánh đó." |
 | Tổng quan → "Cần chú ý" dòng **KPI** "Tháng 01/2027 chưa chốt chỉ tiêu KPI (còn N ngày)" (hiện từ ngày 20 hằng tháng) | "Gần cuối tháng mà tháng sau chưa chốt KPI thì hệ thống nhắc." Bấm **Xem**. |

@@ -22,7 +22,16 @@ describe('parseLocalTime (Vietnam time → instant)', () => {
   it('accepts a T between date and time, and no seconds', () => {
     expect(parseLocalTime('2026-12-07T17:45')?.toISOString()).toBe('2026-12-07T10:45:00.000Z');
   });
-  it.each(['2026-12-07 25:61:00', '2026-02-31 08:00:00', '2026-13-01 08:00', '07/12/2026 7h30', 'không rõ', ''])(
+  it('reads 7h30 and one-digit hours', () => {
+    for (const t of ['2026-12-07 7h30', '07/12/2026 7h30', '7/12/2026 7H30', '2026-12-07 7:30']) expect(parseLocalTime(t)).toEqual(new Date('2026-12-07T00:30:00Z'));
+    expect(parseLocalTime('07/12/2026 25h61')).toBeNull();
+    expect(parseLocalTime('07/12/2026')).toBeNull();
+  });
+  it('reads Vietnamese dates, always day first', () => {
+    expect(parseLocalTime('07/12/2026 7:30')?.toISOString()).toBe('2026-12-07T00:30:00.000Z');
+    expect(parseLocalTime('7/12/2026 17:45:09')?.toISOString()).toBe('2026-12-07T10:45:09.000Z');
+  });
+  it.each(['12/22/2026 07:30', '31/02/2026 08:00', '07/12/2026', '2026-12-07 25:61:00', '2026-02-31 08:00:00', '2026-13-01 08:00', '07/12/2026 25h61', 'không rõ', ''])(
     'rejects %j',
     (t) => expect(parseLocalTime(t)).toBeNull(),
   );
@@ -74,6 +83,13 @@ describe('checkRows: each error reason', () => {
   it('a good row: type is case-free, empty branch uses the home branch', () => {
     const { good } = checkRows([row({ type: ' OUT ', branch_code: '', staff_code: 'NV002' })], DEFAULT_MAPPING, lookup);
     expect(good).toEqual([{ rowNo: 1, staffId: 2, branchId: 20, punchAt: new Date('2026-12-07T00:20:00Z'), type: 'out' }]);
+  });
+
+  it('"Vào" / "vao" / "Ra" mean in / out; another word only once someone explained it', () => {
+    const at = (h: string, type: string) => row({ punch_time: `2026-12-07 ${h}:00:00`, type });
+    const { good, bad } = checkRows([at('07', 'Vào'), at('17', 'RA'), at('18', 'Vào'.normalize('NFD')), at('19', 'vao'), at('20', ' OUT1 '), at('21', '3')], DEFAULT_MAPPING, { ...lookup, words: new Map([['out1', 'out']]) });
+    expect(good.map((g) => g.type)).toEqual(['in', 'out', 'in', 'in', 'out']);
+    expect(bad.map((b) => b.reason)).toEqual(['bad_type']);
   });
 
   it('uses the column mapping', () => {

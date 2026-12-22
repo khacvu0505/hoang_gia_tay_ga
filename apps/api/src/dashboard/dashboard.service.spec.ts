@@ -36,7 +36,7 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
     expect(days.length).toBeGreaterThan(0);
     for (const d of days) {
       const br = await dash().branchDay(d.date);
-      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.reduce((a, b) => a + b[k], 0);
+      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.filter((b) => b.sourceStatus !== 'missing').reduce((a, b) => a + b[k], 0); // not sent = not counted
       expect({ staff: d.staffTotal, present: d.present, late: d.late, absent: d.absent, early: d.early, mo: d.missingOut }).toEqual({
         staff: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), mo: sum('missingOut'),
       });

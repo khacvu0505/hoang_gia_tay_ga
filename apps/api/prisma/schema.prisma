@@ -14,17 +14,24 @@ datasource db {
 // ---------- raw ----------
 
 model UploadFile {
-  id         Int        @id @default(autoincrement())
+  id         Int          @id @default(autoincrement())
   filename   String
-  sha256     String     @unique
-  uploadedAt DateTime   @default(now()) @map("uploaded_at") @db.Timestamptz
-  rowCount   Int        @map("row_count")
-  kind       UploadKind @default(attendance)
+  sha256     String       @unique
+  uploadedAt DateTime     @default(now()) @map("uploaded_at") @db.Timestamptz
+  rowCount   Int          @map("row_count")
+  kind       UploadKind   @default(attendance)
+  method     UploadMethod @default(file)
+  uploadedBy Int?         @map("uploaded_by")
+  // Set when a trưởng cửa hàng sent it: the file, and its problem rows, belong to that store. null = the whole company.
+  branchId   Int?         @map("branch_id")
 
   rows    AttendanceRow[]
   punches Punch[]
   errors  IngestError[]
+  user    AppUser?        @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
+  branch  Branch?         @relation(fields: [branchId], references: [id])
 
+  @@index([branchId])
   @@map("upload_file")
   @@schema("raw")
 }
@@ -32,6 +39,14 @@ model UploadFile {
 /// What a file feeds. Only attendance exists today; sales (KiotViet) and branch reports come later.
 enum UploadKind {
   attendance
+
+  @@schema("raw")
+}
+
+/// How it reached us: a person uploaded a file, or a machine / software sent rows with an API key.
+enum UploadMethod {
+  file
+  api
 
   @@schema("raw")
 }
@@ -59,21 +74,132 @@ model Branch {
   punches  Punch[]
   rules    Rule[]
   closures BranchClosure[]
+  aliases  CodeAlias[]
+  movesOut StaffMove[]
+  users    AppUser[]
+  files    UploadFile[]
 
   @@map("branch")
   @@schema("core")
 }
 
 model Staff {
-  id       Int    @id @default(autoincrement())
-  code     String @unique
-  name     String
-  branchId Int    @map("branch_id")
+  id        Int       @id @default(autoincrement())
+  code      String    @unique
+  name      String
+  branchId  Int       @map("branch_id") // the branch now; earlier ones: StaffMove
+  // First and last working day, both counted. null = no limit. Outside them the person is not expected (not absent).
+  startDate DateTime? @map("start_date") @db.Date
+  endDate   DateTime? @map("end_date") @db.Date
 
-  branch  Branch  @relation(fields: [branchId], references: [id])
+  branch  Branch      @relation(fields: [branchId], references: [id])
   punches Punch[]
+  aliases CodeAlias[]
+  moves   StaffMove[]
 
   @@map("staff")
+  @@schema("core")
+}
+
+// A change of branch: before `date` the person worked at `fromBranch`, so past reports keep the old branch.
+model StaffMove {
+  id           Int      @id @default(autoincrement())
+  staffId      Int      @map("staff_id")
+  fromBranchId Int      @map("from_branch_id")
+  date         DateTime @db.Date // first day at the next branch
+
+  staff      Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  fromBranch Branch @relation(fields: [fromBranchId], references: [id])
+
+  @@unique([staffId, date])
+  @@map("staff_move")
+  @@schema("core")
+}
+
+enum AliasKind {
+  staff
+  branch
+
+  @@schema("core")
+}
+
+// Another code for a person or a branch, as an attendance machine writes it ("0012" = NV012).
+model CodeAlias {
+  id        Int       @id @default(autoincrement())
+  kind      AliasKind
+  code      String
+  staffId   Int?      @map("staff_id") // set when kind = staff
+  branchId  Int?      @map("branch_id") // set when kind = branch
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  staff  Staff?  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, code])
+  @@map("code_alias")
+  @@schema("core")
+}
+
+/// owner = chủ công ty (everything); manager = trưởng cửa hàng (their own store only).
+enum UserRole {
+  owner
+  manager
+
+  @@schema("core")
+}
+
+model AppUser {
+  id           Int       @id @default(autoincrement())
+  login        String    @unique // lower case
+  name         String
+  role         UserRole
+  branchId     Int?      @map("branch_id") // set when role = manager
+  passwordHash String    @map("password_hash")
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  branch   Branch?      @relation(fields: [branchId], references: [id])
+  sessions Session[]
+  files    UploadFile[]
+
+  @@map("app_user")
+  @@schema("core")
+}
+
+// One logged-in browser. Only the SHA-256 of its cookie is stored.
+model Session {
+  tokenHash String   @id @map("token_hash")
+  userId    Int      @map("user_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+  @@schema("core")
+}
+
+// What a word in the Vào / Ra column means ("in1" = in), answered once on Cần xử lý. Lower case.
+model TypeWord {
+  word      String    @id
+  type      PunchType
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("type_word")
+  @@schema("core")
+}
+
+// Keys for POST /ingest/attendance. Only the SHA-256 is stored; the key itself is shown once.
+model ApiKey {
+  id         Int       @id @default(autoincrement())
+  name       String
+  keyHash    String    @unique @map("key_hash")
+  lastChars  String    @map("last_chars")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz
+
+  @@map("api_key")
   @@schema("core")
 }
 
@@ -202,4 +328,49 @@ model DailyBranch {
   @@id([date, branchId])
   @@map("daily_branch")
   @@schema("mart")
+}
+
+// Thông báo: when the attendance message goes out. One row (id = 1); no row yet = switched off.
+model ReportSetting {
+  id        Int      @id @default(1)
+  enabled   Boolean  @default(false)
+  times     String[] // "HH:MM", Vietnam time, 1 to 3
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("report_setting")
+  @@schema("core")
+}
+
+enum ReportChannel {
+  zalo
+
+  @@schema("core")
+}
+
+model ReportReceiver {
+  id        Int           @id @default(autoincrement())
+  name      String
+  channel   ReportChannel @default(zalo)
+  address   String // Zalo: the chat id with the bot
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([channel, address])
+  @@map("report_receiver")
+  @@schema("core")
+}
+
+// One row per planned time and per "Gửi thử". The unique key is what stops a second server from sending the same one again.
+model ReportLog {
+  id        Int      @id @default(autoincrement())
+  day       DateTime @db.Date // Vietnam day of sending
+  time      String? // planned time; null = Gửi thử
+  sent      Int      @default(0)
+  total     Int      @default(0)
+  note      String? // why it was not sent, or not to everyone
+  textHash  String?  @map("text_hash")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([day, time])
+  @@map("report_log")
+  @@schema("core")
 }

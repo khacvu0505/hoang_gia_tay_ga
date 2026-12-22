@@ -3,19 +3,26 @@
 Read this first in every new session. Update **Trạng thái** and **Việc tiếp theo** at the end of every session.
 Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB7CVRixmbvPmGmHBLd
 
-## Trạng thái (2026-12-21)
+## Trạng thái (2026-12-22)
 
 **Goal now:** client demo around **22–23/12/2026**, on fake data, running locally. Script: `docs/demo-script.md`.
 
 | Module | State |
 |---|---|
 | **Chấm công** | Real slice: upload CSV → punches + error rows → daily summary (API + Postgres). 22 real branch names, 152 fake staff, 07/12–20/12/2026 (every day). Shops open every day (client, 20/12); a day with no punch in the whole company = "không có dữ liệu" (Tết/holidays, no list). Plan `plans/2026-12-20-no-sunday-off.md`. |
+| **Chấm công: who, not only how many** (new 22/12) | Cards open the list of people (also from Tổng quan), branch table puts problems first + sorting + "Chỉ nơi có vấn đề", button to the day after an upload. Web only. Links: `#/attendance?date=…`, `?list=absent`, `?branch=3`. Plan `plans/2026-12-22-attendance-ux.md`. |
 | **Tổng quan** | Company page: Cần chú ý (attendance + sales + KPI reminder), data status, attendance cards, sales block. |
-| **Tải file lên / Lỗi dữ liệu / Quy tắc chấm công** | Real (DB). Rules are versioned by start date. |
+| **Nhập chấm công / Cần xử lý / Quy tắc chấm công** (menu names since 22/12; before: Tải file lên, Lỗi dữ liệu) | Real (DB). The daily job of the **trưởng cửa hàng** (user, 22/12; one common format for all stores): choose file → look → done, columns asked only when not recognised, fix form with pick lists. Plan `plans/2026-12-22-simple-flow.md`: parts A and B built. Cần xử lý asks questions (whose code, Vào or Ra) and one answer settles every row behind it; words are kept in `core.type_word`. Rules are versioned by start date. |
+| **Tải file Excel** (new 22/12) | Attendance upload takes `.xlsx` and `.csv`, dates `2026-12-07 07:25` or `07/12/2026 7:25` (day first), type in/out or Vào/Ra. No migration; run `pnpm install` (new package). Preview comes from `POST /uploads/preview` (saves nothing). **A real .xlsx upload into the DB is not tried yet.** Plan `plans/2026-12-22-upload-xlsx.md`. |
 | **Lịch nghỉ chi nhánh** (new 21/12) | Real (DB), Thiết lập menu. Days a branch (or all) is closed: its staff are not Vắng, branch shows "Nghỉ · lý do", not "Chưa nhận". **Built and unit-tested, not yet run against a DB or seen in a browser** (needs `db:migrate`). Plan `plans/2026-12-21-branch-closures.md`. |
-| **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). |
+| **Kinh doanh** | Browser-only sample (no DB, no KiotViet). Follows the **real today**; today is a partial day (shops assumed open 8:00–20:00). Branch table (22/12): lowest % KPI first, switch "Chỉ nơi dưới mốc", % with one decimal. Ideas for later: brand cards filter the table, merge the two KPI cards, look at past months; ask the client how far below the mark is still fine. |
 | **Chỉ tiêu KPI** | Browser-only (localStorage). Tabs **Theo tháng** (edit, quick %, approve/reopen — approval freezes the numbers) and **Mức mặc định** (one 31-day amount per branch; unset months use it × days ÷ 31, **no carry-over**). Suggested defaults total **8,57 tỷ**. |
-| Báo cáo chi nhánh, Vấn đề, Kết nối phần mềm, Chi nhánh & nhân sự, Thông báo, Người dùng | Greyed "Sắp có". Postponed on purpose. |
+| **Chi nhánh, nhân sự** (new 22/12) | Real (DB), `#/catalog`. Add / edit people and branches, first and last working day, moving branch from a date (old days stay with the old branch), other codes for the same person or branch. Unknown codes are asked about on Cần xử lý (moved there 22/12). Changes recalculate attendance. |
+| **Kết nối phần mềm** (new 22/12) | Real for attendance, `#/sources` (menu Thiết lập): 14-day received strip; folded under "Dành cho kỹ thuật viên": keys for machines (`POST /ingest/attendance`, header `X-API-Key`), receive log, "Tính lại số liệu". **KiotViet and Báo cáo chi nhánh say "Chưa kết nối"**: they need the client's account / report form. |
+| ↑ both | Plan `plans/2026-12-22-catalog-and-sources.md`. Needs `pnpm --filter api db:migrate` on each machine. Real saves tried by the user 22/12 with `scripts/try-saves.mjs --save`: 24/24 checks right. |
+| **Người dùng, Đăng nhập** (new 22/12) | Real (DB). Roles: chủ công ty (everything), trưởng cửa hàng (3 pages, own store only; the API enforces it). 30-day cookie, first password shown once. The login page shows the two demo accounts as one-click buttons, only under `pnpm dev`, never in the built web (user, 22/12). Code `apps/api/src/auth/`, `apps/web/src/auth/`, `#/users`. A new API route is owner-only unless marked `@AlsoManager()` / `@Public()`; `auth.spec.ts` lists the open ones. Migrated, login tried by the user 22/12. Plan `plans/2026-12-22-users-login.md`. |
+| **Thông báo** (new 22/12) | Real (DB), `#/notifications`, owner only: on/off, 1–3 hours a day, Zalo, receivers (they send a 6-digit code to the bot), Gửi thử. A timer in the API (`apps/api/src/reports/`) sends the attendance message by itself; same rules as Cần chú ý in `attendanceDay.ts`, change both (`morning.ts`). No sales yet. Migrated 22/12. **Never sent to the real Zalo yet: needs `ZALO_BOT_TOKEN` in `apps/api/.env`.** Plan `plans/2026-12-22-notifications.md`. |
+| Báo cáo chi nhánh, Vấn đề | Greyed "Sắp có". Postponed on purpose. |
 | **Tin báo cáo qua Zalo** (trial, 21/12) | Not in the app. Only a trial script `scripts/zalo-bot-test.mjs` (sample text, **never run against Zalo yet** — waiting for the user's bot token). See "Zalo report trial" below. |
 
 **Look (20/12, later session):** follows the company website taygahoanggia.com — near-black main color, website greys,
@@ -23,7 +30,12 @@ font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#
 Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). Sidebar fold button sits next to the logo
 (shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
 
-Last checks (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data not loaded yet): web 57/57, API 101 passed +
+Last checks (2026-12-22, simple flow + login): web 101/101, API 221 passed + 2 skipped, seed 9/9, lint and builds clean.
+Part B and login walked through in Chrome with faked answers. Migrations `type_words` and `users` are in the local DB (user, 22/12); after the reset: 4,118 punches, 165 waiting, 1 file;
+CN01's account sees 9 of 152 people, 1 of 22 branches, no company file. Not tried yet: a real store file sent by `cn01`, a real .xlsx.
+The demo is frozen on another machine (user, 22/12), so this machine is free for new work.
+New summary SQL gives exactly the same demo numbers as before (compared row by row, read-only).
+Before that (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data not loaded yet): web 57/57, API 101 passed +
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
 **Git:** `origin/master` = `c2c6467` (2026-12-21, includes Lịch nghỉ chi nhánh). **Not committed:** `scripts/zalo-bot-test.mjs` and
 this file's Zalo notes. The user commits and pushes; Claude never does.
@@ -41,11 +53,12 @@ corepack enable && pnpm install
 cp apps/api/.env.example apps/api/.env       # values already match docker-compose.yml
 pnpm db:up                                   # starts Postgres in Docker (container hoanggia-db, port 5433)
 pnpm --filter api db:migrate                 # creates the tables (prisma migrate deploy)
+pnpm --filter api build                      # demo:reset uses it to make the demo accounts
 cd apps/api && pnpm start:dev                # terminal 1: API http://localhost:3000
 pnpm demo:reset                              # terminal 2, repo root: loads the fake data (type RESET; needs the API up)
 cd apps/web && pnpm dev                      # terminal 3: web http://localhost:5173
 ```
-Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128.
+Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128.
 Browser-only things (KPI edits, Chấm công card layout) stay in the old browser — the demo checklist clears them anyway.
 
 Only to move data someone **changed by hand** (uploads, rule edits) — a real export:
@@ -65,7 +78,7 @@ cd apps/web && pnpm dev                     # Web  http://localhost:5173
 ```
 Checks: `pnpm -r test`, `pnpm -r lint`, `cd apps/web && pnpm build`.
 `pnpm demo:reset` **wipes and reloads the local DB** (asks to type RESET) — the user runs it, never Claude.
-Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128.
+Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128.
 
 ## Layout
 
@@ -79,6 +92,9 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
   playwright-core + Chrome scripts and screenshots for browser checks.
 
 ## Decisions already made (do not reopen without the user)
+
+- **Simple first (user, 22/12), for every feature:** the users are employees who are not technical. Smallest version that does the job,
+  one main button, plain Vietnamese, pick instead of type, technical parts folded away. A feature nobody can use is not worth building.
 
 - Attendance cards show no day-to-day ▲/▼; the 14-day chart shows trends. Kinh doanh keeps "so với hôm qua cùng giờ".
 - Sales follow the real today; attendance follows uploaded files (usually 1 day behind) — the header line explains it.
@@ -98,8 +114,29 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 
 ## Data traps
 
+- Since 22/12 the reader understands `7h30` and `vao`. Demo data plants `IN1` / `OUT1` / `3` and a date without time instead; duplicates are
+  set aside by themselves. Demo counts: 165 waiting, 12 from the 21/12 file (before: 206 and 15; the frozen demo machine still has those).
+- A code or word answered on Cần xử lý counts for **all** stores. If two stores' machines both use code `12` for different people, this is
+  wrong: check with the first real file.
+- Excel may store staff code `0012` as `12` → "Mã NV lạ". One row per day with Giờ vào / Giờ ra columns is not supported: needs a real export.
+- The same data sent as CSV and again as .xlsx is not counted twice, every row is set aside as "Trùng" (Đã bỏ qua).
+
 - **New migration 21/12 (`branch_closure`)**: until `pnpm --filter api db:migrate` runs, the API breaks (summary SQL reads the
   new table) and `pnpm demo:reset` fails (it truncates it). Run migrate first, then reset.
+
+- **New migration 22/12 (`catalog_and_sources`)**: same as above, the new API code breaks on staff, uploads and rebuilds until it has run.
+- **New migration 22/12 evening (`type_words`)**: uploads and Cần xử lý break until it has run. It also sets aside old open duplicates.
+- Adding a branch changes the sample sales total (KPI 8,57 tỷ); adding people changes the attendance counts. `pnpm demo:reset`
+  puts both back and also clears other codes and moves; API keys stay.
+- Deleting a branch that has a rule would turn it into a company rule (`rule.branch_id` ON DELETE SET NULL): the API refuses it.
+- **New migration 22/12 night (`users`)**: the whole API answers 500/401 until it has run, and nobody can log in until an account exists:
+  `pnpm demo:reset` makes `admin` and `cn01` (password `demo1234`, local only), or `pnpm --filter api user:create --login … --name …`.
+- **New migration 22/12 (`reports`)**: Thông báo shows an error until it has run; the rest works. The resets keep its hours and receivers, so a
+  switched-on machine with a token **really sends the demo numbers**: switch it off when not testing. Do not run two servers with one bot token
+  on two databases: both would send.
+- `pnpm demo:reset` deletes all accounts and logs everyone out. It needs the API **built and running**.
+- "Vắng" and the totals leave out stores that have not sent that day; the Có mặt card says "N chi nhánh chưa gửi".
+- A trưởng cửa hàng sees only files **they or their store** sent, not the company-wide file, so their Cần xử lý starts empty in the demo data.
 
 - Pages read the date range (`/dashboard/meta`) once when opened: after a reset (or an upload in another tab) press **F5**, else the picker still stops at the old last day.
 - If one branch is closed while others are open, its staff show **Vắng** that day; rotating days off per person would too (ask the client).
@@ -108,7 +145,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
   dashed line on "Doanh thu theo ngày" (key under the chart: "KPI chia đều: cần 276,5 tr mỗi ngày") and all % follow them.
 - Browser checks: Recharts labels appear only after the ~1.5 s line animation; antd card titles are uppercase via CSS
   (match the original case); SVG `<text>` has no `innerText` (use `textContent`); the "Lỗi dữ liệu chưa xử lý" card is
-  off in the default layout.
+  off in the default layout (title since 22/12: "Dòng chấm công cần xử lý").
 
 ## Zalo report trial (started 2026-12-21, not finished)
 
@@ -156,6 +193,24 @@ until KiotViet is connected. Keep the sender swappable (Zalo Bot / OA group / em
 
 ## Việc tiếp theo
 
+00000. **User: `node scripts/rehearse.mjs --run`** before the demo: resets, imports the 21/12 file, checks the script's numbers, resets again.
+0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Left: commit.
+   To confirm with the client: a trưởng cửa hàng may add new people at their own store; people who help at another store (their rows are
+   set aside today); same code at two stores. **Thông báo is built (22/12)**: migrated; user makes the bot, puts the token in `apps/api/.env`, restarts the API, tries "Thêm người nhận" and "Gửi thử ngay"; about two days later again without writing to the bot. Next: go online (`docs/deploy.md`). The company has **no Zalo OA** yet
+   (user, 22/12); the Zalo Bot trial needs only a personal Zalo account.
+0000. **User (22/12): look at the simple flow** (Nhập chấm công, Cần xử lý), best with someone who has never seen the app. Maybe later:
+   "Huỷ lần nhập này" (a wrong file cannot be taken back today).
+000. **User (22/12): review Chi nhánh, nhân sự + Kết nối phần mềm.** Migration done, real saves
+   all right (`scripts/try-saves.mjs`). Left: look at the pages, `pnpm demo:reset` (the try changed the numbers), commit. Later ideas: import the staff list from Excel, KiotViet connector
+   (needs tên gian hàng, Client ID, Mã bảo mật; not checked which KiotViet plan allows it), Google Drive folder, change history.
+
+00. **User (22/12): review the Excel upload.** `pnpm install`, restart the API, try an .xlsx in Tải file lên, then
+   `pnpm demo:reset` before the demo. Design doc updated 22/12: no Claude API for summaries, no n8n (cron in the backend
+   sends messages from a fixed template), section "Định dạng file khi gửi tay". Not built: the cron.
+
+0a. **User (22/12): review the Chấm công lists** (click each card, sort the branch table). Ideas left for after the demo:
+   split "Cần chú ý" into today / repeated, remove repeated date and status blocks, group Lỗi dữ liệu by cause, Excel
+   export, leave with / without permission (needs the client's answer, question 17).
 0. **User (21/12 evening): review Lịch nghỉ chi nhánh.** `pnpm db:up` → `pnpm --filter api db:migrate` → `pnpm -r test`
    (the closure SQL tests only run with the DB) → try the page. Decide whether it goes in the demo.
    Meeting prep: `docs/meeting-questions.md` (39 questions, by area); client requirements doc read 21/12
@@ -173,4 +228,4 @@ until KiotViet is connected. Keep the sender swappable (Zalo Bot / OA group / em
    ends at ~910 px — not checked whether a real browser shows it.
 3. After the demo, from the client's answers: shifts / rotating days off per person, opening hours, KiotViet access, KPI per branch or per seller (→ maybe rename
    "Chỉ tiêu doanh thu"), meaning of "Vấn đề".
-4. Next modules (Báo cáo chi nhánh, Vấn đề, Thông báo, Người dùng…) only when the user asks.
+4. Next modules (Báo cáo chi nhánh, Vấn đề…) only when the user asks.

@@ -5,6 +5,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { attendanceSelect, branchSelect, type Range, type Sources } from './daily.sql.js';
 
+type Staff = [id: number, branchId: number, start?: string | null, end?: string | null];
+type Move = [staffId: number, fromBranchId: number, date: string];
 type Punch = [staffId: number, branchId: number, at: string, type: 'in' | 'out'];
 type Rule = [branchId: number | null, lateAfter: string, graceMin: number, earlyBefore: string, validFrom: string, validTo: string | null];
 type Closure = [branchId: number | null, from: string, to: string, reason: string];
@@ -12,9 +14,18 @@ type Closure = [branchId: number | null, from: string, to: string, reason: strin
 const values = (rows: Prisma.Sql[], cols: string, empty: string) =>
   rows.length ? Prisma.sql`SELECT * FROM (VALUES ${Prisma.join(rows)}) AS t(${Prisma.raw(cols)})` : Prisma.raw(empty);
 
-function sources(staff: [number, number][], branches: number[], punches: Punch[], rules: Rule[], closures: Closure[] = []): Sources {
+function sources(staff: Staff[], branches: number[], punches: Punch[], rules: Rule[], closures: Closure[] = [], moves: Move[] = []): Sources {
   return {
-    staff: values(staff.map(([id, b]) => Prisma.sql`(${id}::int, ${b}::int)`), 'id, branch_id', 'SELECT 0 AS id, 0 AS branch_id WHERE false'),
+    staff: values(
+      staff.map(([id, b, start, end]) => Prisma.sql`(${id}::int, ${b}::int, ${start ?? null}::date, ${end ?? null}::date)`),
+      'id, branch_id, start_date, end_date',
+      'SELECT 0 AS id, 0 AS branch_id, NULL::date AS start_date, NULL::date AS end_date WHERE false',
+    ),
+    move: values(
+      moves.map(([s, b, d]) => Prisma.sql`(${s}::int, ${b}::int, ${d}::date)`),
+      'staff_id, from_branch_id, date',
+      'SELECT 0 AS staff_id, 0 AS from_branch_id, NULL::date AS date WHERE false',
+    ),
     branch: values(branches.map((id) => Prisma.sql`(${id}::int)`), 'id', 'SELECT 0 AS id WHERE false'),
     punch: values(
       punches.map(([s, b, at, t]) => Prisma.sql`(${s}::int, ${b}::int, ${at}::timestamptz, ${t}::text)`),
@@ -219,5 +230,39 @@ describe.skipIf(!prisma)('lockFor (read-only)', () => {
       }),
     ).resolves.toBeUndefined();
     await p.$disconnect();
+  });
+});
+
+describe.skipIf(!prisma)('first / last working day and moves between branches', () => {
+  const R: Range = { from: '2026-12-07', to: '2026-12-10' };
+  // Staff 1 punches every day, so every day has data.
+  const everyDay: Punch[] = ['07', '08', '09', '10'].map((d) => [1, 10, `2026-12-${d} 07:00:00+07`, 'in']);
+  const RULE: Rule[] = [[null, '07:30', 0, '17:30', '2026-01-01', null]];
+  const of = async (src: Sources, id: number) =>
+    (await readOnly<Att>(attendanceSelect(R, src))).filter((a) => a.staff_id === id).map((a) => [day(a.date).slice(8), a.branch_id, a.status]);
+
+  it('counts from the first to the last working day, both included', async () => {
+    const src = sources([[1, 10], [2, 10, '2026-12-08', '2026-12-09'], [3, 10, null, '2026-12-07'], [4, 10, '2026-12-10', null]], [10], everyDay, RULE);
+    expect(await of(src, 2)).toEqual([['08', 10, 'absent'], ['09', 10, 'absent']]);
+    expect(await of(src, 3)).toEqual([['07', 10, 'absent']]);
+    expect(await of(src, 4)).toEqual([['10', 10, 'absent']]);
+    const totals = (await readOnly<Br>(branchSelect(R, src))).map((b) => b.staff_total);
+    expect(totals).toEqual([2, 2, 2, 2]);
+  });
+
+  it('a punch outside those days still counts', async () => {
+    const src = sources([[1, 10], [2, 10, '2026-12-10', null]], [10], [...everyDay, [2, 10, '2026-12-08 08:00:00+07', 'in']], RULE);
+    expect(await of(src, 2)).toEqual([['08', 10, 'late'], ['10', 10, 'absent']]);
+  });
+
+  it('before a move the old branch keeps the person, with its own rule and closures', async () => {
+    const src = sources(
+      [[1, 10], [2, 30]], [10, 20, 30],
+      [...everyDay, [2, 10, '2026-12-07 07:20:00+07', 'in'], [2, 30, '2026-12-10 07:20:00+07', 'in']],
+      [...RULE, [10, '07:15', 0, '17:30', '2026-01-01', null]],
+      [[20, '2026-12-09', '2026-12-09', 'Sửa']],
+      [[2, 10, '2026-12-08'], [2, 20, '2026-12-10']], // 10 → 20 on the 8th → 30 on the 10th
+    );
+    expect(await of(src, 2)).toEqual([['07', 10, 'late'], ['08', 20, 'absent'], ['10', 30, 'on_time']]);
   });
 });

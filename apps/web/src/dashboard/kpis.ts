@@ -32,7 +32,8 @@ export const KPIS: Kpi[] = [
     value: (c) => `${c.today.present}/${c.today.staffTotal}`,
     sub: (c) =>
       `${pct(c.today.present, c.today.staffTotal)} nhân viên đã chấm công` +
-      (c.today.branchesClosed > 0 ? ` · ${c.today.branchesClosed} chi nhánh nghỉ` : ''),
+      (c.today.branchesClosed > 0 ? ` · ${c.today.branchesClosed} chi nhánh nghỉ` : '') +
+      (c.today.branchesMissing > 0 ? ` · ${c.today.branchesMissing} chi nhánh chưa gửi` : ''),
   },
   {
     key: 'late',
@@ -78,7 +79,7 @@ export const KPIS: Kpi[] = [
   },
   {
     key: 'openErrors',
-    title: 'Lỗi dữ liệu chưa xử lý',
+    title: 'Dòng chấm công cần xử lý',
     value: (c) => String(c.openErrors),
     sub: () => 'tính trên mọi file, không theo ngày đang xem',
   },

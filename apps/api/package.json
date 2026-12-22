@@ -21,6 +21,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
+    "user:create": "node dist/auth/create-user.js",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@prisma/client": "7.10.1",
     "csv-parse": "7.0.3",
     "pg": "^8.23.1",
+    "read-excel-file": "9.3.28",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },

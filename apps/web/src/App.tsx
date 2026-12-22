@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Button, Dropdown, Grid, Layout, Menu, Space, Spin, Tag, theme, Tooltip, Typography } from 'antd';
+import { Alert, Button, Dropdown, Grid, Layout, Menu, Space, Spin, Tag, theme, Tooltip, Typography, type MenuProps } from 'antd';
 import {
   AimOutlined,
   ApiOutlined,
@@ -31,18 +31,32 @@ const SalesPage = lazy(() => import('./pages/SalesPage').then((m) => ({ default:
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })));
 const ErrorsPage = lazy(() => import('./pages/ErrorsPage').then((m) => ({ default: m.ErrorsPage })));
 const RulesPage = lazy(() => import('./pages/RulesPage').then((m) => ({ default: m.RulesPage })));
+const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })));
+const SourcesPage = lazy(() => import('./pages/SourcesPage').then((m) => ({ default: m.SourcesPage })));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
+const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })));
 const ClosuresPage = lazy(() => import('./pages/ClosuresPage').then((m) => ({ default: m.ClosuresPage })));
+import { AccountMenu } from './auth/AccountMenu';
+import { MANAGER_PAGES, mayOpen, useMe, type Role } from './auth/auth';
 import { BRAND_RED, useThemeMode, type ThemeMode } from './theme';
 import type { SearchPick } from './search/SearchPalette';
 import { OpenStaffCtx } from './search/staffLink';
+import { useTodoCount } from './todo';
 
 // Loaded the first time they are opened, so they stay out of the first download.
 const SearchPalette = lazy(() => import('./search/SearchPalette').then((m) => ({ default: m.SearchPalette })));
 const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'rules', 'closures', 'kpi-targets'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
+
+const withCount = (label: string, n: number) => (
+  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+    {label}
+    <Tag color="red" style={{ marginInlineEnd: 0, fontSize: 12, lineHeight: '16px', flex: 'none' }}>{n}</Tag>
+  </span>
+);
 
 // Modules from the design doc. Built ones open a page; the rest are shown greyed with "Sắp có" so the roadmap is visible.
 const soon = (key: string, icon: ReactNode, label: string) => ({
@@ -57,7 +71,15 @@ const soon = (key: string, icon: ReactNode, label: string) => ({
     </span>
   ),
 });
-const MENU = [
+type MenuItems = NonNullable<MenuProps['items']>;
+const errorsItem = (todo: number) => ({ key: 'errors', icon: <ExclamationCircleOutlined />, label: todo > 0 ? withCount('Cần xử lý', todo) : 'Cần xử lý' });
+/** A trưởng cửa hàng: three items, no groups, nothing greyed. Order = MANAGER_PAGES. */
+const managerMenu = (todo: number): MenuItems => [
+  { key: 'upload', icon: <CloudUploadOutlined />, label: 'Nhập chấm công' },
+  errorsItem(todo),
+  { key: 'attendance', icon: <TeamOutlined />, label: 'Chấm công' },
+];
+const menu = (role: Role, todo: number): MenuItems => role === 'manager' ? managerMenu(todo) : [
   { key: 'overview', icon: <HomeOutlined />, label: 'Tổng quan' },
   { type: 'group' as const, label: 'Vận hành', children: [
     { key: 'attendance', icon: <TeamOutlined />, label: 'Chấm công' },
@@ -66,21 +88,21 @@ const MENU = [
     soon('issues', <FlagOutlined />, 'Vấn đề'),
   ] },
   { type: 'group' as const, label: 'Dữ liệu', children: [
-    { key: 'upload', icon: <CloudUploadOutlined />, label: 'Tải file lên' },
-    { key: 'errors', icon: <ExclamationCircleOutlined />, label: 'Lỗi dữ liệu' },
-    soon('sources', <ApiOutlined />, 'Kết nối phần mềm'),
-    soon('catalog', <DatabaseOutlined />, 'Chi nhánh, nhân sự'),
+    { key: 'upload', icon: <CloudUploadOutlined />, label: 'Nhập chấm công' },
+    errorsItem(todo),
+    { key: 'catalog', icon: <DatabaseOutlined />, label: 'Chi nhánh, nhân sự' },
   ] },
   { type: 'group' as const, label: 'Thiết lập', children: [
     { key: 'rules', icon: <FieldTimeOutlined />, label: 'Quy tắc chấm công' },
     { key: 'closures', icon: <CalendarOutlined />, label: 'Lịch nghỉ chi nhánh' },
     { key: 'kpi-targets', icon: <AimOutlined />, label: 'Chỉ tiêu KPI' },
-    soon('notifications', <BellOutlined />, 'Thông báo'),
-    soon('users', <UserOutlined />, 'Người dùng'),
+    { key: 'sources', icon: <ApiOutlined />, label: 'Kết nối phần mềm' },
+    { key: 'users', icon: <UserOutlined />, label: 'Người dùng' },
+    { key: 'notifications', icon: <BellOutlined />, label: 'Thông báo' },
   ] },
 ];
 // When folded, group titles would waste rows: show the items only.
-const MENU_FOLDED = MENU.flatMap((m) => ('children' in m && m.children ? m.children : [m]));
+const menuFolded = (role: Role, todo: number): MenuItems => menu(role, todo).flatMap((m): MenuItems => (m && 'children' in m && m.children ? m.children : [m]));
 
 const SIDER_KEY = 'hg.sider.folded';
 
@@ -95,11 +117,15 @@ const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'attendance', label: 'Chấm công' },
   { key: 'sales', label: 'Kinh doanh' },
-  { key: 'upload', label: 'Tải file lên' },
-  { key: 'errors', label: 'Lỗi dữ liệu' },
+  { key: 'upload', label: 'Nhập chấm công' },
+  { key: 'errors', label: 'Cần xử lý' },
+  { key: 'catalog', label: 'Chi nhánh, nhân sự' },
   { key: 'rules', label: 'Quy tắc chấm công' },
   { key: 'closures', label: 'Lịch nghỉ chi nhánh' },
   { key: 'kpi-targets', label: 'Chỉ tiêu KPI' },
+  { key: 'sources', label: 'Kết nối phần mềm' },
+  { key: 'users', label: 'Người dùng' },
+  { key: 'notifications', label: 'Thông báo' },
 ];
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -134,7 +160,10 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: ReactNode }[] = [
 ];
 
 export function App() {
-  const [page, setPage] = useState<PageKey>(readHash);
+  const me = useMe();
+  const [asked, setPage] = useState<PageKey>(readHash);
+  // A page this person may not open (an old link, or just the start page) becomes their first page.
+  const page = mayOpen(me.role, asked) ? asked : (MANAGER_PAGES[0] as PageKey);
   const { mode, setMode } = useThemeMode();
   const { token } = theme.useToken();
   const wide = Grid.useBreakpoint().lg ?? true; // below lg the sidebar folds into a menu button
@@ -148,13 +177,25 @@ export function App() {
     setFolded(c);
     localStorage.setItem(SIDER_KEY, c ? '1' : '0');
   };
-  // Wide screens: the fold button sits in the logo row and only shows while the sidebar is hovered or the button has focus.
-  const [siderHover, setSiderHover] = useState(false);
-  const [toggleFocus, setToggleFocus] = useState(false);
   const foldKey = IS_MAC ? '⌘ B' : 'Ctrl B';
+  // Always visible, open or folded: a button that only shows on hover was not found. In the sidebar, not the header,
+  // because the header scrolls away with the page.
+  const foldButton = wide && (
+    <Tooltip title={`${folded ? 'Mở rộng' : 'Thu gọn'} menu · ${foldKey}`} placement="right">
+      <Button
+        type="text"
+        aria-label={folded ? 'Mở rộng menu' : 'Thu gọn menu'}
+        aria-expanded={!folded}
+        icon={folded ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+        onClick={() => onCollapse(!folded)}
+        style={{ flex: 'none', color: token.colorTextSecondary }}
+      />
+    </Tooltip>
+  );
   const themeNow = THEME_OPTIONS.find((o) => o.value === mode) ?? THEME_OPTIONS[2];
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const todo = useTodoCount();
   const [staffId, setStaffId] = useState<number | null>(null);
   const [searchUsed, setSearchUsed] = useState(false); // mount once, then keep (so closing animates)
   const [drawerUsed, setDrawerUsed] = useState(false);
@@ -212,7 +253,7 @@ export function App() {
       <Layout.Sider
         width={260}
         collapsible
-        // Wide screens use our own labelled button at the bottom; phones keep antd's menu button in the header.
+        // Wide screens use our own button next to (folded: under) the logo; phones keep antd's menu button in the header.
         trigger={wide ? null : undefined}
         collapsed={siderCollapsed}
         onCollapse={onCollapse}
@@ -225,43 +266,21 @@ export function App() {
           ...(wide ? { position: 'sticky', top: 0, height: '100vh' } : { position: 'fixed', zIndex: 100, height: '100vh' }),
         }}
       >
-        <div
-          style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
-          onMouseEnter={() => setSiderHover(true)}
-          onMouseLeave={() => setSiderHover(false)}
-        >
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <div
           style={{
             display: 'flex',
+            flexDirection: siderCollapsed ? 'column' : 'row',
             alignItems: 'center',
-            gap: 10,
-            padding: siderCollapsed ? '16px 0' : '16px 12px 16px 20px',
+            gap: siderCollapsed ? 8 : 10,
+            padding: siderCollapsed ? '16px 0 4px' : '16px 12px 16px 20px',
             justifyContent: siderCollapsed ? 'center' : 'flex-start',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             flex: 'none',
           }}
         >
-          {siderCollapsed && wide ? (
-            // Folded: the logo doubles as the "open menu" button; on hover it turns into the open icon.
-            <Tooltip title={`Mở rộng menu · ${foldKey}`} placement="right">
-              <Button
-                type="text"
-                aria-label="Mở rộng menu"
-                onClick={() => onCollapse(false)}
-                style={{ width: 32, height: 32, padding: 0, borderRadius: 8 }}
-                icon={
-                  siderHover ? (
-                    <MenuUnfoldOutlined style={{ fontSize: 16, color: token.colorTextSecondary }} />
-                  ) : (
-                    <LogoMark bg={BRAND_RED} />
-                  )
-                }
-              />
-            </Tooltip>
-          ) : siderCollapsed ? (
-            <LogoMark bg={BRAND_RED} />
-          ) : null}
+          {siderCollapsed && <LogoMark bg={BRAND_RED} />}
           {!siderCollapsed && (
             // Open: the company's own logo (a copy in public/, not loaded from their site), with the app name under it.
             <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: 1 }}>
@@ -269,39 +288,17 @@ export function App() {
               <span style={{ fontSize: 12, lineHeight: 1.25, color: token.colorTextSecondary }}>Báo cáo quản trị</span>
             </span>
           )}
-          {!siderCollapsed && wide && (
-            <Tooltip title={`Thu gọn menu · ${foldKey}`} placement="right">
-              <Button
-                type="text"
-                size="small"
-                aria-label="Thu gọn menu"
-                icon={<MenuFoldOutlined />}
-                onClick={() => {
-                  setToggleFocus(false); // the button unmounts on fold, so its blur may never fire
-                  onCollapse(true);
-                }}
-                onFocus={() => setToggleFocus(true)}
-                onBlur={() => setToggleFocus(false)}
-                style={{
-                  flex: 'none',
-                  color: token.colorTextSecondary,
-                  // Stays in the layout (no jump) and stays reachable by Tab; only its visibility changes.
-                  opacity: siderHover || toggleFocus ? 1 : 0,
-                  transition: `opacity ${token.motionDurationMid}`,
-                }}
-              />
-            </Tooltip>
-          )}
+          {foldButton}
         </div>
         <Menu
           mode="inline"
           selectedKeys={[page]}
-          items={siderCollapsed && wide ? MENU_FOLDED : MENU}
+          items={siderCollapsed && wide ? menuFolded(me.role, todo) : menu(me.role, todo)}
           onClick={(e) => {
             go(e.key as PageKey);
             if (!wide) setPhoneMenuOpen(false);
           }}
-          style={{ borderInlineEnd: 'none', background: 'transparent', flex: 1, overflowY: 'auto' }}
+          style={{ borderInlineEnd: 'none', background: 'transparent', flex: 1, overflowY: 'auto', scrollbarWidth: siderCollapsed ? 'none' : 'thin' }} // a scrollbar would push the folded icons off centre
         />
         </div>
       </Layout.Sider>
@@ -351,6 +348,7 @@ export function App() {
               {/* A native title, not a Tooltip: a Tooltip would cover the open menu. */}
               <Button type="text" icon={themeNow.icon} title={`Giao diện: ${themeNow.label}`} aria-label={`Giao diện: ${themeNow.label}`} />
             </Dropdown>
+            <AccountMenu showName={wide} />
           </Space>
         </Layout.Header>
         <Alert banner type="warning" title="Dữ liệu mẫu — không phải số thật" />
@@ -362,14 +360,18 @@ export function App() {
             {page === 'kpi-targets' && <KpiTargetsPage />}
             {page === 'upload' && <UploadPage />}
             {page === 'errors' && <ErrorsPage />}
+            {page === 'sources' && <SourcesPage />}
+            {page === 'catalog' && <CatalogPage />}
             {page === 'rules' && <RulesPage />}
             {page === 'closures' && <ClosuresPage />}
+            {page === 'users' && <UsersPage />}
+            {page === 'notifications' && <NotificationsPage />}
           </Suspense>
         </Layout.Content>
         {/* One boundary each: if they shared one, the drawer's first load would hide the closing search box
             mid-animation, and its invisible layer would stay on top and block every click. */}
         <Suspense fallback={null}>
-          {searchUsed && <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={onPick} pages={PAGE_LABELS} />}
+          {searchUsed && <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={onPick} pages={PAGE_LABELS.filter((p) => mayOpen(me.role, p.key))} />}
         </Suspense>
         <Suspense fallback={null}>
           {drawerUsed && <StaffHistoryDrawer staffId={staffId} onClose={() => setStaffId(null)} />}

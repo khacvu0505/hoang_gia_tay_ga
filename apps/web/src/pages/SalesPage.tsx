@@ -1,7 +1,7 @@
 // Kinh doanh — SKETCH with sample numbers (not KiotViet). Layout follows the design doc: revenue by day and branch,
 // KPI progress, highest and lowest branches. When KiotViet is connected, only the data source changes.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Card, Col, DatePicker, Empty, Progress, Row, Space, Spin, Table, Tag, theme, Tooltip, Typography } from 'antd';
+import { Alert, Card, Col, DatePicker, Empty, Grid, Progress, Row, Space, Spin, Switch, Table, Tag, theme, Tooltip, Typography } from 'antd';
 import { CheckCircleOutlined, ExclamationCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { dayPresets } from '../dashboard/datePresets';
@@ -25,6 +25,10 @@ export const PACE: Record<PaceStatus, { color: string; text: string; icon: React
   behind: { color: 'error', text: 'Chậm', icon: <ExclamationCircleOutlined /> },
 };
 
+/** Bar colour from the same status as the tag beside it, so the two always agree. */
+const paceColor = (s: PaceStatus, token: { colorSuccess: string; colorWarning: string; colorError: string }) =>
+  s === 'ahead' ? token.colorSuccess : s === 'near' ? token.colorWarning : token.colorError;
+
 export function SketchBanner() {
   return (
     <Alert
@@ -42,8 +46,10 @@ export function SketchBanner() {
 export function SalesPage() {
   const { token } = theme.useToken();
   const { branches, lastDate, todayFraction, nowLabel, days, brands, err } = useSampleSales();
+  const phone = !Grid.useBreakpoint().md;
   const [picked, setPicked] = useState<string | null>(null);
   const [brand, setBrand] = useState<string>('all');
+  const [onlyBehind, setOnlyBehind] = useState(false);
   const [openCode, setOpenCode] = useState<string | null>(branchFromHash);
   const { targets, approved } = useDataMonthTargets(branches, lastDate);
   useEffect(() => {
@@ -72,7 +78,9 @@ export function SalesPage() {
   const daysLeft = dayjs(date).daysInMonth() - daysPassed;
   const dm = dayjs(date).format('DD/MM');
   const num1 = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-  const shown = brand === 'all' ? month : month.filter((m) => m.brand === brand);
+  const inBrand = brand === 'all' ? month : month.filter((m) => m.brand === brand);
+  const behindMark = inBrand.filter((m) => m.status !== 'ahead'); // "Hơi chậm" and "Chậm"
+  const shown = onlyBehind ? behindMark : inBrand;
   const ranked = [...month].sort((a, b) => b.reached - a.reached);
   const change = prevRevenue ? (dayRevenue - prevRevenue) / prevRevenue : null;
   const companyPace = PACE[paceStatus(reached, pace)];
@@ -148,7 +156,7 @@ export function SalesPage() {
               percent={Math.min(100, reached * 100)}
               showInfo={false}
               size="small"
-              strokeColor={reached >= pace ? token.colorSuccess : reached >= pace * 0.9 ? token.colorWarning : token.colorError}
+              strokeColor={paceColor(paceStatus(reached, pace), token)}
               style={{ margin: '2px 0' }}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -235,7 +243,7 @@ export function SalesPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={16}>
-          <Card title="Doanh thu theo ngày" size="small" extra={<Typography.Text type="secondary">theo thương hiệu</Typography.Text>}>
+          <Card title="Doanh thu theo ngày" size="small" extra={<Typography.Text type="secondary" className="hide-on-phone">Chỉ vào cột để xem từng ngày</Typography.Text>}>
             <Suspense fallback={<Spin />}>
               <SalesChart
                 data={dailyByBrand(branches, days.filter((d) => d.date <= date))}
@@ -261,7 +269,19 @@ export function SalesPage() {
         </Col>
       </Row>
 
-      <Card title="Theo chi nhánh" size="small">
+      <Card
+        title="Theo chi nhánh"
+        size="small"
+        extra={
+          <label style={{ cursor: 'pointer' }}>
+            <span style={{ marginInlineEnd: 8 }}>Chỉ nơi dưới mốc ({behindMark.length})</span>
+            <Switch size="small" checked={onlyBehind} onChange={setOnlyBehind} />
+          </label>
+        }
+      >
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+          Nơi đạt KPI thấp nhất xếp trước. Bấm một dòng để xem chi tiết.
+        </Typography.Paragraph>
         <div style={{ marginBottom: 12 }}>
           <BrandFilter value={brand} onChange={setBrand} brands={brands} branches={month} />
         </div>
@@ -270,29 +290,35 @@ export function SalesPage() {
           rowKey="code"
           dataSource={shown}
           pagination={false}
-          scroll={{ x: 'max-content' }}
+          // Only the branch name may wrap, so every column fits on a 1280 px laptop.
+          style={{ whiteSpace: 'nowrap' }}
+          scroll={{ x: phone ? 'max-content' : 900 }}
+          showSorterTooltip={false}
+          locale={{ emptyText: onlyBehind ? 'Không chi nhánh nào dưới mốc' : 'Không có dữ liệu' }}
           onRow={(r) => ({ onClick: () => setOpenCode(r.code), style: { cursor: 'pointer' } })}
           columns={[
-            { title: 'Chi nhánh', dataIndex: 'code', width: 80, render: (v: string) => <b>{v}</b> },
-            { title: 'Tên', dataIndex: 'name', responsive: ['md'] },
+            { title: 'Mã', dataIndex: 'code', render: (v: string) => <b>{v}</b> },
+            { title: 'Tên', dataIndex: 'name', responsive: ['md'], onCell: () => ({ style: { whiteSpace: 'normal' } }) },
             { title: 'Ngày', dataIndex: 'revenueDay', align: 'right', render: money, responsive: ['md'], sorter: (a, b) => a.revenueDay - b.revenueDay },
-            { title: 'Tháng đến nay', dataIndex: 'revenueMonth', align: 'right', render: money, sorter: (a, b) => a.revenueMonth - b.revenueMonth },
-            { title: 'KPI tháng', dataIndex: 'target', align: 'right', render: money, responsive: ['md'] },
+            { title: 'Tháng', dataIndex: 'revenueMonth', align: 'right', render: money, responsive: ['md'], sorter: (a, b) => a.revenueMonth - b.revenueMonth },
+            { title: 'KPI', dataIndex: 'target', align: 'right', render: money, responsive: ['md'] },
             {
               title: 'Đạt',
               key: 'reached',
-              width: 220,
-              defaultSortOrder: 'descend',
+              defaultSortOrder: 'ascend', // the branches that need help first
               sorter: (a, b) => a.reached - b.reached,
               render: (_: unknown, r) => (
-                <Space size={8}>
-                  <Progress
-                    percent={Math.round(r.reached * 100)}
-                    size={[90, 8]}
-                    showInfo={false}
-                    strokeColor={r.status === 'ahead' ? token.colorSuccess : r.status === 'near' ? token.colorWarning : token.colorError}
-                  />
-                  <span style={{ minWidth: 36, display: 'inline-block' }}>{pct(r.reached)}</span>
+                <Space size={6}>
+                  <span className="hide-on-phone">
+                    <Progress
+                      percent={Math.round(r.reached * 100)}
+                      size={[60, 8]}
+                      showInfo={false}
+                      strokeColor={paceColor(r.status, token)}
+                    />
+                  </span>
+                  {/* One decimal, as the colour is decided: 69,9% and 70,1% must not both read "70%". */}
+                  <span style={{ minWidth: 42, display: 'inline-block' }}>{pct1(r.reached)}</span>
                   <Tag color={PACE[r.status].color} icon={PACE[r.status].icon} style={{ marginInlineEnd: 0 }}>
                     {PACE[r.status].text}
                   </Tag>
@@ -310,12 +336,14 @@ export function SalesPage() {
               title: 'Cần/ngày',
               key: 'need',
               align: 'right',
+              responsive: ['md'],
               render: (_: unknown, r) => (r.needPerDay === null || r.remaining === 0 ? '—' : money(r.needPerDay)),
             },
             {
-              title: 'Dự kiến cuối tháng',
+              title: 'Dự kiến',
               key: 'forecast',
               align: 'right',
+              responsive: ['md'],
               sorter: (a, b) => a.forecastReached - b.forecastReached,
               render: (_: unknown, r) => (
                 <span style={{ color: r.forecastReached >= 1 ? token.colorSuccess : r.forecastReached >= 0.9 ? token.colorWarning : token.colorError }}>
@@ -326,9 +354,9 @@ export function SalesPage() {
           ]}
         />
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 0' }}>
-          "Đúng tiến độ" = đạt ít nhất {pct(pace)} KPI tháng (ngày {dayjs(date).date()}/{dayjs(date).daysInMonth()}); "Hơi chậm" = thiếu
-          dưới 10% so với mức đó; "Chậm" = thiếu nhiều hơn. "Dự kiến cuối tháng" = nếu giữ doanh thu trung bình mỗi ngày như hiện tại.
-          Ngưỡng là đề xuất, chờ khách chốt. Bấm một dòng để xem chi tiết.
+          "Đúng tiến độ" = đạt ít nhất {pct1(pace)} KPI tháng (ngày {dayjs(date).date()}/{dayjs(date).daysInMonth()}); "Hơi chậm" = thiếu
+          dưới 10% so với mức đó; "Chậm" = thiếu nhiều hơn. "Dự kiến" = % KPI đạt được cuối tháng nếu giữ doanh thu trung bình mỗi ngày như hiện tại.
+          Ngưỡng là đề xuất, chờ khách chốt.
         </Typography.Paragraph>
       </Card>
 
@@ -371,7 +399,7 @@ function RankList({ rows, onOpen }: { rows: BranchMonth[]; onOpen: (code: string
               <b>{r.code}</b> · {r.name}
             </a>
             <Tag color={PACE[r.status].color} style={{ marginInlineEnd: 0 }}>
-              {pct(r.reached)}
+              {pct1(r.reached)}
             </Tag>
           </div>
         </RowItem>
@@ -383,7 +411,7 @@ function RankList({ rows, onOpen }: { rows: BranchMonth[]; onOpen: (code: string
 /** Progress to the month's KPI, with a white tick where the month should be today (even pace). */
 function PaceBar({ reached, pace }: { reached: number; pace: number }) {
   const { token } = theme.useToken();
-  const color = reached >= pace ? token.colorSuccess : reached >= pace * 0.9 ? token.colorWarning : token.colorError;
+  const color = paceColor(paceStatus(reached, pace), token);
   return (
     <div style={{ position: 'relative', height: 8, borderRadius: 4, background: token.colorFillSecondary, margin: '4px 0 6px' }}>
       <div style={{ width: `${Math.min(100, reached * 100)}%`, height: '100%', borderRadius: 4, background: color }} />

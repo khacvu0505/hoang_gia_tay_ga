@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, DatePicker, Drawer, Empty, Row, Segmented, Space, Spin, Table, Tag, theme, Tooltip, Typography } from 'antd';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Card, Col, DatePicker, Drawer, Empty, Row, Segmented, Space, Spin, Switch, Table, Tag, theme, Tooltip, Typography } from 'antd';
 import { ShopOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
+import { mayOpen, useMe } from '../auth/auth';
 import { go } from '../App';
 import { StaffLink } from '../search/staffLink';
 import { useThemeMode } from '../theme';
@@ -19,6 +20,17 @@ import {
   type Meta,
   type TopLate,
 } from '../dashboard/attendanceDay';
+import {
+  CARD_LIST,
+  dayInRange,
+  filterPeople,
+  hasProblem,
+  PEOPLE_FILTERS,
+  problemsFirst,
+  readAttendanceLink,
+  type PeopleFilter,
+  type Person,
+} from '../dashboard/dayLists';
 import { companyClosedReason, loadClosures, type Closure } from '../closures/closures';
 import { AttendanceNoteLine, AttentionList, KpiCard, RowItem, Rows } from '../dashboard/parts';
 import { dayPresets, rangePresets } from '../dashboard/datePresets';
@@ -30,21 +42,11 @@ const KpiLayoutModal = lazy(() => import('../dashboard/KpiLayoutModal').then((m)
 // Recharts is big; the chart is below the fold, so it loads on its own.
 const TrendChart = lazy(() => import('../charts/TrendChart').then((m) => ({ default: m.TrendChart })));
 
-type Person = {
-  staffId: number;
-  code: string;
-  name: string;
-  branchCode: string;
-  status: StatusKey;
-  firstIn: string | null;
-  lastOut: string | null;
-  lateMin: number;
-  earlyMin: number;
-  missingOut: boolean;
-};
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
 
 export function DashboardPage() {
+  const me = useMe();
+  const scope = me.branch ? '' : ', tất cả chi nhánh'; // a trưởng cửa hàng only gets their own store
   const { token } = theme.useToken();
   const { dark } = useThemeMode();
   const colors = statusColors(dark);
@@ -73,17 +75,20 @@ export function DashboardPage() {
   const [editingLayout, setEditingLayout] = useState(false);
   const [layoutUsed, setLayoutUsed] = useState(false);
 
-  // Drill-down: people of one branch.
-  const [drawer, setDrawer] = useState<BranchDay | null>(null);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [peopleFilter, setPeopleFilter] = useState<'all' | StatusKey>('all');
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  const branchTable = useRef<HTMLDivElement>(null);
+
+  // Drill-down: the people of one branch (a table row) or of the whole company (a card). null = drawer shut.
+  const [drawer, setDrawer] = useState<BranchDay | 'company' | null>(null);
+  const [people, setPeople] = useState<Person[] | null>(null); // null = loading
+  const [peopleFilter, setPeopleFilter] = useState<PeopleFilter>('all');
 
   useEffect(() => {
     api<Meta>('/dashboard/meta')
       .then((m) => {
         setMeta(m);
         if (m) {
-          setDate(m.lastDate);
+          setDate((d) => d ?? dayInRange(readAttendanceLink(window.location.hash).date, m));
           const from = dayjs(m.lastDate).subtract(13, 'day');
           setRange([(from.isBefore(m.firstDate) ? dayjs(m.firstDate) : from).format(D), m.lastDate]);
         }
@@ -133,29 +138,37 @@ export function DashboardPage() {
   useEffect(() => {
     if (!drawer || !date) return;
     let stale = false;
-    setPeople([]);
-    api<Person[]>(`/dashboard/people?date=${date}&branchId=${drawer.branchId}`)
+    setPeople(null);
+    api<Person[]>(`/dashboard/people?date=${date}${drawer === 'company' ? '' : `&branchId=${drawer.branchId}`}`)
       .then((p) => !stale && setPeople(p))
-      .catch((e: Error) => !stale && setErr(e.message));
+      .catch((e: Error) => {
+        if (stale) return;
+        setPeople([]);
+        setErr(e.message);
+      });
     return () => {
       stale = true;
     };
   }, [drawer, date]);
 
-  // From search: #/dashboard?branch=3 opens that branch's people once the branch list is in.
+  // Links: ?date= (after an upload), ?list= (cards on Tổng quan), ?branch= (search; waits until the branch list is in).
   useEffect(() => {
     const openFromHash = () => {
-      const id = Number(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('branch'));
-      const b = branches.find((x) => x.branchId === id);
-      if (!b) return;
-      setPeopleFilter('all');
-      setDrawer(b);
+      const link = readAttendanceLink(window.location.hash);
+      if (!meta || Object.keys(link).length === 0) return;
+      const b = link.branchId ? branches.find((x) => x.branchId === link.branchId) : undefined;
+      if (link.branchId && !b) return;
+      if (link.date) setDate(dayInRange(link.date, meta));
+      if (b || link.list) {
+        setPeopleFilter(link.list ?? 'all');
+        setDrawer(b ?? 'company');
+      }
       history.replaceState(null, '', '#/attendance'); // so a refresh does not open it again
     };
     openFromHash();
     window.addEventListener('hashchange', openFromHash);
     return () => window.removeEventListener('hashchange', openFromHash);
-  }, [branches]);
+  }, [branches, meta]);
 
   // Week view needs MIN_WEEKS weeks WITH data.
   const weekOk = useMemo(() => trendPoints(trend, 'week').length >= MIN_WEEKS, [trend]);
@@ -166,8 +179,8 @@ export function DashboardPage() {
   if (meta === undefined && !err) return <Spin style={{ display: 'block', margin: '80px auto' }} />;
   if (meta === null) {
     return (
-      <Empty description="Chưa có số liệu tổng hợp. Hãy tải dữ liệu chấm công lên.">
-        <a onClick={() => go('upload')}>Tải file lên</a>
+      <Empty description="Chưa có số liệu tổng hợp. Hãy nhập file chấm công.">
+        <a onClick={() => go('upload')}>Nhập chấm công</a>
       </Empty>
     );
   }
@@ -179,7 +192,20 @@ export function DashboardPage() {
   const attention = buildAttention({ branches, late7, openErrors });
 
   const disabledDate = (d: Dayjs) => !meta || d.isBefore(meta.firstDate, 'day') || d.isAfter(meta.lastDate, 'day');
-  const shownPeople = peopleFilter === 'all' ? people : people.filter((p) => p.status === peopleFilter);
+  const drawerBranch = drawer === 'company' ? null : drawer;
+  const branchName = new Map(branches.map((b) => [b.code, b.name]));
+  const shownPeople = filterPeople(people ?? [], peopleFilter);
+  const problemCount = branches.filter(hasProblem).length;
+  const shownBranches = problemsFirst(onlyProblems ? branches.filter(hasProblem) : branches);
+
+  function openCard(key: string) {
+    const list = CARD_LIST[key];
+    if (list) {
+      setPeopleFilter(list);
+      setDrawer('company');
+    } else if (key === 'openErrors') go('errors');
+    else branchTable.current?.scrollIntoView({ behavior: 'smooth' }); // chi nhánh chưa gửi: they are on top of the table
+  }
 
   return (
     <Space orientation="vertical" size={24} style={{ width: '100%' }}>
@@ -258,7 +284,7 @@ export function DashboardPage() {
           ? kpis.map((k, i) => (
               // Phones: 2 per row; an odd last card takes the whole row instead of sitting alone at half width.
               <Col key={k.key} xs={i === kpis.length - 1 && kpis.length % 2 === 1 ? 24 : 12} md={8} xl={{ flex: '1 1 180px' }}>
-                <KpiCard kpi={k} ctx={kpiCtx} />
+                <KpiCard kpi={k} ctx={kpiCtx} onOpen={() => openCard(k.key)} />
               </Col>
             ))
           : !loadingDay && (
@@ -309,18 +335,30 @@ export function DashboardPage() {
               )}
             </Card>
           </Col>
-          <Col span={24}>
+          <Col span={24} ref={branchTable}>
             <Card
               title="Theo chi nhánh"
               size="small"
-              extra={<Typography.Text type="secondary" className="hide-on-phone">Bấm một dòng để xem từng người</Typography.Text>}
+              extra={
+                <label style={{ cursor: 'pointer' }}>
+                  <span style={{ marginInlineEnd: 8 }}>
+                    Chỉ nơi có vấn đề ({problemCount})
+                  </span>
+                  <Switch size="small" checked={onlyProblems} onChange={setOnlyProblems} />
+                </label>
+              }
             >
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+                Nơi nhiều trễ và vắng xếp trước. Bấm một dòng để xem từng người.
+              </Typography.Paragraph>
               <Table
                 size="small"
                 rowKey="branchId"
                 loading={loadingDay}
-                dataSource={branches}
+                dataSource={shownBranches}
                 pagination={false}
+                showSorterTooltip={false}
+                locale={{ emptyText: onlyProblems ? 'Không chi nhánh nào có vấn đề' : 'Không có dữ liệu' }}
                 scroll={{ x: true }}
                 onRow={(b) => ({
                   onClick: () => {
@@ -330,7 +368,7 @@ export function DashboardPage() {
                   style: { cursor: 'pointer' },
                 })}
                 columns={[
-                  { title: 'Chi nhánh', dataIndex: 'code', render: (v: string) => <b>{v}</b> },
+                  { title: 'Chi nhánh', dataIndex: 'code', sorter: (a, b) => a.code.localeCompare(b.code), render: (v: string) => <b>{v}</b> },
                   { title: 'Tên', dataIndex: 'name', responsive: ['md'] },
                   {
                     title: 'Có mặt',
@@ -344,10 +382,10 @@ export function DashboardPage() {
                         <Meter value={b.present} total={b.staffTotal} color={colors.on_time} track={token.colorFillSecondary} />
                       ),
                   },
-                  { title: 'Trễ', dataIndex: 'late', align: 'right' },
-                  { title: 'Vắng', dataIndex: 'absent', align: 'right' },
-                  { title: 'Về sớm', dataIndex: 'early', align: 'right', responsive: ['md'] },
-                  { title: 'Thiếu giờ ra', dataIndex: 'missingOut', align: 'right', responsive: ['md'] },
+                  { title: 'Trễ', dataIndex: 'late', ...countColumn('late') },
+                  { title: 'Vắng', dataIndex: 'absent', ...countColumn('absent') },
+                  { title: 'Về sớm', dataIndex: 'early', ...countColumn('early'), responsive: ['md'] },
+                  { title: 'Thiếu giờ ra', dataIndex: 'missingOut', ...countColumn('missingOut'), responsive: ['md'] },
                   {
                     title: 'Dữ liệu',
                     dataIndex: 'sourceStatus',
@@ -430,8 +468,8 @@ export function DashboardPage() {
                 <>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {shownGrain === 'day'
-                      ? 'Số người đi trễ / vắng mỗi ngày, tất cả chi nhánh'
-                      : 'Trung bình số người đi trễ / vắng mỗi ngày có dữ liệu trong tuần, tất cả chi nhánh'}
+                      ? 'Số người đi trễ / vắng mỗi ngày' + scope
+                      : 'Trung bình số người đi trễ / vắng mỗi ngày có dữ liệu trong tuần' + scope}
                   </Typography.Text>
                   <div style={{ flex: 1, minHeight: 280 }}>
                     <Suspense fallback={<Spin style={{ display: 'block', margin: '100px auto' }} />}>
@@ -496,57 +534,98 @@ export function DashboardPage() {
       <Drawer
         open={drawer !== null}
         onClose={() => setDrawer(null)}
-        size="large"
-        title={drawer ? `${drawer.code} – ${drawer.name} · ${date ? fmt(date) : ''}` : ''}
+        size={820} // the widest list (Có mặt, whole company) fits; a phone still gets its full width
+        title={drawer ? `${drawerBranch ? `${drawerBranch.code} – ${drawerBranch.name}` : (me.branch?.name ?? 'Toàn công ty')} · ${date ? fmt(date) : ''}` : ''}
       >
-        {drawer?.sourceStatus === 'closed' && (
+        {drawerBranch?.sourceStatus === 'closed' && (
           <Alert
             style={{ marginBottom: 12 }}
-            type={drawer.closedPunchStaff > 0 ? 'warning' : 'info'}
+            type={drawerBranch.closedPunchStaff > 0 ? 'warning' : 'info'}
             showIcon
-            title={`Chi nhánh nghỉ ngày này (${drawer.closedReason ?? ''}): không tính vắng.`}
+            title={`Chi nhánh nghỉ ngày này (${drawerBranch.closedReason ?? ''}): không tính vắng.`}
             description={
-              drawer.closedPunchStaff > 0
-                ? `Có ${drawer.closedPunchStaff} người vẫn chấm công, nhưng không được tính. Nếu chi nhánh thật ra có mở cửa, hãy sửa trong Lịch nghỉ chi nhánh.`
+              drawerBranch.closedPunchStaff > 0
+                ? `Có ${drawerBranch.closedPunchStaff} người vẫn chấm công, nhưng không được tính. Nếu chi nhánh thật ra có mở cửa, hãy sửa trong Lịch nghỉ chi nhánh.`
                 : undefined
             }
-            action={<a onClick={() => go('closures')}>Lịch nghỉ ›</a>}
+            action={mayOpen(me.role, 'closures') ? <a onClick={() => go('closures')}>Lịch nghỉ ›</a> : undefined}
           />
         )}
-        <Segmented
-          style={{ marginBottom: 12 }}
-          value={peopleFilter}
-          onChange={(v) => setPeopleFilter(v as typeof peopleFilter)}
-          options={[
-            { value: 'all', label: `Tất cả (${people.length})` },
-            ...(['late', 'absent', 'on_time'] as StatusKey[]).map((k) => ({
-              value: k,
-              label: `${STATUS_LABEL[k]} (${people.filter((p) => p.status === k).length})`,
-            })),
-          ]}
-        />
+        {/* Buttons, not a Segmented: seven choices must wrap on a phone. */}
+        <Space wrap size={[8, 8]} style={{ marginBottom: 12 }}>
+          {PEOPLE_FILTERS.map((f) => (
+            <Button
+              key={f.key}
+              size="small"
+              type={f.key === peopleFilter ? 'primary' : 'default'}
+              aria-pressed={f.key === peopleFilter}
+              onClick={() => setPeopleFilter(f.key)}
+            >
+              {f.label}
+              {people ? ` (${filterPeople(people, f.key).length})` : ''}
+            </Button>
+          ))}
+        </Space>
         <Table
           size="small"
           rowKey="staffId"
+          loading={people === null}
           dataSource={shownPeople}
           pagination={false}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: people === null ? ' ' : 'Không có ai' }}
           columns={[
-            { title: 'Mã', dataIndex: 'code', width: 80 },
+            { title: 'Mã', dataIndex: 'code', width: 80, responsive: ['sm'] },
             { title: 'Tên', key: 'name', render: (_: unknown, p: Person) => <StaffLink id={p.staffId}>{p.name}</StaffLink> },
-            { title: 'Trạng thái', dataIndex: 'status', render: (s: StatusKey) => <StatusDot status={s} color={colors[s]} /> },
+            ...(drawer === 'company'
+              ? [
+                  {
+                    title: 'Chi nhánh',
+                    dataIndex: 'branchCode',
+                    render: (v: string) => (
+                      <div title={branchName.get(v)}>
+                        {v}
+                        <div className="hide-on-phone" style={{ fontSize: 12, maxWidth: 170, color: token.colorTextSecondary }}>
+                          {branchName.get(v)}
+                        </div>
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+            // Every row of a one-status list says the same thing: leave the column out, so the minutes fit on a phone.
+            ...(peopleFilter === 'late' || peopleFilter === 'absent' || peopleFilter === 'on_time'
+              ? []
+              : [{ title: 'Trạng thái', dataIndex: 'status', render: (s: StatusKey) => <StatusDot status={s} color={colors[s]} /> }]),
+            // Minutes come before the times so they show on a phone; a column with nothing in it is left out.
+            ...minuteColumns.filter((c) => shownPeople.some((p) => p[c.dataIndex] > 0)),
             { title: 'Vào', dataIndex: 'firstIn', render: (v: string | null) => v ?? '—' },
             {
               title: 'Ra',
               key: 'out',
               render: (_: unknown, p: Person) => (p.missingOut ? <Tag color="warning">Thiếu</Tag> : (p.lastOut ?? '—')),
             },
-            { title: 'Trễ', dataIndex: 'lateMin', align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
-            { title: 'Về sớm', dataIndex: 'earlyMin', align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
           ]}
         />
       </Drawer>
     </Space>
   );
+}
+
+const minutes = (v: number) => (v ? `${v} phút` : '');
+const minuteColumns = [
+  { title: 'Trễ', dataIndex: 'lateMin' as const, align: 'right' as const, render: minutes },
+  { title: 'Về sớm', dataIndex: 'earlyMin' as const, align: 'right' as const, render: minutes },
+];
+
+/** A count column of the branch table: biggest first when clicked, zeros in grey so the others stand out. */
+function countColumn(key: 'late' | 'absent' | 'early' | 'missingOut') {
+  return {
+    align: 'right' as const,
+    sorter: (a: BranchDay, b: BranchDay) => a[key] - b[key],
+    sortDirections: ['descend' as const, 'ascend' as const],
+    render: (n: number) => (n === 0 ? <Typography.Text type="secondary" style={{ opacity: 0.5 }}>0</Typography.Text> : <b>{n}</b>),
+  };
 }
 
 function Meter({ value, total, color, track }: { value: number; total: number; color: string; track: string }) {

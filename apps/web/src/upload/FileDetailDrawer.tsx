@@ -24,7 +24,7 @@ const PAGE = 50;
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
 const STATUS: Record<RawRow['status'], { color: string; text: string }> = {
   imported: { color: 'success', text: '✓ Đã nhận' },
-  open: { color: 'error', text: 'Lỗi' },
+  open: { color: 'error', text: 'Cần xử lý' },
   fixed: { color: 'processing', text: 'Đã sửa' },
   ignored: { color: 'default', text: 'Bỏ qua' },
 };
@@ -74,21 +74,20 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
       onClose={onClose}
       size={wide ? 760 : '100%'}
       destroyOnHidden
-      title={detail ? `File #${detail.id} · ${detail.filename}` : `File #${fileId ?? ''}`}
+      title={detail?.filename ?? 'File chấm công'}
     >
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} style={{ marginBottom: 16 }} />}
       <Space orientation="vertical" size={20} style={{ width: '100%' }}>
         <Descriptions size="small" bordered column={1} styles={{ label: { width: 170 } }}>
-          <Descriptions.Item label="Loại dữ liệu">Chấm công</Descriptions.Item>
-          <Descriptions.Item label="Lúc tải">{detail ? dayjs(detail.uploadedAt).format('HH:mm DD/MM/YYYY') : '…'}</Descriptions.Item>
-          <Descriptions.Item label="Số ngày có dữ liệu">
+          <Descriptions.Item label="Lúc nhập">{detail ? dayjs(detail.uploadedAt).format('HH:mm DD/MM/YYYY') : '…'}</Descriptions.Item>
+          <Descriptions.Item label="Ngày chấm công">
             {detail ? (detail.days ? `${fmt(detail.days.from)} → ${fmt(detail.days.to)}` : 'Không có lượt chấm mới') : '…'}
           </Descriptions.Item>
           <Descriptions.Item label="Số dòng trong file">{detail?.rows ?? '…'}</Descriptions.Item>
           <Descriptions.Item label="Lượt chấm đã nhận">
             {detail ? `${detail.punches} (${detail.staff} nhân viên)` : '…'}
           </Descriptions.Item>
-          <Descriptions.Item label="Dòng lỗi">
+          <Descriptions.Item label="Dòng cần xử lý">
             {detail ? (
               errorsTotal === 0 ? (
                 'Không có'
@@ -97,7 +96,7 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
                   <Tag color={detail.errors.open ? 'error' : 'default'}>Chưa xử lý: {detail.errors.open}</Tag>
                   <Tag>Đã sửa: {detail.errors.fixed}</Tag>
                   <Tag>Bỏ qua: {detail.errors.ignored}</Tag>
-                  {detail.errors.open > 0 && <a onClick={() => go('errors', `file=${detail.id}`)}>Xem và sửa ›</a>}
+                  {detail.errors.open > 0 && <a onClick={() => go('errors', `file=${detail.id}`)}>Xem lại ›</a>}
                 </Space>
               )
             ) : (
@@ -131,12 +130,12 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
               }}
               options={[
                 { value: 'all', label: 'Tất cả' },
-                { value: 'errors', label: `Chỉ dòng lỗi${detail ? ` (${errorsTotal})` : ''}` },
+                { value: 'errors', label: `Chỉ dòng cần xử lý${detail ? ` (${errorsTotal})` : ''}` },
               ]}
             />
           </div>
           <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
-            Đúng như trong file lúc tải lên (dòng đã sửa vẫn hiện giá trị cũ).
+            Đúng như trong file lúc nhập (dòng đã sửa vẫn hiện giá trị cũ).
           </Typography.Paragraph>
           <Table<RawRow>
             size="small"
