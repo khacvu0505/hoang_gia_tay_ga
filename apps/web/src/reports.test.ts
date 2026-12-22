@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { blocker, nextTime, resultText, type Overview } from './reports';
+import { blocker, listTimes, nextTime, resultText, type Overview } from './reports';
 
 const o: Overview = { enabled: true, times: ['08:30'], receivers: [{ id: 1, name: 'An', channel: 'zalo' }], last: null, zalo: { ready: true, botName: 'Bot', problem: null } };
 
@@ -18,4 +18,8 @@ it('warns only when it is on and cannot send', () => {
   expect(blocker({ ...o, enabled: false, receivers: [] })).toBeNull();
   expect(blocker({ ...o, receivers: [] })).toMatch(/người nhận/);
   expect(blocker({ ...o, zalo: { ready: false, botName: null, problem: null } })).toMatch(/Zalo/);
+});
+
+it('lists the hours as a sentence', () => {
+  expect([['08:30'], ['08:30', '18:00'], ['08:30', '12:00', '18:00']].map(listTimes)).toEqual(['08:30', '08:30 và 18:00', '08:30, 12:00 và 18:00']);
 });
