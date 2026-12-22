@@ -37,8 +37,8 @@ The demo is frozen on another machine (user, 22/12), so this machine is free for
 New summary SQL gives exactly the same demo numbers as before (compared row by row, read-only).
 Before that (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data not loaded yet): web 57/57, API 101 passed +
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
-**Git:** `origin/master` = `c2c6467` (2026-12-21, includes Lịch nghỉ chi nhánh). **Not committed:** `scripts/zalo-bot-test.mjs` and
-this file's Zalo notes. The user commits and pushes; Claude never does.
+**Git (22/12):** everything up to the Zalo report is commit `ce3eae4` on branch **`feat/new_func`**, pushed; `master` is still `99819bc` (not merged).
+The user commits and pushes; Claude never does.
 
 ## Steps to start (new machine)
 
@@ -46,18 +46,8 @@ The fake data is generated the same way every time, so a new machine rebuilds th
 repo — no export needed (checked 2026-12-20: the local DB matched the reset counts exactly).
 Needs: Docker Desktop, Node **24+** (root `engines`), pnpm 10 (via corepack).
 
-```bash
-git clone git@github.com:khacvu0505/hoang_gia_tay_ga.git hoanggia-report
-cd hoanggia-report
-corepack enable && pnpm install
-cp apps/api/.env.example apps/api/.env       # values already match docker-compose.yml
-pnpm db:up                                   # starts Postgres in Docker (container hoanggia-db, port 5433)
-pnpm --filter api db:migrate                 # creates the tables (prisma migrate deploy)
-pnpm --filter api build                      # demo:reset uses it to make the demo accounts
-cd apps/api && pnpm start:dev                # terminal 1: API http://localhost:3000
-pnpm demo:reset                              # terminal 2, repo root: loads the fake data (type RESET; needs the API up)
-cd apps/web && pnpm dev                      # terminal 3: web http://localhost:5173
-```
+**Commands, step by step: `docs/setup.md`** (Vietnamese; keep the steps there only).
+
 Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128.
 Browser-only things (KPI edits, Chấm công card layout) stay in the old browser — the demo checklist clears them anyway.
 
@@ -194,7 +184,7 @@ until KiotViet is connected. Keep the sender swappable (Zalo Bot / OA group / em
 ## Việc tiếp theo
 
 00000. **User: `node scripts/rehearse.mjs --run`** before the demo: resets, imports the 21/12 file, checks the script's numbers, resets again.
-0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Left: commit.
+0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Committed and pushed.
    To confirm with the client: a trưởng cửa hàng may add new people at their own store; people who help at another store (their rows are
    set aside today); same code at two stores. **Thông báo is built (22/12)**: migrated; user makes the bot, puts the token in `apps/api/.env`, restarts the API, tries "Thêm người nhận" and "Gửi thử ngay"; about two days later again without writing to the bot. Next: go online (`docs/deploy.md`). The company has **no Zalo OA** yet
    (user, 22/12); the Zalo Bot trial needs only a personal Zalo account.
