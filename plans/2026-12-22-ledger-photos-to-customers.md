@@ -187,6 +187,8 @@ Offline, on the saved gpt-6.2-sol readings (`.dev-tools/match-trial.mjs`). The d
 
 ## Still open
 
+- AI reading or typing in the app? Raised by the user 23/12, not decided; options in `docs/HANDOFF.md`, START HERE.
+
 1. Real photos of one branch with sổ thu **and** hóa đơn of the same day. Matching passed on a pretend day; real days are needed before going live, not to start building.
 2. Monthly budget: ~$130 at 25 photos per branch per day — OK for the client?
 3. Kinh doanh: change from "hôm nay đến giờ này" to "hôm qua" (sổ thu arrives after the day ends)?

@@ -41,7 +41,7 @@ Before that (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data n
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
 **Git (22/12):** everything up to the Zalo report is commit `ce3eae4` on branch **`feat/new_func`**, pushed; `master` is still `99819bc` (not merged).
 The user commits and pushes; Claude never does.
-**Git (23/12):** Drive scan, tables and photo reading are committed (last `db9d200`). The page Duyệt sổ thu + docs is the commit after it (the user commits; check `git log`).
+**Git (23/12):** everything up to the page Duyệt sổ thu is committed and pushed (`51487d7`, branch `feat/new_func`).
 
 ## Steps to start (new machine)
 
@@ -251,6 +251,15 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
 - **Waiting for the user's yes:** (a) let the manager correct the item names of a hóa đơn (read badly, and the customer's history needs them) before
   step 5, the page Khách hàng; (b) `demo-reset.sh` / `cloud-reset.sh` also clear `core.customer` (today customers stay after a reset).
 - A hóa đơn removed with "Bỏ" cannot be brought back on the screen.
+- **Open question (user, 23/12): can it work without AI reading the photos?** Nothing decided, nothing built. Answer given:
+  1. *Typing in the app* (suggested if no AI): staff enter plate, phone, job and amount per payment and attach the hóa đơn photo as proof. No reading cost,
+     right item names. Tables, customers and the review page stay; to build: an entry form and photo upload.
+  2. *Excel upload*: no reading cost, but wrong columns are easy and photos are hard to attach.
+  3. *Ordinary OCR*: usually weak on handwriting; **not tried** on our photos.
+  4. *AI (built)*: about $250 a month for 22 branches × 25 photos a day, about $130 with the overnight batch (not built).
+  A mix is possible: some branches type, the others send photos.
+  **Ask the client:** can the person taking the money type it on a phone **instead of** the paper book? Doing both would likely be skipped.
+  Not yet in `docs/meeting-questions.md` (offered to the user, no answer yet). The answer decides whether to spend more on the AI path (batch, HEIC).
 
 00000. **User: `node scripts/rehearse.mjs --run`** before the demo: resets, imports the 21/12 file, checks the script's numbers, resets again.
 0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Committed and pushed.
