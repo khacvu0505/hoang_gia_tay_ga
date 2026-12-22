@@ -1,14 +1,19 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { parseFolder, PhotosService } from './photos.service.js';
+import { ReadingService } from './reading.service.js';
 
 /** Ảnh sổ thu, hóa đơn on Google Drive: which folder belongs to which branch. Owner only. */
 @Controller('photos')
 export class PhotosController {
-  constructor(private readonly photos: PhotosService) {}
+  constructor(
+    private readonly photos: PhotosService,
+    private readonly reading: ReadingService,
+  ) {}
 
   @Get('folders')
-  overview() {
-    return this.photos.overview();
+  async overview() {
+    const [folders, reading] = await Promise.all([this.photos.overview(), this.reading.status()]);
+    return { ...folders, reading };
   }
 
   /** Body { link }: a Drive folder link, or null to take it away. */
@@ -17,10 +22,12 @@ export class PhotosController {
     return this.photos.setFolder(branchId, parseFolder(body));
   }
 
-  /** Quét ngay. */
+  /** Quét ngay. Reading takes minutes, so it goes on in the background. */
   @Post('scan')
   @HttpCode(200)
-  scan() {
-    return this.photos.run();
+  async scan() {
+    const found = await this.photos.run();
+    void this.reading.start();
+    return found;
   }
 }

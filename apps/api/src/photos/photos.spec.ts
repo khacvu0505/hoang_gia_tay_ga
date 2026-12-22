@@ -8,6 +8,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { Drive, DriveError, type DriveFile } from './drive.js';
 import { folderKey, parseFolder, PhotosService } from './photos.service.js';
 import { PhotosTimer } from './photos.timer.js';
+import type { ReadingService } from './reading.service.js';
 
 const NOW = new Date('2026-12-23T00:30:00+07:00');
 const file = (id: string, o: Partial<DriveFile> = {}): DriveFile => ({ id, name: `${id}.jpg`, mimeType: 'image/jpeg', createdTime: '2026-12-22T11:00:00.000Z', sha256Checksum: `sha-${id}`, ...o });
@@ -100,13 +101,16 @@ describe('choosing a folder', () => {
 
 describe('the clock', () => {
   const at = (s: string) => Date.parse(`2026-12-22T${s}:00+07:00`);
-  const clock = (configured: boolean, run: () => Promise<unknown>) => new PhotosTimer({ run } as unknown as PhotosService, { configured } as Drive);
+  const read = vi.fn(async () => {});
+  beforeEach(() => read.mockClear());
+  const clock = (configured: boolean, run: () => Promise<unknown>) => new PhotosTimer({ run } as unknown as PhotosService, { configured } as Drive, { start: read } as unknown as ReadingService);
   it('00:30 and 7:00, once each', async () => {
     const run = vi.fn(async () => ({ added: 0, problems: [] }));
     const t = clock(true, run);
     const counts = [];
     for (const now of ['00:29', '00:30', '00:31', '03:00', '07:00', '07:01']) counts.push((await t.tick(at(now)), run.mock.calls.length));
     expect(counts).toEqual([0, 1, 1, 1, 2, 2]);
+    expect(read).toHaveBeenCalledTimes(2);
   });
   it('tries again after a failure, and does nothing without a key', async () => {
     const run = vi.fn(async () => ({ added: 0, problems: [] })).mockRejectedValueOnce(new Error('db'));

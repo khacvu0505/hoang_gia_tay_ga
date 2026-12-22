@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShut
 import { dueTimes, vnDay } from '../reports/schedule.js';
 import { Drive } from './drive.js';
 import { PhotosService } from './photos.service.js';
+import { ReadingService } from './reading.service.js';
 
 const TIMES = ['00:30', '07:00'];
 
@@ -14,6 +15,7 @@ export class PhotosTimer implements OnApplicationBootstrap, OnApplicationShutdow
   constructor(
     private readonly photos: PhotosService,
     private readonly drive: Drive,
+    private readonly reading: ReadingService,
   ) {}
 
   onApplicationBootstrap() {
@@ -33,6 +35,7 @@ export class PhotosTimer implements OnApplicationBootstrap, OnApplicationShutdow
       const { added, problems } = await this.photos.run();
       this.done = run; // after a failure (database away) the next minute tries again
       this.log.log(`${due}: ${added} new photos, ${problems.length} problems`);
+      void this.reading.start();
     } catch (e) {
       this.log.error((e as Error).message);
     }

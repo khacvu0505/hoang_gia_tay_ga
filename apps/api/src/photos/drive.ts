@@ -32,6 +32,20 @@ export class Drive {
     return this.list(folderId, `mimeType != '${FOLDER}' and createdTime >= '${since.toISOString()}'`);
   }
 
+  /** The picture itself; null = it is no longer there. */
+  async download(id: string): Promise<Buffer | null> {
+    if (!/^[\w-]+$/.test(id)) throw new DriveError('Mã ảnh Drive không đúng.');
+    const authorization = `Bearer ${await this.login()}`;
+    const res = await this.ask(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { headers: { authorization } });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new DriveError(`Google Drive báo lỗi ${res.status}.`);
+    try {
+      return Buffer.from(await res.arrayBuffer());
+    } catch {
+      throw new DriveError('Tải ảnh từ Google Drive bị ngắt giữa chừng.');
+    }
+  }
+
   private async list(parentId: string, filter: string): Promise<DriveFile[]> {
     // The id goes into the query text, so nothing but id characters may pass.
     if (!/^[\w-]+$/.test(parentId)) throw new DriveError('Mã thư mục Drive không đúng.');

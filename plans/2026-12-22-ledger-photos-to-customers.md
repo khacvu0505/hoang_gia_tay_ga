@@ -1,6 +1,6 @@
 # Sổ thu + hóa đơn photos → customers and their repair history
 
-Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3a (tables) written. Next: 3b. Not for the 22–23/12 demo.
+Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3 done in code (3a tables, 3b rules, 3c reader + saving), reading off until `OPENAI_API_KEY` is set. First real reading right (23/12). Next: step 4. Not for the 22–23/12 demo.
 
 ## Goal (user, 22/12)
 
@@ -103,8 +103,24 @@ Seen on the sample page: a "Bill" line with no plate and no amount, and a phone 
      as before. The last run is kept in memory only (gone after a restart). **Used for real 23/12 00:08** by the user: folder on CN01,
      "Quét ngay" saved 8 of 8 photos (1 sổ thu, 7 hóa đơn), sha256 equal to the originals. The timer has not been seen running yet.
 3. Reading + check + match, with tests for each Draft reason.
-   - **3a written 23/12:** tables (above). 3b next: check + match as plain functions with tests. 3c: the reader (OpenAI), off without a key and a
-     monthly limit.
+   - **3a done 23/12:** tables (above), migration run on the user's machine.
+   - **3b done 23/12:** `apps/api/src/photos/check.ts`, plain functions, 18 reasons, tests in `check.spec.ts`. On the saved real readings it gives the
+     same result as the trial (10, 11, 10 of 12 on the pretend day). Added to the rules above:
+     - page photographed twice (same day + same income, or half of the lines equal) → the later one is Draft, `page_twice`;
+     - the paper's day must be the upload day or up to 7 days before it; a hóa đơn day that cannot be read is accepted when plate, phone and
+       amount are equal, another day is not;
+     - an entry over 500 million đồng is a misreading (or a shop writing full đồng) → Draft.
+     - Known gap: a line without hóa đơn is Confirm when two readings agree, so the same misreading twice passes (seen once in the trial on a phone).
+     - Ask the client: with two pages in a day, does each page have its own total? A page without a total is all Draft.
+   - **3c done 23/12:** `reader.ts` (OpenAI, `store: false`), `reading.service.ts` (after each scan, 4 at a time, page twice,
+     hóa đơn once), `ledger.service.ts` (saves; never changes what is confirmed or what a person decided). Off without `OPENAI_API_KEY`; stops at
+     `PHOTO_READ_LIMIT_USD` a month (default 10, set by the user 23/12; at most 4 calls already on their way can go over it). An outage is tried
+     again at the next scan; a photo that cannot be read is given up after 3 failures. Status in Kết nối phần mềm → Thư mục ảnh.
+     - **First real run 23/12 00:27 (user pressed Quét ngay):** 8 of 8 photos, 9 readings, 34 seconds, $0.143. Against the paper: all amounts, page
+       totals and plates right, 22 of 23 phones (row 16, the one that is hard to read by eye too), all 7 hóa đơn right with their dates. 17 lines Draft
+       and 0 customers, as expected: the page is dated 10/10. Saving a Confirm line and a customer has not been seen for real yet.
+     - Reads directly at full price. The half-price overnight batch is still to do before all branches use it (~$250 → ~$130 a month at 25 photos).
+     - iPhone HEIC photos are refused with a message ("cần gửi ảnh JPG"); converting them is still to do.
 4. Page **Duyệt sổ thu**: photo on the left, fields on the right, reason in red, Lưu / Duyệt.
 5. Page **Khách hàng**: search by phone or plate, history, photo.
 6. Kinh doanh uses sổ thu (per day, no hourly numbers); "Số hoá đơn" → "Số lượt thu"; Cần chú ý gets "chưa gửi sổ thu" and "N dòng chờ duyệt".

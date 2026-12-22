@@ -1,0 +1,133 @@
+// Turns readings into sổ thu lines, hóa đơn and customers. What a person has decided, and what is already confirmed, is never changed here.
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client.js';
+import { lockFor } from '../prisma/lock.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { type BillReading, check, type CheckedLine, dong, type PageReading, type Reason } from './check.js';
+
+/** Older photos are settled: they are not compared again when new ones arrive. */
+const WINDOW_DAYS = 14;
+type Tx = Prisma.TransactionClient;
+
+/** A real calendar day, or null. */
+export function dayOf(s: string | null): Date | null {
+  const d = s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
+  return d && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s!) ? d : null;
+}
+
+@Injectable()
+export class LedgerService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Checks a branch's recent photos together, because a late hóa đơn can settle an older line. Safe to run again. */
+  async process(branchId: number, ready: ReadonlySet<number>, now = new Date()): Promise<void> {
+    await this.prisma.$transaction(
+      async (tx) => {
+        await lockFor(tx, `photos.branch.${branchId}`);
+        const photos = await tx.photo.findMany({
+          where: { branchId, uploadedAt: { gte: new Date(now.getTime() - WINDOW_DAYS * 86_400_000) } },
+          orderBy: [{ uploadedAt: 'asc' }, { id: 'asc' }],
+          include: {
+            reads: { where: { error: null }, orderBy: { id: 'asc' }, take: 2, select: { payload: true } },
+            page: { include: { lines: { include: { _count: { select: { reviews: true } } } } } },
+            bill: { include: { _count: { select: { reviews: true } } } },
+          },
+        });
+        // Either saved before, or read completely now.
+        const usable = photos.filter((p) => p.reads.length > 0 && (p.page || p.bill || ready.has(p.id)));
+        const pages = usable.filter((p) => p.kind === 'so_thu').map((p) => ({ ...p, first: p.reads[0].payload as PageReading, second: (p.reads[1]?.payload ?? null) as PageReading | null }));
+        const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed').map((p) => ({ ...p, reading: p.reads[0].payload as BillReading }));
+
+        const result = check(
+          pages.map((p) => ({ photoId: p.id, uploadedAt: p.uploadedAt, first: p.first, second: p.second })),
+          bills.map((b) => ({ photoId: b.id, reading: b.reading })),
+          await this.phonesOf(tx, pages.flatMap((p) => p.first.lines.map((l) => (l.plate ?? '').replace(/\D/g, '')))),
+        );
+
+        const nameOf = new Map(bills.map((b) => [b.id, b.reading.customer_name?.trim() || null]));
+        /** The line a hóa đơn belongs to, by its photo, and whether that line counts. */
+        const lineFor = new Map<number, { id: number; confirmed: boolean; removed: boolean }>();
+        for (const p of pages) {
+          const page =
+            p.page ??
+            (await tx.ledgerPage.create({
+              data: {
+                branchId,
+                photoId: p.id,
+                date: dayOf(p.first.date),
+                writtenCash: dong(p.first.written_cash_total),
+                writtenTransfer: dong(p.first.written_transfer_total),
+                writtenIncome: dong(p.first.written_income_total),
+                writtenExpense: dong(p.first.written_expense_total),
+              },
+            }));
+          for (const l of result.lines.filter((x) => x.pagePhotoId === p.id)) {
+            const old = p.page?.lines.find((x) => x.rowNo === l.rowNo);
+            const settled = old && (old.status !== 'draft' || old._count.reviews > 0);
+            const confirm = l.reasons.length === 0;
+            let id = old?.id;
+            if (!settled) {
+              const state = { reasons: l.reasons, status: confirm ? ('confirmed' as const) : ('draft' as const), ...(confirm && { confirmedAt: now, ...(await this.customer(tx, l, nameOf.get(l.billPhotoId ?? 0) ?? null)) }) };
+              if (id) await tx.ledgerLine.update({ where: { id }, data: state });
+              else {
+                const { rowNo, plate, phone, bike, work, isBill, cash, transfer } = l;
+                ({ id } = await tx.ledgerLine.create({ data: { pageId: page.id, rowNo, plate, phone, bike, work, isBill, cash, transfer, ...state }, select: { id: true } }));
+              }
+            }
+            if (l.billPhotoId !== null) lineFor.set(l.billPhotoId, { id: id!, confirmed: settled ? old.status === 'confirmed' : confirm, removed: old?.status === 'removed' });
+          }
+        }
+
+        const open = bills.filter((b) => !b.bill || (b.bill.status === 'draft' && b.bill._count.reviews === 0));
+        // One line has one hóa đơn: keep the settled ones, free the others before joining them again.
+        const taken = new Set(bills.filter((b) => !open.includes(b)).map((b) => b.bill!.lineId));
+        await tx.repairBill.updateMany({ where: { photoId: { in: open.map((b) => b.id) } }, data: { lineId: null } });
+        for (const b of open) {
+          const line = lineFor.get(b.id);
+          const joined = line && !line.removed && !taken.has(line.id) ? line : undefined;
+          let reasons: Reason[] = result.bills.find((x) => x.photoId === b.id)!.reasons;
+          if (line && !joined) reasons = [line.removed ? 'not_in_ledger' : 'two_bills'];
+          const state = { lineId: joined?.id ?? null, reasons, status: joined?.confirmed && reasons.length === 0 ? ('confirmed' as const) : ('draft' as const) };
+          if (b.bill) await tx.repairBill.update({ where: { id: b.bill.id }, data: state });
+          else {
+            const r = b.reading;
+            await tx.repairBill.create({
+              data: {
+                branchId,
+                photoId: b.id,
+                serial: r.serial,
+                date: dayOf(r.date),
+                plate: r.plate?.replace(/\D/g, '') || null,
+                phone: r.phone?.replace(/\D/g, '') || null,
+                bike: r.bike,
+                customerName: nameOf.get(b.id),
+                writtenTotal: dong(r.written_total),
+                notes: r.notes,
+                items: { create: r.items.map((i, n) => ({ no: n + 1, work: i.work, amount: dong(i.amount) })) },
+                ...state,
+              },
+            });
+          }
+        }
+      },
+      { timeout: 60_000 },
+    );
+  }
+
+  /** Makes the customer and the bike if they are new. A name or a bike that is already there is kept. */
+  private async customer(tx: Tx, l: CheckedLine, name: string | null): Promise<{ customerId: number; vehicleId: number }> {
+    const customer = await tx.customer.upsert({ where: { phone: l.phone! }, create: { phone: l.phone!, name }, update: {} });
+    if (name && !customer.name) await tx.customer.update({ where: { id: customer.id }, data: { name } });
+    const key = { customerId: customer.id, plate: l.plate! };
+    const vehicle = await tx.vehicle.upsert({ where: { customerId_plate: key }, create: { ...key, bike: l.bike }, update: {} });
+    if (l.bike && !vehicle.bike) await tx.vehicle.update({ where: { id: vehicle.id }, data: { bike: l.bike } });
+    return { customerId: customer.id, vehicleId: vehicle.id };
+  }
+
+  private async phonesOf(tx: Tx, plates: string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    const known = await tx.vehicle.findMany({ where: { plate: { in: [...new Set(plates.filter(Boolean))] } }, select: { plate: true, customer: { select: { phone: true } } } });
+    for (const v of known) out.set(v.plate, [...(out.get(v.plate) ?? []), v.customer.phone]);
+    return out;
+  }
+}

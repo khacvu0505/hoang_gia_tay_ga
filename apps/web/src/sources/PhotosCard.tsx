@@ -7,7 +7,10 @@ import { api } from '../api';
 type Problem = { branch: string; file: string | null; why: string };
 type Scan = { added: number; problems: Problem[] };
 type Branch = { id: number; code: string; name: string; folderId: string | null; photos: number; lastAt: string | null };
-type Overview = { configured: boolean; account: string | null; problem: string | null; last: (Scan & { at: string }) | null; branches: Branch[] };
+type Reading =
+  | { on: false }
+  | { on: true; running: boolean; problem: string | null; photos: number; read: number; failed: number; confirmed: number; draft: number; spentUsd: number; limitUsd: number };
+type Overview = { reading: Reading; configured: boolean; account: string | null; problem: string | null; last: (Scan & { at: string }) | null; branches: Branch[] };
 
 const at = (d: string) => dayjs(d).format('HH:mm DD/MM/YYYY');
 
@@ -28,6 +31,13 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
     [],
   );
   useEffect(() => void load(), [load]);
+  // Reading goes on in the background on the server: look again until it is done.
+  const running = data?.reading.on === true && data.reading.running;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => void load(), 5_000);
+    return () => clearInterval(timer);
+  }, [running, load]);
 
   if (err) return card(null, `Không tải được: ${err}`);
   if (!data) return card(null, null);
@@ -42,13 +52,41 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
         <>
           {data.problem ?? `${ready}/${data.branches.length} chi nhánh đã có thư mục, đã nhận ${photos} ảnh.`}
           <br />
-          Chưa đọc nội dung ảnh, số ở trang Kinh doanh đang là số mẫu. <a onClick={() => setOpen(true)}>Thư mục ảnh ›</a>
+          {readingText(data.reading)} Số ở trang Kinh doanh đang là số mẫu. <a onClick={() => setOpen(true)}>Thư mục ảnh ›</a>
         </>,
       )}
       <Drawer open={open} onClose={() => setOpen(false)} title="Thư mục ảnh trên Google Drive" size={wide ? 760 : '100%'} destroyOnHidden>
         <Folders data={data} reload={load} />
       </Drawer>
     </>
+  );
+}
+
+const count = (n: number) => n.toLocaleString('vi-VN');
+
+function readingText(r: Reading): string {
+  if (!r.on) return 'Chưa đọc nội dung ảnh.';
+  if (r.running) return `Đang đọc ảnh: ${count(r.read)}/${count(r.photos)}.`;
+  return `Đã đọc ${count(r.read)}/${count(r.photos)} ảnh: ${count(r.confirmed)} dòng khớp, ${count(r.draft)} dòng chờ duyệt.`;
+}
+
+function ReadingStatus({ r }: { r: Extract<Reading, { on: true }> }) {
+  const usd = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  return (
+    <Alert
+      type={r.problem || r.failed ? 'warning' : 'info'}
+      showIcon
+      title={readingText(r)}
+      description={
+        <>
+          {r.problem && <div>{r.problem}</div>}
+          {r.failed > 0 && <div>{count(r.failed)} ảnh không đọc được, cần chụp lại rõ hơn và gửi ảnh JPG.</div>}
+          <div>
+            Tiền đọc ảnh tháng này: khoảng {usd(r.spentUsd)} / {usd(r.limitUsd)} USD.
+          </div>
+        </>
+      }
+    />
   );
 }
 
@@ -86,6 +124,7 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
         )}
       </div>
       {data.problem && <Alert type="error" showIcon title={data.problem} />}
+      {data.reading.on && <ReadingStatus r={data.reading} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Typography.Text type="secondary">
           Tự quét lúc 00:30 và 7:00 mỗi ngày. {last && `Lần gần nhất: ${at(last.at)}, thêm ${last.added} ảnh.`}
