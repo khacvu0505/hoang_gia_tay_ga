@@ -12,7 +12,7 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 > **20/12: dữ liệu giả mới** (cửa hàng mở cả tuần, có Chủ nhật; file chính 07/12–20/12). Số bên dưới đã đọc lại sau `pnpm demo:reset` ngày 20/12.
 
-1. `pnpm db:up` (bật Postgres).
+1. `pnpm db:up` (bật Postgres). **Lần đầu sau khi lấy code 21/12:** `pnpm --filter api db:migrate` (thêm bảng Lịch nghỉ chi nhánh), làm trước bước 3.
 2. Terminal 1: `cd apps/api && pnpm start:dev` — đợi dòng "Nest application successfully started".
 3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. Kỳ vọng cuối cùng:
    `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 206, summary rows 2128`.
@@ -28,6 +28,12 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 > "Đây là bản chạy thử với **22 chi nhánh thật** của mình (tên lấy từ website) nhưng nhân viên và giờ chấm là giả: 152 người, 2 tuần. Mục đích hôm nay không phải số liệu, mà là
 > để anh/chị xem cách hệ thống chạy và chốt giúp em vài quy tắc. Dòng vàng trên cùng luôn nhắc đây là dữ liệu mẫu."
+
+**Vì sao là trang web, không chỉ tin báo cáo** (tài liệu anh nhận ngày 17/12 đề xuất trợ lý AI gửi báo cáo 9h30 / 20h35):
+
+> "Tin báo cáo cho anh thấy **hôm nay**. Trang web cho anh **xem lại ngày cũ, so sánh, và bấm vào xem là ai**: thấy số →
+> đổi ngày → bấm chi nhánh → bấm tên người. Số tính bằng máy theo quy tắc anh chốt, hỏi lần nào cũng ra một số.
+> Tin nhắn sáng/tối anh vẫn nhận, và bấm link trong tin là mở đúng chỗ trên trang này (phần 7)."
 
 ---
 
@@ -55,6 +61,7 @@ Bấm **Xem chi tiết →** ở khối Chấm công (hoặc **Chấm công** tr
 | Theo chi nhánh | Cả **22 chi nhánh Đã nhận**, tên dạng "Tay Ga Hoàng Gia · 135 Nguyễn Chí Thanh"; nhiều trễ nhất **CN02, CN18, CN22** (mỗi nơi 2 người) |
 | Bấm tên **NV019 Võ Hữu Châu** trong "Cần chú ý" | Mở lịch sử: 07/12 → 20/12 (14 ngày làm), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý") |
 | Bấm dòng **CN03** | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
+| **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Thẻ số, "Cần chú ý", bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Bấm dòng **CN03** → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Theo thời gian ngay bên dưới." |
 | Theo thời gian | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng); "Trễ nhiều nhất": NV019 **7 lần** (171 phút), NV050 7 lần (136 phút), NV151 7 lần (134 phút). Bấm **Tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
 | Nút **Bảng** | Cùng số liệu dạng bảng |
 
@@ -134,6 +141,9 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 - Có **ca làm**, nhân viên **bán thời gian**, **nghỉ phép** không? Nhân viên có **nghỉ luân phiên** (mỗi người 1 ngày/tuần) không? (Đã biết: cửa hàng mở cả tuần, chỉ nghỉ lễ/Tết; ngày cả công ty không ai chấm thì ghi "không có dữ liệu".)
 - Nhân viên chấm ở chi nhánh khác thì dùng quy tắc của chi nhánh gốc hay chi nhánh nơi chấm? (Hiện: chi nhánh gốc.)
 - Quên chấm vào, chỉ có giờ ra thì tính sao? (Hiện: tính có mặt, đúng giờ.)
+- Vắng **có phép / không phép**: có danh sách nghỉ phép không, ai cập nhật? (Hiện: chưa có, ai không chấm là Vắng.)
+- **Về trễ / tăng ca**: ra sau giờ về bao nhiêu phút thì tính? (Tài liệu 17/12 ví dụ 30 phút. Hiện: chưa tính.)
+- Giờ vào/ra theo **từng ca, từng người** hay theo chi nhánh? (Hiện: theo chi nhánh.)
 
 ---
 
@@ -180,7 +190,8 @@ Xem chi tiết: <link trang Tổng quan>
 
 **Hỏi:**
 - Nội dung, độ dài như vầy ổn không? Thiếu thông tin gì?
-- Gửi lúc **08:30** và **20:30**, hay 20:00 / 21:00? Ngày nghỉ có gửi không?
+- Gửi lúc **08:30** và **20:30**, hay 20:00 / 21:00? (Tài liệu 17/12 đề xuất **9h30** và **20h35**.) Ngày nghỉ có gửi không?
+- Anh muốn **chủ yếu xem trang web** (tin nhắn chỉ để nhắc, có link), hay **chỉ cần tin nhắn**?
 - Gửi qua **Zalo OA**, nhóm Zalo, hay email? Ai nhận (chủ tịch, quản lý từng chi nhánh)?
 
 ---
@@ -191,6 +202,9 @@ Xem chi tiết: <link trang Tổng quan>
 > **đăng nhập + phân quyền** theo vai trò, đưa lên mạng. Chi phí hạ tầng giai đoạn đầu khoảng **$10–15/tháng**."
 
 Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, khách chọn thứ tự ưu tiên.
+
+> Nói thêm: "**Báo cáo chi nhánh** là phần tài liệu 17/12 muốn đọc từ file Excel, PDF, Word và ảnh chụp sổ. Phần đó chưa có
+> trong bản này. Anh còn cần không, chi nhánh hiện gửi báo cáo dạng gì?"
 
 **Kinh doanh — số liệu giả (2 phút):** bấm **Kinh doanh** hoặc khối Kinh doanh viền đứt ("chưa nối KiotViet") ở Tổng quan.
 
@@ -245,6 +259,9 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 | 15 | KiotViet: tài khoản, quyền API hay xuất Excel? | |
 | 16 | KPI kinh doanh: theo chi nhánh/tháng hay nhân viên? Ngưỡng màu? Nhóm hàng, công nợ? | |
 | 17 | Chưa kịp chốt KPI: mức mặc định (đang làm) / tháng trước / cùng kỳ + x% / để trống? Ai chốt, ai sửa mức mặc định? | |
+| 18 | Chủ yếu xem trang web, hay chỉ cần tin nhắn? | |
+| 19 | Nghỉ phép có/không phép (danh sách?), về trễ/tăng ca từ mấy phút, giờ theo ca/người? | |
+| 20 | Báo cáo chi nhánh (Excel/PDF/ảnh): còn cần không? Đang gửi dạng gì? | |
 
 ---
 

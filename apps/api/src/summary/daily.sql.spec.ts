@@ -7,11 +7,12 @@ import { attendanceSelect, branchSelect, type Range, type Sources } from './dail
 
 type Punch = [staffId: number, branchId: number, at: string, type: 'in' | 'out'];
 type Rule = [branchId: number | null, lateAfter: string, graceMin: number, earlyBefore: string, validFrom: string, validTo: string | null];
+type Closure = [branchId: number | null, from: string, to: string, reason: string];
 
 const values = (rows: Prisma.Sql[], cols: string, empty: string) =>
   rows.length ? Prisma.sql`SELECT * FROM (VALUES ${Prisma.join(rows)}) AS t(${Prisma.raw(cols)})` : Prisma.raw(empty);
 
-function sources(staff: [number, number][], branches: number[], punches: Punch[], rules: Rule[]): Sources {
+function sources(staff: [number, number][], branches: number[], punches: Punch[], rules: Rule[], closures: Closure[] = []): Sources {
   return {
     staff: values(staff.map(([id, b]) => Prisma.sql`(${id}::int, ${b}::int)`), 'id, branch_id', 'SELECT 0 AS id, 0 AS branch_id WHERE false'),
     branch: values(branches.map((id) => Prisma.sql`(${id}::int)`), 'id', 'SELECT 0 AS id WHERE false'),
@@ -25,6 +26,11 @@ function sources(staff: [number, number][], branches: number[], punches: Punch[]
       'branch_id, late_after, grace_min, early_before, valid_from, valid_to',
       'SELECT NULL::int AS branch_id WHERE false',
     ),
+    closure: values(
+      closures.map(([b, f, t, why]) => Prisma.sql`(${b}::int, ${f}::date, ${t}::date, ${why}::text)`),
+      'branch_id, date_from, date_to, reason',
+      'SELECT NULL::int AS branch_id, NULL::date AS date_from, NULL::date AS date_to, NULL::text AS reason WHERE false',
+    ),
   };
 }
 
@@ -36,6 +42,9 @@ try {
   prisma = undefined;
 }
 
+// Once, after every block below has run (a disconnect inside one block would break the next one).
+afterAll(() => prisma?.$disconnect());
+
 async function readOnly<T>(sql: Prisma.Sql): Promise<T[]> {
   return prisma!.$transaction(async (tx) => {
     await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
@@ -44,7 +53,10 @@ async function readOnly<T>(sql: Prisma.Sql): Promise<T[]> {
 }
 
 type Att = { date: Date; staff_id: number; branch_id: number; status: string; late_min: number; early_min: number; missing_out: boolean };
-type Br = { date: Date; branch_id: number; staff_total: number; present: number; late: number; absent: number; early: number; missing_out: number; source_status: string };
+type Br = {
+  date: Date; branch_id: number; staff_total: number; present: number; late: number; absent: number; early: number; missing_out: number;
+  source_status: string; closed_reason: string | null; closed_punch_staff: number;
+};
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 // Sun 2026-12-06 (one punch), Mon 07, Tue 08; Wed 09 has no punch at all (closed, e.g. a holiday). Times are +07.
@@ -86,7 +98,6 @@ describe.skipIf(!prisma)('daily attendance SQL (read-only, hand-checked)', () =>
   beforeAll(async () => {
     rows = await readOnly<Att>(attendanceSelect(RANGE, SRC));
   });
-  afterAll(() => prisma?.$disconnect());
 
   it('Sunday is a normal day; a day with no punch in the whole company has no rows', () => {
     expect(rows.filter((r) => day(r.date) === '2026-12-06')).toHaveLength(9);
@@ -128,6 +139,60 @@ describe.skipIf(!prisma)('daily attendance SQL (read-only, hand-checked)', () =>
     expect(b('2026-12-07', 20)).toMatchObject({ staff_total: 2, present: 2, late: 1, absent: 0, source_status: 'received' });
     expect(b('2026-12-07', 40)).toMatchObject({ staff_total: 0, present: 0, source_status: 'missing' });
     expect(b('2026-12-08', 20)).toMatchObject({ staff_total: 2, present: 0, absent: 2, source_status: 'missing' });
+  });
+});
+
+// Same data, plus closures: branch 20 closed on the 7th (its staff 6 and 7 punched anyway); every branch closed on
+// the 8th, and branch 30 has its own closure that day too (its reason wins). Staff 8 (branch 30) and 1 (branch 10)
+// punched on the 8th.
+const CLOSED: Sources = {
+  ...SRC,
+  closure: sources([], [], [], [], [
+    [20, '2026-12-07', '2026-12-07', 'Đi du lịch'],
+    [null, '2026-12-08', '2026-12-08', 'Tết'],
+    [30, '2026-12-08', '2026-12-09', 'Sửa cửa hàng'],
+  ]).closure,
+};
+
+describe.skipIf(!prisma)('branch closures (read-only, hand-checked)', () => {
+  let att: Att[];
+  let br: Br[];
+  const b = (date: string, id: number) => br.find((r) => day(r.date) === date && r.branch_id === id);
+
+  beforeAll(async () => {
+    att = await readOnly<Att>(attendanceSelect(RANGE, CLOSED));
+    br = await readOnly<Br>(branchSelect(RANGE, CLOSED));
+  });
+
+  it('staff of a closed branch get no row that day (not absent), even if they punched', () => {
+    expect(att.filter((r) => day(r.date) === '2026-12-06')).toHaveLength(9); // no closure on the 6th
+    const on7 = att.filter((r) => day(r.date) === '2026-12-07');
+    expect(on7).toHaveLength(7);
+    expect(on7.some((r) => r.branch_id === 20)).toBe(false);
+    expect(att.some((r) => day(r.date) === '2026-12-08')).toBe(false); // every branch closed
+  });
+
+  it('open branches keep the same numbers as without closures', () => {
+    expect(b('2026-12-07', 10)).toMatchObject({
+      staff_total: 6, present: 5, late: 1, absent: 1, early: 1, missing_out: 1, source_status: 'received',
+      closed_reason: null, closed_punch_staff: 0,
+    });
+  });
+
+  it('a closed branch says "closed", with the reason and how many staff punched anyway', () => {
+    expect(b('2026-12-07', 20)).toMatchObject({
+      staff_total: 0, present: 0, absent: 0, source_status: 'closed', closed_reason: 'Đi du lịch', closed_punch_staff: 2,
+    });
+    expect(b('2026-12-08', 10)).toMatchObject({ source_status: 'closed', closed_reason: 'Tết', closed_punch_staff: 1 });
+    expect(b('2026-12-08', 40)).toMatchObject({ source_status: 'closed', closed_reason: 'Tết', closed_punch_staff: 0 });
+  });
+
+  it("a branch's own closure wins over the all-branches one for the reason", () => {
+    expect(b('2026-12-08', 30)).toMatchObject({ source_status: 'closed', closed_reason: 'Sửa cửa hàng', closed_punch_staff: 1 });
+  });
+
+  it('a day with no punch at all still has no rows', () => {
+    expect(br.some((r) => day(r.date) === '2026-12-09')).toBe(false);
   });
 });
 

@@ -1,19 +1,32 @@
 // Small pieces shared by Tổng quan (company) and Chấm công.
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Card, Space, Tag, theme, Typography } from 'antd';
 import { go } from '../App';
+import { companyClosedReason, loadClosures, type Closure } from '../closures/closures';
 import { StaffLink } from '../search/staffLink';
 import type { Attention } from './attendanceDay';
 import type { Kpi, KpiContext } from './kpis';
 import { attendanceNote } from './workdays';
 
-/** The line under the header: which days have no data when the newest attendance day is not today (grey). */
+/**
+ * The line under the header: which days have no data when the newest attendance day is not today (grey).
+ * Whole-company closures (Lịch nghỉ chi nhánh) are named instead: "…: cả công ty nghỉ (Tết)".
+ */
 export function AttendanceNoteLine({ lastDate }: { lastDate?: string | null }) {
   const { token } = theme.useToken();
+  const [closures, setClosures] = useState<Closure[]>([]);
+  useEffect(() => {
+    let alive = true;
+    // If this fails the line just keeps the plain wording.
+    loadClosures().then((c) => alive && setClosures(c), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
   if (!lastDate) return null;
   // Real today in Vietnam, not the computer's own time zone.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
-  const note = attendanceNote(lastDate, today);
+  const note = attendanceNote(lastDate, today, (d) => companyClosedReason(closures, d));
   if (!note) return null;
   return (
     <div style={{ marginTop: 4, fontSize: 13, color: token.colorTextSecondary }}>

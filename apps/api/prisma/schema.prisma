@@ -14,11 +14,11 @@ datasource db {
 // ---------- raw ----------
 
 model UploadFile {
-  id         Int      @id @default(autoincrement())
+  id         Int        @id @default(autoincrement())
   filename   String
-  sha256     String   @unique
-  uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz
-  rowCount   Int      @map("row_count")
+  sha256     String     @unique
+  uploadedAt DateTime   @default(now()) @map("uploaded_at") @db.Timestamptz
+  rowCount   Int        @map("row_count")
   kind       UploadKind @default(attendance)
 
   rows    AttendanceRow[]
@@ -55,9 +55,10 @@ model Branch {
   code String @unique
   name String
 
-  staff   Staff[]
-  punches Punch[]
-  rules   Rule[]
+  staff    Staff[]
+  punches  Punch[]
+  rules    Rule[]
+  closures BranchClosure[]
 
   @@map("branch")
   @@schema("core")
@@ -118,6 +119,23 @@ model Rule {
   @@schema("core")
 }
 
+// Days a branch is closed (Tết, a staff trip…). branchId null = every branch. dateFrom..dateTo inclusive, local dates.
+// On a closed branch-day its staff get no attendance row (not absent) and the branch shows "closed", not "missing".
+model BranchClosure {
+  id        Int      @id @default(autoincrement())
+  branchId  Int?     @map("branch_id")
+  dateFrom  DateTime @map("date_from") @db.Date
+  dateTo    DateTime @map("date_to") @db.Date
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([dateFrom, dateTo])
+  @@map("branch_closure")
+  @@schema("core")
+}
+
 enum ErrorStatus {
   open
   fixed
@@ -169,15 +187,17 @@ model DailyAttendance {
 }
 
 model DailyBranch {
-  date         DateTime @db.Date
-  branchId     Int      @map("branch_id")
-  staffTotal   Int      @map("staff_total")
-  present      Int
-  late         Int
-  absent       Int
-  early        Int
-  missingOut   Int      @map("missing_out")
-  sourceStatus String   @map("source_status") // "received" | "missing"
+  date             DateTime @db.Date
+  branchId         Int      @map("branch_id")
+  staffTotal       Int      @map("staff_total")
+  present          Int
+  late             Int
+  absent           Int
+  early            Int
+  missingOut       Int      @map("missing_out")
+  sourceStatus     String   @map("source_status") // "received" | "missing" | "closed"
+  closedReason     String?  @map("closed_reason") // set when closed
+  closedPunchStaff Int      @default(0) @map("closed_punch_staff") // closed, yet this many staff punched in
 
   @@id([date, branchId])
   @@map("daily_branch")

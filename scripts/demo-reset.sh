@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts the LOCAL demo database back to the starting state for a dry run or the client meeting:
-#   - empties every table (uploads, punches, errors, rules, staff, branches, summary), ids restart at 1
+#   - empties every table (uploads, punches, errors, rules, closures, staff, branches, summary), ids restart at 1
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
 #   - uploads the 2-week file through the API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded: it is uploaded live during the demo.
@@ -32,7 +32,7 @@ psql_run() { docker exec -i "$CONTAINER" psql -U hoanggia -d hoanggia -v ON_ERRO
 
 WIPE_SQL='BEGIN;
 TRUNCATE mart.daily_attendance, mart.daily_branch;
-TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.staff, core.branch RESTART IDENTITY CASCADE;
+TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.branch_closure, core.staff, core.branch RESTART IDENTITY CASCADE;
 COMMIT;'
 
 echo "== Demo reset (local only) =="

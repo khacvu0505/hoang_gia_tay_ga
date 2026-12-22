@@ -10,15 +10,35 @@ const dmy = (d: dayjs.Dayjs) => d.format('DD/MM/YYYY');
  * null when the newest day is today. Otherwise:
  * - only today is open → "Hôm nay 20/12 chưa có dữ liệu chấm công — đang xem 19/12, ngày mới nhất."
  * - past days without data → "20/12/2026 không có dữ liệu chấm công — …" (one day) or "20/12–21/12 không có …" (several)
+ * closedReason (Lịch nghỉ chi nhánh): when every one of those days is a whole-company closure with the same reason,
+ * say so instead: "20/12–21/12: cả công ty nghỉ (Tết) — …". Mixed days keep the plain wording.
  */
-export function attendanceNote(lastDate: string, today: string): string | null {
+export function attendanceNote(lastDate: string, today: string, closedReason?: (date: string) => string | null): string | null {
   const last = dayjs(lastDate);
   const now = dayjs(today);
   if (!last.isBefore(now, 'day')) return null;
   const tail = `đang xem ${dm(last)}, ngày mới nhất.`;
   const from = last.add(1, 'day');
   const to = now.subtract(1, 'day');
-  if (from.isAfter(to, 'day')) return `Hôm nay ${dm(now)} chưa có dữ liệu chấm công — ${tail}`;
+  const onlyToday = from.isAfter(to, 'day');
+  const gapEnd = onlyToday ? now : to;
+  const reason = closedReason ? sameReason(from, gapEnd, closedReason) : null;
+  if (reason) {
+    const when = onlyToday ? `Hôm nay ${dm(now)}` : from.isSame(gapEnd, 'day') ? dmy(from) : `${dm(from)}–${dm(gapEnd)}`;
+    return `${when}: cả công ty nghỉ (${reason}) — ${tail}`;
+  }
+  if (onlyToday) return `Hôm nay ${dm(now)} chưa có dữ liệu chấm công — ${tail}`;
   if (from.isSame(to, 'day')) return `${dmy(from)} không có dữ liệu chấm công — ${tail}`;
   return `${dm(from)}–${dm(to)} không có dữ liệu chấm công — ${tail}`;
+}
+
+/** The reason when every day from..to has the same whole-company closure reason, else null. */
+function sameReason(from: dayjs.Dayjs, to: dayjs.Dayjs, closedReason: (date: string) => string | null): string | null {
+  let reason: string | null = null;
+  for (let d = from; !d.isAfter(to, 'day'); d = d.add(1, 'day')) {
+    const r = closedReason(d.format('YYYY-MM-DD'));
+    if (!r || (reason !== null && r !== reason)) return null;
+    reason = r;
+  }
+  return reason;
 }

@@ -79,7 +79,8 @@ export function OverviewPage() {
   const { today, prev } = day ? todayAndPrev(day.days14, date) : { today: null, prev: null };
   const ctx = today && day ? { today, prev, openErrors: day.openErrors } : null;
   const received = day?.branches.filter((b) => b.sourceStatus === 'received').length ?? 0;
-  const branchTotal = day?.branches.filter((b) => b.staffTotal > 0).length ?? 0;
+  const branchTotal = day?.branches.filter((b) => b.staffTotal > 0).length ?? 0; // closed branches have no staff rows
+  const closedCount = day?.branches.filter((b) => b.sourceStatus === 'closed').length ?? 0;
 
   return (
     <Space orientation="vertical" size={24} style={{ width: '100%' }}>
@@ -126,6 +127,7 @@ export function OverviewPage() {
                 detail={
                   <>
                     Ngày mới nhất {date ? fmt(date) : '—'}
+                    {closedCount > 0 ? ` · ${closedCount} chi nhánh nghỉ` : ''}
                     {day?.lastUpload ? ` · tải lúc ${dayjs(day.lastUpload).format('HH:mm DD/MM')}` : ''} ·{' '}
                     <a onClick={() => go('upload')}>Tải file lên</a>
                   </>
