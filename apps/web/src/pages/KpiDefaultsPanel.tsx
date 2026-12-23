@@ -5,7 +5,7 @@ import { App, Button, Card, InputNumber, Space, Table, Tag, theme, Typography } 
 import { PercentageOutlined, ThunderboltOutlined, UndoOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { baseDefault, defaultFor, resetDefaults, scaleTargets, setDefaults, type KpiState } from '../sales/kpiTargets';
-import { money, suggestedTarget, vndExact, type SalesBranch } from '../sales/sampleSales';
+import { money, suggestedTarget, vndExact, type SalesBranch } from '../sales/sales';
 import { BrandFilter } from '../sales/BrandFilter';
 import { ScaledPreview, TargetInput } from '../sales/TargetInput';
 

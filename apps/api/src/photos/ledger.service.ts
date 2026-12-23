@@ -7,10 +7,24 @@ import { type BillReading, check, dong, type PageReading, type Reason } from './
 
 /** Older photos are settled: they are not compared again when new ones arrive. */
 const WINDOW_DAYS = 14;
+/** The log of a hóa đơn that was only corrected. It says nothing about which line it belongs to, so it does not settle it. */
+export const BILL_EDITED = 'edit';
 type Tx = Prisma.TransactionClient;
 
 /** The day a person set on the page wins over the day that was read. */
 const withDate = (r: PageReading, saved: Date | null | undefined): PageReading => (saved ? { ...r, date: saved.toISOString().slice(0, 10) } : r);
+
+/** Prices a person corrected win over what was read. */
+function withPrices(r: BillReading, saved: { no: number; amount: number | null }[] = []): { reading: BillReading; edited: boolean } {
+  let edited = false;
+  const items = r.items.map((i, n) => {
+    const s = saved.find((x) => x.no === n + 1);
+    if (!s || s.amount === dong(i.amount)) return i;
+    edited = true;
+    return { ...i, amount: s.amount === null ? null : s.amount / 1000 };
+  });
+  return { reading: { ...r, items }, edited };
+}
 
 /** A real calendar day, or null. */
 export function dayOf(s: string | null): Date | null {
@@ -38,25 +52,31 @@ export class LedgerService {
     await this.prisma.$transaction(
       async (tx) => {
         await lockFor(tx, `photos.branch.${branchId}`);
-        const photos = await tx.photo.findMany({
-          where: { branchId, uploadedAt: { gte: new Date(now.getTime() - WINDOW_DAYS * 86_400_000) } },
+        const found = await tx.photo.findMany({
+          where: { branchId, skipped: false, kind: { not: null }, uploadedAt: { gte: new Date(now.getTime() - WINDOW_DAYS * 86_400_000) } },
           orderBy: [{ uploadedAt: 'asc' }, { id: 'asc' }],
           include: {
-            reads: { where: { error: null }, orderBy: { id: 'asc' }, take: 2, select: { payload: true } },
+            reads: { where: { error: null }, orderBy: { id: 'asc' }, select: { kind: true, payload: true } },
             page: { include: { lines: { include: { _count: { select: { reviews: true } } } } } },
-            bill: { include: { _count: { select: { reviews: true } } } },
+            bill: { include: { items: true, _count: { select: { reviews: { where: { action: { not: BILL_EDITED } } } } } } },
           },
         });
+        // Only what was read as the paper it is: sorting answers and readings from before a type change do not count.
+        const photos = found.map((p) => ({ ...p, reads: p.reads.filter((r) => r.kind === p.kind).slice(0, 2) }));
         // Either saved before, or read completely now.
         const usable = photos.filter((p) => p.reads.length > 0 && (p.page || p.bill || ready.has(p.id)));
         const pages = usable.filter((p) => p.kind === 'so_thu').map((p) => ({ ...p, first: withDate(p.reads[0].payload as PageReading, p.page?.date), second: (p.reads[1]?.payload ?? null) as PageReading | null }));
-        const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed').map((p) => ({ ...p, reading: p.reads[0].payload as BillReading }));
+        const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed').map((p) => ({ ...p, ...withPrices(p.reads[0].payload as BillReading, p.bill?.items) }));
+        /** Its price was typed by a person: no longer a second paper that proves the first, so its line is never confirmed by itself. */
+        const edited = new Set(bills.filter((b) => b.edited).map((b) => b.id));
 
         const result = check(
           pages.map((p) => ({ photoId: p.id, uploadedAt: p.uploadedAt, first: p.first, second: p.second })),
           bills.map((b) => ({ photoId: b.id, reading: b.reading })),
           await this.phonesOf(tx, pages.flatMap((p) => p.first.lines.map((l) => (l.plate ?? '').replace(/\D/g, '')))),
         );
+
+        for (const l of result.lines) if (l.billPhotoId !== null && edited.has(l.billPhotoId) && !l.reasons.length) l.reasons.push('bill_edited');
 
         const nameOf = new Map(bills.map((b) => [b.id, b.reading.customer_name?.trim() || null]));
         /** The line a hóa đơn belongs to, by its photo, and whether that line counts. */

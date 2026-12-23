@@ -75,7 +75,8 @@ enum PhotoKind {
 model Photo {
   id         Int       @id @default(autoincrement())
   branchId   Int       @map("branch_id")
-  kind       PhotoKind
+  kind       PhotoKind? // null = not sorted yet, or the app was not sure and a person has to say
+  skipped    Boolean   @default(false) // a person said it is neither paper
   driveId    String    @unique @map("drive_id")
   filename   String
   mimeType   String    @map("mime_type")
@@ -97,6 +98,7 @@ model Photo {
 model PhotoRead {
   id        Int      @id @default(autoincrement())
   photoId   Int      @map("photo_id")
+  kind      PhotoKind? // what it was read as; null = only asked which paper it is
   model     String
   payload   Json? // the answer as given, amounts in thousand đồng as on the paper; null = failed
   error     String? // why it failed
@@ -366,7 +368,7 @@ enum ReviewStatus {
 model LedgerPage {
   id              Int       @id @default(autoincrement())
   branchId        Int       @map("branch_id")
-  photoId         Int       @unique @map("photo_id")
+  photoId         Int?      @unique @map("photo_id") // null = not from a photo (sample data)
   date            DateTime? @db.Date // the day written on the paper; null = could not be read
   // Totals as written under the table; null = not written or not readable.
   writtenCash     Int?      @map("written_cash")
@@ -376,7 +378,7 @@ model LedgerPage {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   branch Branch       @relation(fields: [branchId], references: [id])
-  photo  Photo        @relation(fields: [photoId], references: [id])
+  photo  Photo?       @relation(fields: [photoId], references: [id], onDelete: Restrict)
   lines  LedgerLine[]
 
   @@index([branchId, date])
@@ -419,7 +421,7 @@ model LedgerLine {
 model RepairBill {
   id           Int          @id @default(autoincrement())
   branchId     Int          @map("branch_id")
-  photoId      Int          @unique @map("photo_id")
+  photoId      Int?         @unique @map("photo_id") // null = not from a photo (sample data)
   lineId       Int?         @unique @map("line_id") // null = not found in the sổ thu
   serial       String? // the printed number
   date         DateTime?    @db.Date
@@ -433,7 +435,7 @@ model RepairBill {
   reasons      String[]
 
   branch  Branch           @relation(fields: [branchId], references: [id])
-  photo   Photo            @relation(fields: [photoId], references: [id])
+  photo   Photo?           @relation(fields: [photoId], references: [id], onDelete: Restrict)
   line    LedgerLine?      @relation(fields: [lineId], references: [id], onDelete: SetNull)
   items   RepairBillItem[]
   reviews ReviewLog[]
@@ -462,6 +464,7 @@ model Customer {
   id        Int      @id @default(autoincrement())
   phone     String   @unique
   name      String?
+  byHand    Boolean  @default(false) @map("by_hand") // entered or changed by a person: never deleted when a line is reopened
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   vehicles Vehicle[]
@@ -477,6 +480,7 @@ model Vehicle {
   customerId Int     @map("customer_id")
   plate      String
   bike       String?
+  byHand     Boolean @default(false) @map("by_hand") // as on the customer
 
   customer Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
   lines    LedgerLine[]
@@ -493,7 +497,7 @@ model ReviewLog {
   lineId  Int?     @map("line_id")
   billId  Int?     @map("bill_id")
   userId  Int?     @map("user_id") // null = the account was deleted
-  action  String // "fix" | "confirm" | "remove" | "reopen"
+  action  String // "fix" | "confirm" | "remove" | "reopen" | "edit" (words or prices of a hóa đơn corrected)
   changes Json? // { field: [old, new] }
   at      DateTime @default(now()) @db.Timestamptz
 

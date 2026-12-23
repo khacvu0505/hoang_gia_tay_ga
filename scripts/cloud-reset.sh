@@ -2,6 +2,8 @@
 # Puts a HOSTED demo database (e.g. Railway Postgres) back to the starting state, like demo-reset.sh does locally:
 #   - empties every table, ids restart at 1
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
+#   - loads a sample sổ thu with customers, from the 1st of the month to yesterday (CN01 and CN02 without yesterday:
+#     docs/demo-papers.md)
 #   - makes one account: admin (chủ công ty) with YOUR password
 #   - uploads the 2-week file through the hosted API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded.
@@ -46,7 +48,7 @@ psql_cloud() { docker run --rm -i postgres:16 psql "$CLOUD_DATABASE_URL" -v ON_E
 
 WIPE_SQL='BEGIN;
 TRUNCATE mart.daily_attendance, mart.daily_branch;
-TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.type_word, core.branch_closure, core.staff, core.app_user, core.session, core.branch RESTART IDENTITY CASCADE;
+TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.type_word, core.branch_closure, core.staff, core.app_user, core.session, core.customer, core.branch RESTART IDENTITY CASCADE;
 COMMIT;'
 
 echo "== Cloud demo reset =="
@@ -60,6 +62,7 @@ if [ "$DRY" = 1 ]; then
   echo "2/4 (dry run) would run on $DB_HOST:"
   echo "$WIPE_SQL" | sed 's/^/    /'
   echo "3/4 (dry run) would load $OUT/seed.sql (22 branches, 152 staff, rule 07:30)"
+  echo "    (dry run) would load $OUT/sales.sql (sample sổ thu up to yesterday; CN01 and CN02 without yesterday)"
   echo "4/4 (dry run) would POST $MAIN_CSV to $CLOUD_API_URL/uploads"
   echo "Dry run: nothing was changed."
   exit 0
@@ -79,6 +82,8 @@ echo "$WIPE_SQL" | psql_cloud
 
 echo "3/4 Load branches, staff, default rule"
 psql_cloud < "$OUT/seed.sql"
+echo "    sample sổ thu, hóa đơn and customers"
+psql_cloud < "$OUT/sales.sql" > /dev/null
 (cd "$ROOT/apps/api" && DATABASE_URL="$CLOUD_DATABASE_URL" node "$CREATE_USER" --login admin --name "Chủ công ty" --password "$CLOUD_OWNER_PASSWORD" >/dev/null)
 echo "    account admin made"
 
@@ -103,5 +108,7 @@ psql_cloud -tA -F ' | ' -c "
   SELECT 'files', count(*) FROM raw.upload_file UNION ALL
   SELECT 'punches', count(*) FROM core.punch UNION ALL
   SELECT 'open errors', count(*) FROM core.ingest_error WHERE status = 'open' UNION ALL
-  SELECT 'summary rows', count(*) FROM mart.daily_attendance" | sed 's/^/    /'
-echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128."
+  SELECT 'summary rows', count(*) FROM mart.daily_attendance UNION ALL
+  SELECT 'sổ thu lines', count(*) FROM core.ledger_line UNION ALL
+  SELECT 'customers', count(*) FROM core.customer" | sed 's/^/    /'
+echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128; sổ thu lines and customers as printed in step 1."

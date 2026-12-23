@@ -14,7 +14,7 @@ const NOW = new Date('2026-12-23T00:30:00+07:00');
 const file = (id: string, o: Partial<DriveFile> = {}): DriveFile => ({ id, name: `${id}.jpg`, mimeType: 'image/jpeg', createdTime: '2026-12-22T11:00:00.000Z', sha256Checksum: `sha-${id}`, ...o });
 const dir = (id: string, name: string) => file(id, { name, mimeType: 'application/vnd.google-apps.folder', sha256Checksum: undefined });
 
-type Row = { branchId: number; kind: string; driveId: string; sha256: string; uploadedAt: Date };
+type Row = { branchId: number; kind: string | null; driveId: string; sha256: string; uploadedAt: Date };
 function setup(tree: Record<string, DriveFile[] | DriveError>) {
   const rows: Row[] = [];
   const since: Date[] = [];
@@ -39,7 +39,7 @@ function setup(tree: Record<string, DriveFile[] | DriveError>) {
     if (x instanceof Error) throw x;
     return [...x];
   };
-  const drive = { folders: read, filesSince: (id: string, s: Date) => (since.push(s), read(id)) };
+  const drive = { folders: read, filesSince: (id: string, s: Date) => (since.push(s), read(id.startsWith('cn') ? `${id}_files` : id)) };
   return { service: new PhotosService(prisma as unknown as PrismaService, drive as unknown as Drive), rows, since, folders };
 }
 const both = (n: number) => [dir(`s${n}`, 'Sổ thu'), dir(`h${n}`, 'Hóa đơn')];
@@ -72,10 +72,16 @@ describe('scan', () => {
     expect(rows).toEqual([]);
   });
   it('one branch with a problem does not stop the next', async () => {
-    const { service, rows } = setup({ cn1: new DriveError('hỏng'), cn2: [dir('s2', 'Sổ thu'), dir('s3', 'so_thu')], s2: [file('a')] });
+    const { service, rows } = setup({ cn1: new DriveError('hỏng'), cn2: [dir('s2', 'Sổ thu')], s2: [file('a')] });
     const r = await service.scan(NOW);
-    expect(r.problems.map((p) => p.why)).toEqual(['hỏng', 'Có 2 thư mục "Sổ thu", chỉ được để một.', 'Không có thư mục "Hóa đơn" bên trong.']);
-    expect(rows).toEqual([]);
+    expect(r.problems.map((p) => p.why)).toEqual(['hỏng']);
+    expect(rows.map((x) => x.driveId)).toEqual(['a']);
+  });
+  it('photos lying together are noted without a kind; another folder inside is reported, not read', async () => {
+    const { service, rows } = setup({ cn1: [dir('old', 'anh cu'), dir('h1', 'hoa_don')], cn1_files: [file('a'), file('b')], h1: [file('c')], old: [file('x')] });
+    const r = await service.scan(NOW);
+    expect(rows.map((x) => [x.driveId, x.kind])).toEqual([['a', null], ['b', null], ['c', 'hoa_don']]);
+    expect(r.problems.map((p) => p.why)).toEqual(['Ảnh trong thư mục "anh cu" không được đọc. Hãy để ảnh ngay trong thư mục chi nhánh.']);
   });
 });
 
@@ -87,9 +93,10 @@ describe('choosing a folder', () => {
     for (const link of ['', 'abc', undefined, 5, `https://evil.example/folders/${ID}`, `https://drive.google.com/file/d/${ID}/view`]) expect(() => parseFolder({ link })).toThrow('không phải link');
   });
   it('is checked on Drive first, one branch per folder', async () => {
-    const { service, folders } = setup({ good: both(1), empty: [], gone: new DriveError('chưa chia sẻ') });
+    const { service, folders } = setup({ good: both(1), empty: [], tooHigh: [dir('x', 'CN1')], gone: new DriveError('chưa chia sẻ') });
     await expect(service.setFolder(1, 'gone')).rejects.toThrow('chưa chia sẻ');
-    await expect(service.setFolder(1, 'empty')).rejects.toThrow('Không có thư mục "Sổ thu"');
+    await expect(service.setFolder(1, 'empty')).resolves.toEqual({ branchId: 1 });
+    await expect(service.setFolder(1, 'tooHigh')).rejects.toThrow('còn thư mục "CN1"');
     await expect(service.setFolder(99, 'good')).rejects.toThrow('Không tìm thấy');
     await service.setFolder(1, 'good');
     await expect(service.setFolder(2, 'good')).rejects.toThrow('chi nhánh khác');

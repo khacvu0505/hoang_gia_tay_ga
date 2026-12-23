@@ -3,13 +3,13 @@
 // per branch for a 31-day month). A branch not edited for a month uses the default × days ÷ 31; approving a month keeps
 // its numbers even if the default changes later. Kinh doanh and Tổng quan use these numbers.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Card, DatePicker, Descriptions, Empty, InputNumber, Progress, Space, Spin, Steps, Table, Tabs, Tag, theme, Typography } from 'antd';
+import { Alert, App, Button, Card, DatePicker, Descriptions, InputNumber, Progress, Space, Spin, Steps, Table, Tabs, Tag, theme, Typography } from 'antd';
 import { CheckCircleOutlined, EditOutlined, PercentageOutlined, ThunderboltOutlined, UndoOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
 import { approveMonth, monthTargets, resetMonth, scaleTargets, setMonth, setTarget, useKpiStore, type TargetSource } from '../sales/kpiTargets';
-import { branchMonth, paceOn, pct1, money, type BranchMonth, vndExact } from '../sales/sampleSales';
-import { SALES_FIRST_MONTH, useSampleSales } from '../sales/useSampleSales';
+import { branchMonth, paceOn, pct1, money, SALES_FIRST_MONTH, type BranchMonth, vndExact } from '../sales/sales';
+import { useSales } from '../sales/useSales';
 import { BrandFilter } from '../sales/BrandFilter';
 import { PACE } from './SalesPage';
 import { KpiDefaultsPanel } from './KpiDefaultsPanel';
@@ -28,12 +28,13 @@ const SOURCE: Record<TargetSource, { color: string; text: string }> = {
 export function KpiTargetsPage() {
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
-  const { branches, lastDate, todayFraction, days, brands, err } = useSampleSales();
+  const { branches, lastDate, days, brands, err } = useSales();
   const firstMonth = SALES_FIRST_MONTH;
   const kpi = useKpiStore();
   const { store, approvals } = kpi;
   const [tab, setTab] = useState<'month' | 'defaults'>(() => (query().get('tab') === 'defaults' ? 'defaults' : 'month'));
-  const dataMonth = lastDate ? lastDate.slice(0, 7) : null;
+  // No sổ thu yet: targets can still be set, for the real month.
+  const dataMonth = branches ? (lastDate ?? dayjs().format('YYYY-MM-DD')).slice(0, 7) : null;
   const [picked, setPicked] = useState<string | null>(() => query().get('month'));
   const month = picked && /^\d{4}-\d{2}$/.test(picked) ? picked : dataMonth;
   const [brand, setBrand] = useState('all');
@@ -69,17 +70,17 @@ export function KpiTargetsPage() {
   }, [kpi, codes, month, dataMonth]);
 
   if (err) return <Alert type="error" showIcon title={`Không tải được: ${err}`} />;
-  if (!branches || !inUse) return branches ? <Empty description="Chưa có ngày dữ liệu nào." /> : <Spin />;
-  if (!lastDate || !dataMonth || !month) return <Empty description="Chưa có ngày dữ liệu nào." />;
+  if (!branches || !inUse) return <Spin />;
+  if (!dataMonth || !month) return <Spin />;
 
   const approvedAt = approvals[month]?.at;
   const locked = Boolean(approvedAt);
-  const hasSales = month === dataMonth; // the sample has sales for the data month only
-  const rows = branchMonth(branches, hasSales ? days : [], hasSales ? lastDate : `${month}-01`, inUse.values, hasSales ? todayFraction : 1);
+  const hasSales = lastDate !== null && month === dataMonth; // the API sends the newest month only
+  const rows = branchMonth(branches, hasSales ? days : [], hasSales ? lastDate : `${month}-01`, inUse.values);
   const shown = brand === 'all' ? rows : rows.filter((m) => m.brand === brand);
   const changed = Object.keys(store[month] ?? {}).length;
   const total = rows.reduce((a, m) => a + m.target, 0);
-  const pace = paceOn(lastDate, todayFraction);
+  const pace = lastDate ? paceOn(lastDate) : 0;
   const shownCodes = shown.map((r) => r.code);
   const shownTotal = shown.reduce((a, r) => a + r.target, 0);
   const scaled = pct === null ? null : scaleTargets(Object.fromEntries(shownCodes.map((c) => [c, inUse.values[c]])), pct);

@@ -1,14 +1,18 @@
-// SAMPLE sales numbers for the "Kinh doanh" sketch page. Not real: made here from a seed, so the page
-// shows the same numbers on every load. Later the real numbers come from the branches' sổ thu (daily totals per branch,
-// see plans/2026-12-22-ledger-photos-to-customers.md), and this file goes away.
+// The calculations of Kinh doanh, Tổng quan and Chỉ tiêu KPI. The revenue comes from the approved sổ thu lines (GET /sales/days).
+// Only the suggested KPI targets are still made up here, until the client gives theirs.
 import dayjs from 'dayjs';
 
 export type SalesBranch = { code: string; name: string; brand: string };
-export type BranchDaySales = { date: string; code: string; revenue: number; invoices: number };
+/** One row = the branch has a sổ thu page for that day; `waiting` = money on lines not approved yet. No row = no sổ thu. */
+export type BranchDaySales = { date: string; code: string; revenue: number; visits: number; waiting: number; sample: boolean };
 export type BranchMonth = SalesBranch & {
-  revenueDay: number;
+  /** The day chosen; null = no sổ thu for it. */
+  revenueDay: number | null;
+  waitingDay: number;
   revenueMonth: number;
-  invoicesMonth: number;
+  visitsMonth: number;
+  /** Days from the 1st to the day chosen without a sổ thu: they count as 0, so the KPI reads too low. */
+  missing: string[];
   target: number;
   /** Share of the monthly target reached, 0..1+. */
   reached: number;
@@ -28,14 +32,13 @@ export type KpiOutlook = {
   forecastReached: number;
 };
 
-/** `dayFraction`: how much of `date` has passed (1 = the whole day; today at 14:00 with shops open 8–20 → 0,5). */
-export function kpiOutlook(revenueMonth: number, target: number, date: string, dayFraction = 1): KpiOutlook {
+export function kpiOutlook(revenueMonth: number, target: number, date: string): KpiOutlook {
   const d = dayjs(date);
   const days = d.daysInMonth();
-  const passed = d.date() - 1 + dayFraction;
+  const passed = d.date();
   const remaining = Math.max(0, target - revenueMonth);
-  const daysLeft = days - passed; // can be fractional when today is not over: 11,5 days
-  const forecast = passed > 0 ? (revenueMonth / passed) * days : 0;
+  const daysLeft = days - passed;
+  const forecast = (revenueMonth / passed) * days;
   return {
     remaining,
     daysLeft,
@@ -66,63 +69,33 @@ function random(seed: number) {
 }
 const round = (n: number, step: number) => Math.round(n / step) * step;
 
-/** Per branch: a base daily revenue (8–16 tr), an average invoice (250–450k) and a monthly target near its pace. */
-function profile(code: string) {
+/**
+ * The made-up monthly target for a 31-day month (what "Đưa về số gợi ý" goes back to), 250–570 tr per branch.
+ * packages/seed/src/sales.ts makes the sample revenue from the same first number, so the two stay near each other.
+ */
+export function suggestedTarget(code: string): number {
   const r = random(hash(code));
   const base = 8_000_000 + r() * 8_000_000;
-  const ticket = 250_000 + r() * 200_000;
-  const target = round(base * 31 * (0.95 + r() * 0.2), 10_000_000);
-  return { base, ticket, target };
+  r(); // not used any more; kept so the targets stay the same
+  return round(base * 31 * (0.95 + r() * 0.2), 10_000_000);
 }
 
-/**
- * The made-up monthly target for a branch, used until someone sets one on "Chỉ tiêu KPI". It follows the number of
- * days in `month` ("YYYY-MM"): a 31-day month is the base, February gets less. No month → the 31-day base.
- */
-/** The made-up monthly target for a 31-day month (what "Đưa về số gợi ý" goes back to). */
-export const suggestedTarget = (code: string) => profile(code).target;
+/** The target until someone sets one. It follows the days in `month` ("YYYY-MM"): February gets less. No month → 31 days. */
 
 export function defaultTarget(code: string, month?: string): number {
-  const base = profile(code).target;
+  const base = suggestedTarget(code);
   const days = month ? dayjs(`${month}-01`).daysInMonth() : 31;
   return days === 31 ? base : round((base * days) / 31, 10_000_000);
 }
 
-/** Every day of the month of `lastDate`, from the 1st to `lastDate`, for every branch. Weekends sell a bit more. */
-/** `lastDayFraction` < 1 makes the last day partial (today so far): revenue and invoices × that share. */
-export function sampleDays(branches: SalesBranch[], lastDate: string, lastDayFraction = 1): BranchDaySales[] {
-  const end = dayjs(lastDate);
-  const out: BranchDaySales[] = [];
-  for (let d = end.startOf('month'); !d.isAfter(end, 'day'); d = d.add(1, 'day')) {
-    const date = d.format('YYYY-MM-DD');
-    for (const b of branches) {
-      const p = profile(b.code);
-      const r = random(hash(`${b.code}|${date}`));
-      const weekend = d.day() === 0 || d.day() === 6 ? 1.15 : 1;
-      const full = round(p.base * weekend * (0.75 + r() * 0.5), 10_000);
-      const share = d.isSame(end, 'day') ? lastDayFraction : 1;
-      const revenue = round(full * share, 10_000);
-      out.push({ date, code: b.code, revenue, invoices: share < 1 ? Math.round((full / p.ticket) * share) : Math.max(1, Math.round(full / p.ticket)) });
-    }
-  }
-  return out;
-}
+/** The 1st of the month up to and including `date`. */
+export const daysUntil = (date: string): string[] => Array.from({ length: dayjs(date).date() }, (_, i) => `${date.slice(0, 8)}${String(i + 1).padStart(2, '0')}`);
 
-/** Where the month should be by `date` if sales were even: day 19 of 31 → 0.61; today half over → 19,5/31. */
-export const paceOn = (date: string, dayFraction = 1) => (dayjs(date).date() - 1 + dayFraction) / dayjs(date).daysInMonth();
+/** Where the month should be at the end of `date` if sales were even: day 19 of 31 → 0.61. */
+export const paceOn = (date: string) => dayjs(date).date() / dayjs(date).daysInMonth();
 
-/** First month the sketch has sales for; the KPI defaults ("Mặc định") belong to it and never move. */
+/** First month with sales; the KPI defaults ("Mặc định") belong to it and never move. */
 export const SALES_FIRST_MONTH = '2026-12';
-
-/** Opening hours assumed for the sketch (to confirm with the client). */
-export const OPEN_HOUR = 8;
-export const CLOSE_HOUR = 20;
-
-/** Share of today's opening hours that has passed at `now`: 0 before opening, 1 after closing. */
-export function openFraction(now: dayjs.Dayjs): number {
-  const h = now.hour() + now.minute() / 60;
-  return Math.min(1, Math.max(0, (h - OPEN_HOUR) / (CLOSE_HOUR - OPEN_HOUR)));
-}
 
 /** ahead: on or above pace · near: within 10% below pace · behind: further below. */
 export function paceStatus(reached: number, pace: number): PaceStatus {
@@ -137,36 +110,40 @@ export function branchMonth(
   days: BranchDaySales[],
   date: string,
   targets: Record<string, number> = {},
-  dayFraction = 1,
 ): BranchMonth[] {
-  const pace = paceOn(date, dayFraction);
+  const pace = paceOn(date);
+  const all = daysUntil(date);
   return branches.map((b) => {
     const mine = days.filter((d) => d.code === b.code && d.date <= date);
+    const day = mine.find((d) => d.date === date);
+    const has = new Set(mine.map((d) => d.date));
     const revenueMonth = mine.reduce((a, d) => a + d.revenue, 0);
     const target = targets[b.code] ?? defaultTarget(b.code, date.slice(0, 7));
     const reached = revenueMonth / target;
     return {
       ...b,
-      revenueDay: mine.find((d) => d.date === date)?.revenue ?? 0,
+      revenueDay: day?.revenue ?? null,
+      waitingDay: day?.waiting ?? 0,
       revenueMonth,
-      invoicesMonth: mine.reduce((a, d) => a + d.invoices, 0),
+      visitsMonth: mine.reduce((a, d) => a + d.visits, 0),
+      missing: all.filter((d) => !has.has(d)),
       target,
       reached,
       status: paceStatus(reached, pace),
-      ...kpiOutlook(revenueMonth, target, date, dayFraction),
+      ...kpiOutlook(revenueMonth, target, date),
     };
   });
 }
 
-/** Company totals per day, split by brand (for the chart). */
-export function dailyByBrand(branches: SalesBranch[], days: BranchDaySales[]) {
+/** Company totals per day up to `date`, split by brand (for the chart). A day without any sổ thu is there too, as 0. */
+export function dailyByBrand(branches: SalesBranch[], days: BranchDaySales[], date: string) {
   const brandOfCode = new Map(branches.map((b) => [b.code, b.brand]));
-  const byDate = new Map<string, Record<string, number>>();
+  const byDate = new Map<string, Record<string, number>>(daysUntil(date).map((d) => [d, {}]));
   for (const d of days) {
-    const row = byDate.get(d.date) ?? {};
+    const row = byDate.get(d.date);
+    if (!row) continue;
     const brand = brandOfCode.get(d.code) ?? '?';
     row[brand] = (row[brand] ?? 0) + d.revenue;
-    byDate.set(d.date, row);
   }
   return [...byDate.entries()].map(([date, v]) => ({ date, ...v })) as ({ date: string } & Record<string, number>)[];
 }
@@ -198,15 +175,13 @@ export function money(vnd: number): string {
 export const vndExact = (vnd: number) => `${Math.round(vnd).toLocaleString('vi-VN')} đ`;
 
 /** Revenue added up day by day for one branch, with the even-pace KPI line (target × day ÷ days in month). */
-export function cumulative(days: BranchDaySales[], code: string, date: string, target: number, dayFraction = 1) {
+export function cumulative(days: BranchDaySales[], code: string, date: string, target: number) {
   const n = dayjs(date).daysInMonth();
+  const byDay = new Map(days.filter((d) => d.code === code).map((d) => [d.date, d.revenue]));
   let run = 0;
-  return days
-    .filter((d) => d.code === code && d.date <= date)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((d) => {
-      run += d.revenue;
-      const day = dayjs(d.date).date() - (d.date === date ? 1 - dayFraction : 0);
-      return { date: d.date, revenue: d.revenue, total: run, kpiLine: Math.round((target * day) / n) };
-    });
+  return daysUntil(date).map((d, i) => {
+    const revenue = byDay.get(d) ?? 0;
+    run += revenue;
+    return { date: d, revenue, total: run, kpiLine: Math.round((target * (i + 1)) / n) };
+  });
 }

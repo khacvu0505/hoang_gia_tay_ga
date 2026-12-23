@@ -7,6 +7,7 @@ import {
   BellOutlined,
   CalendarOutlined,
   CloudUploadOutlined,
+  ContactsOutlined,
   DatabaseOutlined,
   FileTextOutlined,
   FlagOutlined,
@@ -28,6 +29,7 @@ import {
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const KpiTargetsPage = lazy(() => import('./pages/KpiTargetsPage').then((m) => ({ default: m.KpiTargetsPage })));
+const CustomersPage = lazy(() => import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage })));
 const LedgerPage = lazy(() => import('./pages/LedgerPage').then((m) => ({ default: m.LedgerPage })));
 const SalesPage = lazy(() => import('./pages/SalesPage').then((m) => ({ default: m.SalesPage })));
 const UploadPage = lazy(() => import('./pages/UploadPage').then((m) => ({ default: m.UploadPage })));
@@ -50,7 +52,7 @@ const SearchPalette = lazy(() => import('./search/SearchPalette').then((m) => ({
 const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'sales', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 const withCount = (label: string, n: number) => (
@@ -90,6 +92,7 @@ const menu = (role: Role, todo: number, ledger: Ledger): MenuItems => role === '
   { type: 'group' as const, label: 'Vận hành', children: [
     { key: 'attendance', icon: <TeamOutlined />, label: 'Chấm công' },
     { key: 'sales', icon: <ShopOutlined />, label: 'Kinh doanh' },
+    { key: 'customers', icon: <ContactsOutlined />, label: 'Khách hàng' },
     soon('branch-reports', <FileTextOutlined />, 'Báo cáo chi nhánh'),
     soon('issues', <FlagOutlined />, 'Vấn đề'),
   ] },
@@ -124,6 +127,7 @@ const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'attendance', label: 'Chấm công' },
   { key: 'sales', label: 'Kinh doanh' },
+  { key: 'customers', label: 'Khách hàng' },
   { key: 'upload', label: 'Nhập chấm công' },
   { key: 'errors', label: 'Cần xử lý' },
   { key: 'ledger', label: 'Duyệt sổ thu' },
@@ -366,6 +370,7 @@ export function App() {
             {page === 'overview' && <OverviewPage />}
             {page === 'attendance' && <DashboardPage />}
             {page === 'sales' && <SalesPage />}
+            {page === 'customers' && <CustomersPage />}
             {page === 'kpi-targets' && <KpiTargetsPage />}
             {page === 'upload' && <UploadPage />}
             {page === 'errors' && <ErrorsPage />}

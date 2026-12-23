@@ -2,11 +2,11 @@
 // light and dark), 2px gap between stacked segments, rounded top. The numbers of the day pointed at (else the newest
 // day) sit above the chart, with the brand colors, so that line is the legend too.
 import { useEffect, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Grid, theme } from 'antd';
 import dayjs from 'dayjs';
 import { useThemeMode } from '../theme';
-import { money } from '../sales/sampleSales';
+import { money } from '../sales/sales';
 import { useChartText } from './chartText';
 
 const LIGHT = ['#257de0', '#f47230', '#00b894'];
@@ -22,16 +22,10 @@ function ActiveDay({ active, label, onChange }: { active?: boolean; label?: stri
 export function SalesChart({
   data,
   brands,
-  partialDate,
-  partialNote,
   perDayTarget,
 }: {
   data: ({ date: string } & Record<string, number>)[];
   brands: string[];
-  /** Today, not over yet: its bar is drawn lighter so it does not read as a drop. */
-  partialDate?: string | null;
-  /** "đến 17:06" */
-  partialNote?: string;
   /** Even pace to reach the month KPI (month target ÷ days in month): a dashed line. */
   perDayTarget?: number;
 }) {
@@ -54,9 +48,7 @@ export function SalesChart({
             <b>{dayjs(day.date).format('DD/MM/YYYY')}</b> · tổng <b>{money(total)}</b>
           </span>
           <span style={{ whiteSpace: 'nowrap', color: token.colorTextSecondary, flexBasis: phone ? '100%' : undefined }}>
-            {day.date === partialDate
-              ? `${partialNote ?? ''} (chưa hết ngày)`
-              : overKpi !== null && `${overKpi >= 0 ? 'cao hơn' : 'thấp hơn'} KPI ngày ${money(Math.abs(overKpi))}`}
+            {overKpi !== null && `${overKpi >= 0 ? 'cao hơn' : 'thấp hơn'} KPI ngày ${money(Math.abs(overKpi))}`}
           </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 16px', marginTop: 4 }}>
@@ -96,11 +88,7 @@ export function SalesChart({
             stroke={token.colorBgContainer}
             strokeWidth={2}
             radius={i === brands.length - 1 ? [4, 4, 0, 0] : 0}
-          >
-            {data.map((d) => (
-              <Cell key={d.date} fillOpacity={d.date === partialDate ? 0.4 : 1} />
-            ))}
-          </Bar>
+          />
         ))}
         {perDayTarget ? (
           <ReferenceLine

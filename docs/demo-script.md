@@ -1,4 +1,4 @@
-# Kịch bản demo — Báo cáo chấm công (dữ liệu mẫu)
+# Kịch bản demo — chấm công, sổ thu, khách hàng, kinh doanh (dữ liệu mẫu)
 
 Mục tiêu buổi gặp: **cho khách thấy luồng chạy thật** (tải file → số liệu → quy tắc → báo cáo) và **lấy câu trả lời** cho các
 câu hỏi bên dưới. Đây là bản mẫu chạy trên máy, số liệu là giả. Thời lượng demo ~15–20 phút, còn lại để hỏi.
@@ -17,15 +17,20 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 1. `pnpm db:up` (bật Postgres). **Lần đầu sau khi lấy code 21/12:** `pnpm --filter api db:migrate` (thêm bảng Lịch nghỉ chi nhánh), làm trước bước 3. **Code 22/12 cũng cần chạy lại lệnh này** (Chi nhánh, nhân sự; Kết nối phần mềm; câu trả lời ở Cần xử lý; đăng nhập). Rồi `pnpm --filter api build` (bước 3 dùng bản build để tạo tài khoản mẫu).
 2. Terminal 1: `cd apps/api && pnpm start:dev` — đợi dòng "Nest application successfully started".
-3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. Kỳ vọng cuối cùng:
-   `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128`.
+3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. **Chạy đúng ngày demo** (dữ liệu sổ thu mẫu chạy tới hôm qua). Kỳ vọng cuối cùng:
+   `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128`, thêm số dòng sổ thu và số khách hàng đúng như bước 1 in ra.
    Bước này cũng tạo 2 tài khoản mẫu: `admin` / `demo1234` (chủ công ty) và `cn01` / `demo1234` (trưởng cửa hàng CN01).
 4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173` → bấm **Chủ công ty** dưới nút Đăng nhập (tài khoản dùng thử, chỉ hiện khi chạy `pnpm dev`) trước khi khách tới (giữ 30 ngày; mỗi lần reset phải đăng nhập lại).
    Muốn cho xem phần trưởng cửa hàng: mở **cửa sổ ẩn danh**, đăng nhập **`cn01`** → menu chỉ còn 3 mục, chỉ thấy CN01.
 5. Trên trình duyệt: **Chấm công → Chỉnh bố cục → Về mặc định → Lưu**. Vào **Chỉ tiêu KPI**: tháng nào có chấm màu trên lịch chọn tháng thì **Mở lại để sửa** (nếu đã chốt) → **Bỏ sửa đổi tháng này**; tab **Mức mặc định** → **Đưa tất cả về số gợi ý** (nếu bật) — phải còn tổng **8,57 tỷ**, chữ "Chưa cập nhật lần nào" chỉ có khi trình duyệt sạch. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
    **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm nút mở rộng ngay dưới ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
 6. Mở sẵn Finder ở `packages/seed/out/` (để kéo file `attendance_2026-12-21.csv` khi demo).
-7. Tắt thông báo máy, phóng to trình duyệt 110–125% nếu chiếu.
+7. **Ảnh sổ thu, hóa đơn** (cần mạng, khóa Google và khóa OpenAI trên máy demo: `docs/setup.md`, mục cuối; máy cũ cần chạy lại `pnpm --filter api db:migrate`):
+   - Chép giấy theo **`docs/demo-papers.md`**, ngày trên giấy = **hôm qua**. Chụp JPG.
+   - Reset xóa luôn link thư mục: vào **Kết nối phần mềm → Thư mục ảnh**, dán lại link của CN01 và CN02.
+   - Thư mục của hai chi nhánh chỉ có ảnh demo: **dời ảnh thật của khách ra ngoài trước**, vì app đọc mọi ảnh gửi trong 7 ngày gần nhất.
+   - Đưa ảnh **bộ A (CN02)** lên Drive → **Quét ngay** → chờ đọc xong. **Bộ B (CN01) chưa đưa lên**, để làm trước mặt khách.
+8. Tắt thông báo máy, phóng to trình duyệt 110–125% nếu chiếu.
 
 ---
 
@@ -44,18 +49,18 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 ## 2. Tổng quan công ty → Chấm công — ngày 20/12 (5 phút)
 
-Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm công mới nhất 20/12/2026 · Bán hàng (mẫu): hôm nay, đến hh:mm** — chấm công theo file đã tải, bán hàng theo giờ thật. Dòng nhỏ (xám) bên dưới nói ngày nào chưa có dữ liệu. Họp **22/12**, trước khi tải file: "21/12/2026 không có dữ liệu chấm công — đang xem 20/12, ngày mới nhất." (họp 23/12: "21/12–22/12 không có dữ liệu…"). Nói: "Cửa hàng mở cả tuần; ngày nào không có dữ liệu (chưa gửi file, hay lễ Tết) thì ghi rõ là không có dữ liệu, không tính cả công ty vắng." Sau khi tải file 21/12 ở phần 3: "Hôm nay 22/12 chưa có dữ liệu chấm công — đang xem 21/12, ngày mới nhất."
+Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm công mới nhất 20/12/2026 · Sổ thu mới nhất: ngày hôm qua** — chấm công theo file đã tải, sổ thu theo ngày mới nhất có dòng đã duyệt. Dòng nhỏ (xám) bên dưới nói ngày nào chưa có dữ liệu. Họp **22/12**, trước khi tải file: "21/12/2026 không có dữ liệu chấm công — đang xem 20/12, ngày mới nhất." (họp 23/12: "21/12–22/12 không có dữ liệu…"). Nói: "Cửa hàng mở cả tuần; ngày nào không có dữ liệu (chưa gửi file, hay lễ Tết) thì ghi rõ là không có dữ liệu, không tính cả công ty vắng." Sau khi tải file 21/12 ở phần 3: "Hôm nay 22/12 chưa có dữ liệu chấm công — đang xem 21/12, ngày mới nhất."
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; 3 nhóm **Vận hành / Dữ liệu / Thiết lập**; Kinh doanh và Chỉ tiêu KPI có trang (số giả, ghi rõ trong trang); số đỏ cạnh **Cần xử lý** = số dòng đang chờ (**165**); mục mờ **"Sắp có"** = chưa làm (Báo cáo chi nhánh, Vấn đề); thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**); khi thu gọn, nút nằm dưới ô **HG** đỏ |
-| Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Sổ thu, hóa đơn và Báo cáo chi nhánh: **Chưa kết nối** |
-| Cần chú ý | Giống trang Chấm công (cùng một cách tính): 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý |
+| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; 3 nhóm **Vận hành / Dữ liệu / Thiết lập**; Kinh doanh, Khách hàng và Chỉ tiêu KPI có trang (số mẫu, ghi rõ trong trang); số đỏ cạnh **Cần xử lý** = số dòng đang chờ (**165**); mục mờ **"Sắp có"** = chưa làm (Báo cáo chi nhánh, Vấn đề); thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**); khi thu gọn, nút nằm dưới ô **HG** đỏ |
+| Trạng thái dữ liệu | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Sổ thu, hóa đơn: **⚠ Thiếu 1/22 chi nhánh** (CN01; chưa đọc bộ A thì là 2/22), "có số liệu mẫu"; Báo cáo chi nhánh: **Chưa kết nối** |
+| Cần chú ý | Giống trang Chấm công (cùng một cách tính): 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý; thêm dòng **KD**: chi nhánh chưa có sổ thu hôm qua, và chi nhánh chậm KPI (CN10) |
 | Khối **Chấm công** | 4 thẻ: Có mặt 146/152, Đi trễ 10, Vắng 6, Về sớm 10 |
-| Khối **Kinh doanh** (viền đứt) | Ghi "số liệu giả" — số chỉ để xem bố cục |
+| Khối **Kinh doanh** | Doanh thu hôm qua và cả tháng, tính từ sổ thu đã duyệt; ghi "có số liệu mẫu" |
 
-> Nói: "Đây là trang anh/chị mở từ tin nhắn buổi sáng: mọi bộ phận trên một trang. Hôm nay mới có chấm công; khối kinh
-> doanh bên dưới là số giả, sau này lấy từ sổ thu."
+> Nói: "Đây là trang anh/chị mở từ tin nhắn buổi sáng: mọi bộ phận trên một trang. Khối kinh doanh lấy từ sổ thu;
+> số đang thấy là số mẫu, lát nữa mình đọc một trang sổ thật cho anh/chị xem."
 
 Bấm **Xem chi tiết →** ở khối Chấm công (hoặc **Chấm công** trên thanh bên).
 
@@ -175,7 +180,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | --- | --- |
 | **Chi nhánh, nhân sự** → **Sửa** một người → đổi chi nhánh | Hiện lựa chọn "Chuyển từ CN…: những ngày trước vẫn tính cho CN…" và ngày chuyển → **Huỷ** |
 | **Cần xử lý** → ô **"Mã này là của ai?"** | Mã nhiều lượt chấm nhất đứng đầu (**NV900**, 3 lượt): chọn người, hoặc **Người mới** |
-| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; Sổ thu, hóa đơn ghi rõ **Chưa kết nối** |
+| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; Sổ thu, hóa đơn: số chi nhánh đã có thư mục và số ảnh đã đọc |
 
 > Nói: "Mỗi người tự chọn thẻ mình quan tâm. Hiện lưu theo trình duyệt; khi có đăng nhập sẽ lưu theo tài khoản."
 
@@ -216,26 +221,43 @@ Xem chi tiết: <link trang Tổng quan>
 
 ## 8. Giai đoạn sau (1 phút)
 
-> "Bản này mới là phần chấm công. Giai đoạn sau: đọc **ảnh sổ thu, hóa đơn** các chi nhánh gửi lên, gửi báo cáo tự động qua **Zalo**,
-> **đăng nhập + phân quyền** theo vai trò, đưa lên mạng. Chi phí hạ tầng giai đoạn đầu khoảng **$10–15/tháng**."
+> "Giai đoạn sau: gửi báo cáo tự động qua **Zalo**, **tính lương**, thêm **báo cáo**, đưa lên mạng. Chi phí hạ tầng giai đoạn đầu khoảng **$10–15/tháng**."
 
 Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, khách chọn thứ tự ưu tiên.
 
 > Nói thêm: "**Báo cáo chi nhánh** là phần tài liệu 17/12 muốn đọc từ file Excel, PDF, Word và ảnh chụp sổ. Phần đó chưa có
 > trong bản này. Anh còn cần không, chi nhánh hiện gửi báo cáo dạng gì?"
 
-**Kinh doanh — số liệu giả (2 phút):** bấm **Kinh doanh** hoặc khối Kinh doanh viền đứt ("số liệu giả") ở Tổng quan.
+## 8b. Sổ thu → Khách hàng → Kinh doanh (6 phút) — phần chính của demo 2
+
+Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, tự khớp, chỗ nào không chắc thì hỏi, rồi khách hàng và doanh thu tự có.
+
+| Làm | Kỳ vọng thấy | Nói |
+| --- | --- | --- |
+| Mở **Kinh doanh**, tìm dòng **CN01** | Cột Ngày ghi **Chưa có sổ thu** | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
+| Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét ngay** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
+| **Duyệt sổ thu** → trang CN01 | 7 dòng **✓ Đã tính**; dòng 4 chờ: **Khác số tiền trên hóa đơn (950)** | "Sổ ghi 850, hóa đơn ghi 950, lệch 100 nghìn. App không đoán, nó dừng lại hỏi." |
+| Bấm dòng 4 → xem hai ảnh → sửa thành **950** → duyệt | Dòng thành **✓ Đã tính**; tổng cộng lệch với tổng viết trên giấy 100 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
+| (Nếu có món đọc sai, thiếu) dòng có hóa đơn → **Sửa hóa đơn** → gõ lại theo ảnh → **Lưu hóa đơn** | Tên món, giá và tổng đổi ngay | "Chữ viết tay khó đọc thì người duyệt gõ lại. Sửa giá hóa đơn không tự cộng tiền, vẫn phải có người duyệt dòng sổ thu." |
+| Dòng 1 → **Xem khách hàng** | **Anh Đức**, 0900 012 384: **3 lần ghé** (CN01 hôm qua có hóa đơn và ảnh; 2 lần cũ gắn nhãn **mẫu**, một lần ở CN17) | "Khách cũ, từng sửa ở chi nhánh khác. Lịch sử là chung cả công ty." |
+| **Khách hàng** → tìm **7083** | Ra khách vừa được tạo từ sổ | "Không ai phải nhập tay. Khách mới tự có khi dòng sổ được duyệt." |
+| **Thêm khách hàng**: số `0900 199 999`, tên bất kỳ | Mở luôn trang khách, chưa có lần ghé nào | "Vẫn thêm tay được khi cần." |
+| Quay lại **Kinh doanh** | CN01 có **6 tr** (5.970.000 đ) thay cho "Chưa có sổ thu" | "Duyệt xong là vào doanh thu. Hóa đơn không cộng thêm tiền, chỉ sổ thu mới tính." |
+
+Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵn) cho các bước Duyệt sổ thu và Khách hàng.
+
+**Xem tiếp trang Kinh doanh (2 phút):**
 
 | Chỉ vào | Nói |
 | --- | --- |
-| Dải xanh "Số liệu giả để xem bố cục" | "Số trên trang này là **giả**, chỉ để anh/chị hình dung. Số thật sẽ lấy từ sổ thu, nên có vào **sáng hôm sau**, không theo từng giờ." |
-| ⚠ **Số Kinh doanh đổi theo ngày và giờ** (theo ngày thật, hôm nay tính đến giờ hiện tại) — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8,57 tỷ**. | |
-| 4 thẻ: **Hôm nay (đến hh:mm)**, doanh thu 01–hôm nay (trên KPI **8,57 tỷ**), **Đã đạt KPI tháng** (thanh có vạch mốc), số hoá đơn | "Hôm nay so với **hôm qua cùng giờ**, không so cả ngày hôm qua. Mốc trên thanh = phần tháng đã qua (tính cả phần hôm nay). Rê chuột lên số tỷ để xem số chính xác." |
+| Dải xanh "Có số liệu mẫu để xem trước" | "Phần lớn số ở đây là **mẫu**. Chỉ các dòng vừa đọc từ ảnh là số từ giấy." |
+| ⚠ **Số Kinh doanh đổi theo ngày reset** — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8,57 tỷ**. | |
+| 4 thẻ: **Doanh thu hôm qua**, doanh thu từ mùng 1 (trên KPI **8,57 tỷ**), **Đã đạt KPI tháng** (thanh có vạch mốc), **Số lượt thu** | "Ảnh sổ gửi cuối ngày nên app xem **ngày gần nhất đã xong**, không phải từng giờ. So với hôm trước chỉ tính những chi nhánh có đủ sổ cả hai ngày. Rê chuột lên số tỷ để xem số chính xác." |
 | Biểu đồ theo ngày, 3 màu = 3 thương hiệu; chỉ vào một cột, số hiện ở **dòng phía trên** | "Mỗi cột là cả công ty, chia theo thương hiệu. Dòng trên cho biết ngày đó cao hay thấp hơn KPI ngày." |
 | 3 thẻ thương hiệu | "Mỗi thương hiệu: doanh thu tháng, % KPI, và nếu bán đều như hiện tại thì cuối tháng đạt bao nhiêu." |
 | Cao nhất / thấp nhất; bảng 22 chi nhánh xanh/vàng/đỏ, **nơi đạt KPI thấp nhất xếp trước**; nút gạt **Chỉ nơi dưới mốc**; lọc theo thương hiệu | "Ngưỡng xanh/vàng/đỏ là đề xuất, anh/chị chốt." |
 | Cột **Còn thiếu / Cần/ngày / Dự kiến** (% KPI cuối tháng) | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu và mỗi ngày cần bán bao nhiêu**." |
-| Bấm dòng **CN10** (thường là chi nhánh chậm nhất) → ngăn chi tiết | "Đường xanh dưới đường nét đứt = đang chậm. Đọc 2 dòng: **cần bán mỗi ngày** so với **trung bình hiện tại** → dự kiến cuối tháng chỉ đạt khoảng 85–90%." |
+| Bấm dòng **CN10** (chi nhánh chậm nhất) → ngăn chi tiết | "Đường xanh dưới đường nét đứt = đang chậm. Đọc 2 dòng: **cần bán mỗi ngày** so với **trung bình hiện tại** → dự kiến cuối tháng không đạt KPI (đọc số trên màn hình)." |
 | Quay lại Tổng quan → "Cần chú ý" dòng xanh **KD** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy. Bấm Xem mở thẳng chi nhánh đó." |
 | Tổng quan → "Cần chú ý" dòng **KPI** "Tháng 01/2027 chưa chốt chỉ tiêu KPI (còn N ngày)" (hiện từ ngày 20 hằng tháng) | "Gần cuối tháng mà tháng sau chưa chốt KPI thì hệ thống nhắc." Bấm **Xem**. |
 | Màn **Chỉ tiêu KPI**, tab **Theo tháng**, tháng 01/2027: thanh 3 bước; nhãn **"Tạm tính — chưa chốt"**; cột Nguồn số = **Mặc định** | "Chưa ai đặt riêng thì dùng **mức mặc định** (tính theo số ngày của tháng) và ghi rõ là tạm tính — không ai nhầm là số đã duyệt." |
@@ -251,7 +273,6 @@ Chỉ vào các mục **"Sắp có"** trên thanh bên: đó là lộ trình, kh
 - Chỉ tiêu KPI đặt theo **chi nhánh / tháng** hay theo nhân viên bán? Ai nhập chỉ tiêu?
 - Ngưỡng xanh/vàng/đỏ; có cần **nhóm hàng** (dịch vụ, phụ tùng, nhớt), **nhân viên bán**, **công nợ**, **trả hàng** không?
 - Doanh thu có đưa vào tin **08:30 / 20:30** không?
-- **Giờ mở cửa** các chi nhánh (hiện giả định 8:00–20:00 để tính "hôm nay đến giờ" và so với hôm qua cùng giờ)?
 - Nếu **chưa kịp chốt KPI** tháng mới: dùng **mức mặc định** (hiện đang làm vậy), **số tháng trước**, **cùng kỳ năm trước + x%**, hay **để trống** (không tô xanh/đỏ)? Ai được chốt / mở lại?
 
 ---

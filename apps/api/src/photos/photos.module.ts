@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { Drive } from './drive.js';
+import { KindService } from './kind.service.js';
 import { LedgerService } from './ledger.service.js';
 import { PhotosController } from './photos.controller.js';
 import { PhotosService } from './photos.service.js';
@@ -11,6 +12,6 @@ import { ReviewService } from './review.service.js';
 
 @Module({
   controllers: [PhotosController, ReviewController],
-  providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService, ReviewService],
+  providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService, KindService, ReviewService],
 })
 export class PhotosModule {}

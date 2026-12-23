@@ -5,24 +5,29 @@ import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isPhone } from './check.js';
 import { Drive, DriveError } from './drive.js';
-import { dayOf, keepCustomer } from './ledger.service.js';
+import { BILL_EDITED, dayOf, keepCustomer } from './ledger.service.js';
 
 type Tx = Prisma.TransactionClient;
 export type LineInput = { plate: string | null; phone: string | null; bike: string | null; work: string | null; cash: number | null; transfer: number | null; billId: number | null };
+export type BillInput = { items: { no: number; work: string | null; amount: number | null }[]; notes: string | null };
 type Who = { userId: number; store: number | undefined };
 
 const MAX_DONG = 500_000_000;
 const MAX_TEXT = 300;
+/** On a hóa đơn: one item can hold the names of a whole service package. */
+const MAX_BILL_TEXT = 1000;
 /** Shown inside our own site: only real pictures, never a file type that can carry a script (SVG). */
 const SHOWN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 const NOT_FOUND = 'Không tìm thấy mục này.';
+/** Approving means comparing with the picture, so sample rows without one are not shown here. */
+const FROM_PHOTO = { photoId: { not: null } };
 const ymd = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 // ---------- what the page sends ----------
 
-function textOf(v: unknown): string | null {
+function textOf(v: unknown, max = MAX_TEXT): string | null {
   if (v === null || v === undefined) return null;
-  if (typeof v !== 'string' || v.length > MAX_TEXT) throw new BadRequestException('Nội dung quá dài hoặc không đúng.');
+  if (typeof v !== 'string' || v.length > max) throw new BadRequestException('Nội dung quá dài hoặc không đúng.');
   return v.trim() || null;
 }
 function moneyOf(v: unknown): number | null {
@@ -40,6 +45,19 @@ export function parseLine(body: unknown): LineInput {
   const plate = textOf(b.plate)?.replace(/[\s.-]/g, '') ?? null;
   const phone = textOf(b.phone)?.replace(/[\s.-]/g, '') ?? null;
   return { plate, phone, bike: textOf(b.bike), work: textOf(b.work), cash: moneyOf(b.cash), transfer: moneyOf(b.transfer), billId: b.billId === null || b.billId === undefined ? null : idOf(b.billId) };
+}
+/** What a hóa đơn says, corrected against its photo. Money in đồng; null = nothing written, 0 = free. */
+export function parseBill(body: unknown): BillInput {
+  const { items, notes } = (body ?? {}) as { items?: unknown; notes?: unknown };
+  if (!Array.isArray(items) || items.length > 100) throw new BadRequestException('Nội dung hóa đơn chưa đúng.');
+  const out = items.map((x: unknown) => {
+    const i = (x ?? {}) as { no?: unknown; work?: unknown; amount?: unknown };
+    const amount = i.amount === 0 ? 0 : moneyOf(i.amount);
+    if (amount !== null && amount % 1000 !== 0) throw new BadRequestException('Số tiền phải tròn nghìn đồng.');
+    return { no: idOf(i.no), work: textOf(i.work, MAX_BILL_TEXT), amount };
+  });
+  if (new Set(out.map((i) => i.no)).size !== out.length) throw new BadRequestException('Nội dung hóa đơn chưa đúng.');
+  return { items: out, notes: textOf(notes, MAX_BILL_TEXT) };
 }
 export function parseIds(body: unknown): number[] {
   const ids = (body as { ids?: unknown } | null | undefined)?.ids;
@@ -77,10 +95,10 @@ export class ReviewService {
   /** For the menu: `any` = there is something to show at all. */
   async count(store?: number) {
     const [draft, loose, pages, bills] = await Promise.all([
-      this.prisma.ledgerLine.count({ where: { status: 'draft', page: { branchId: store } } }),
-      this.prisma.repairBill.count({ where: { status: 'draft', lineId: null, branchId: store } }),
-      this.prisma.ledgerPage.count({ where: { branchId: store } }),
-      this.prisma.repairBill.count({ where: { branchId: store } }),
+      this.prisma.ledgerLine.count({ where: { status: 'draft', page: { branchId: store, ...FROM_PHOTO } } }),
+      this.prisma.repairBill.count({ where: { status: 'draft', lineId: null, branchId: store, ...FROM_PHOTO } }),
+      this.prisma.ledgerPage.count({ where: { branchId: store, ...FROM_PHOTO } }),
+      this.prisma.repairBill.count({ where: { branchId: store, ...FROM_PHOTO } }),
     ]);
     return { todo: draft + loose, any: pages + bills > 0 };
   }
@@ -88,14 +106,14 @@ export class ReviewService {
   async list(store?: number) {
     const branch = { select: { code: true, name: true } };
     const [pages, bills] = await Promise.all([
-      this.prisma.ledgerPage.findMany({ where: { branchId: store }, orderBy: { id: 'desc' }, take: 300, include: { branch, photo: { select: { uploadedAt: true } }, lines: { select: { status: true, cash: true, transfer: true } } } }),
-      this.prisma.repairBill.findMany({ where: { branchId: store, lineId: null, status: 'draft' }, orderBy: { id: 'desc' }, take: 300, include: { branch, items: { orderBy: { no: 'asc' } } } }),
+      this.prisma.ledgerPage.findMany({ where: { branchId: store, ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 300, include: { branch, photo: { select: { uploadedAt: true } }, lines: { select: { status: true, cash: true, transfer: true } } } }),
+      this.prisma.repairBill.findMany({ where: { branchId: store, lineId: null, status: 'draft', ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 300, include: { branch, items: { orderBy: { no: 'asc' } } } }),
     ]);
     return {
       pages: pages.map((p) => {
         const of = (s: string) => p.lines.filter((l) => l.status === s);
         const money = (s: string) => of(s).reduce((t, l) => t + (l.cash ?? 0) + (l.transfer ?? 0), 0);
-        return { id: p.id, branch: p.branch, date: ymd(p.date), uploadedAt: p.photo.uploadedAt, draft: of('draft').length, confirmed: of('confirmed').length, draftMoney: money('draft'), confirmedMoney: money('confirmed') };
+        return { id: p.id, branch: p.branch, date: ymd(p.date), uploadedAt: p.photo!.uploadedAt, draft: of('draft').length, confirmed: of('confirmed').length, draftMoney: money('draft'), confirmedMoney: money('confirmed') };
       }),
       bills: bills.map((b) => ({ ...billView(b), branch: b.branch })),
     };
@@ -103,20 +121,20 @@ export class ReviewService {
 
   async page(id: number, store?: number) {
     const p = await this.prisma.ledgerPage.findFirst({
-      where: { id, branchId: store },
+      where: { id, branchId: store, ...FROM_PHOTO },
       include: { branch: { select: { code: true, name: true } }, photo: { select: { uploadedAt: true } }, lines: { orderBy: { rowNo: 'asc' }, include: { bill: { include: { items: { orderBy: { no: 'asc' } } } } } } },
     });
     if (!p) throw new NotFoundException(NOT_FOUND);
     // Hóa đơn of this store that no line has yet: the person can pick the right one.
-    const free = await this.prisma.repairBill.findMany({ where: { branchId: p.branchId, lineId: null, status: 'draft' }, orderBy: { id: 'desc' }, take: 100, include: { items: { orderBy: { no: 'asc' } } } });
+    const free = await this.prisma.repairBill.findMany({ where: { branchId: p.branchId, lineId: null, status: 'draft', ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 100, include: { items: { orderBy: { no: 'asc' } } } });
     return {
       id: p.id,
       branch: p.branch,
       photoId: p.photoId,
       date: ymd(p.date),
-      uploadedAt: p.photo.uploadedAt,
+      uploadedAt: p.photo!.uploadedAt,
       written: { cash: p.writtenCash, transfer: p.writtenTransfer, income: p.writtenIncome, expense: p.writtenExpense },
-      lines: p.lines.map(({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, bill }) => ({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, bill: bill && billView(bill) })),
+      lines: p.lines.map(({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill }) => ({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill: bill && billView(bill) })),
       freeBills: free.map(billView),
     };
   }
@@ -179,15 +197,55 @@ export class ReviewService {
     return { id };
   }
 
-  /** Undo. A customer or a bike that only existed because of this line goes too, or a wrong phone would stay for ever. */
+  /** Undo. A customer or a bike that only existed because of this line goes too, or a wrong phone would stay for ever. What a person entered stays. */
   async reopen(id: number, who: Who) {
     await this.onLine(id, who, async (tx, line) => {
       if (line.status === 'draft') return;
       await tx.ledgerLine.update({ where: { id }, data: { status: 'draft', confirmedAt: null, customerId: null, vehicleId: null } });
       if (line.bill) await tx.repairBill.update({ where: { id: line.bill.id }, data: { status: 'draft' } });
-      if (line.vehicleId) await tx.vehicle.deleteMany({ where: { id: line.vehicleId, lines: { none: {} } } });
-      if (line.customerId) await tx.customer.deleteMany({ where: { id: line.customerId, lines: { none: {} } } });
+      if (line.vehicleId) await tx.vehicle.deleteMany({ where: { id: line.vehicleId, byHand: false, lines: { none: {} } } });
+      if (line.customerId) await tx.customer.deleteMany({ where: { id: line.customerId, byHand: false, lines: { none: {} } } });
       await tx.reviewLog.create({ data: { lineId: id, userId: who.userId, action: 'reopen' } });
+    });
+    return { id };
+  }
+
+  /** Words and prices the AI could not read, or read wrong. Never revenue by itself: that is the sổ thu line, and a person still has to approve it. */
+  async editBill(id: number, input: BillInput, who: Who) {
+    const found = await this.prisma.repairBill.findFirst({ where: { id, branchId: who.store, ...FROM_PHOTO }, select: { branchId: true } });
+    if (!found) throw new NotFoundException(NOT_FOUND);
+    await this.locked(found.branchId, async (tx) => {
+      const bill = await tx.repairBill.findUniqueOrThrow({ where: { id }, include: { items: true, line: true } });
+      if (bill.status === 'removed') throw new ConflictException('Hóa đơn này đã bị bỏ. Tải lại trang để xem.');
+      const changes: Record<string, [string | number | null, string | number | null]> = {};
+      let priced = false;
+      for (const { no, work, amount } of input.items) {
+        const item = bill.items.find((i) => i.no === no);
+        if (!item) throw new ConflictException('Hóa đơn này đã thay đổi. Tải lại trang để xem.');
+        if (item.work !== work) changes[`work ${no}`] = [item.work, work];
+        if (item.amount !== amount) changes[`amount ${no}`] = [item.amount, amount];
+        if (item.work === work && item.amount === amount) continue;
+        priced ||= item.amount !== amount;
+        await tx.repairBillItem.update({ where: { billId_no: { billId: id, no } }, data: { work, amount } });
+        Object.assign(item, { work, amount });
+      }
+      if (bill.notes !== input.notes) {
+        await tx.repairBill.update({ where: { id }, data: { notes: input.notes } });
+        changes.notes = [bill.notes, input.notes];
+      }
+      if (priced && bill.line?.status === 'draft') {
+        // The warnings about its price are about the old price. The line keeps waiting, whatever the new one is.
+        const { cash, transfer, reasons: old } = bill.line;
+        const total = billTotal(bill);
+        const reasons = old.filter((r) => !['bill_amount', 'bill_total', 'bill_edited'].includes(r));
+        if (total !== (cash ?? 0) + (transfer ?? 0)) reasons.push('bill_amount');
+        if (bill.writtenTotal !== null && total !== bill.writtenTotal) reasons.push('bill_total');
+        if (!reasons.length) reasons.push('bill_edited');
+        await tx.ledgerLine.update({ where: { id: bill.line.id }, data: { reasons } });
+        await tx.repairBill.update({ where: { id }, data: { reasons } });
+      }
+      // Its own action: the nightly job may still join a hóa đơn that was only corrected.
+      if (Object.keys(changes).length) await tx.reviewLog.create({ data: { billId: id, userId: who.userId, action: BILL_EDITED, changes } });
     });
     return { id };
   }
@@ -259,7 +317,10 @@ export class ReviewService {
   }
 }
 
-function billView(b: RepairBill & { items: { no: number; work: string | null; amount: number | null }[] }) {
-  const { id, photoId, serial, plate, phone, bike, customerName, writtenTotal, notes, status, reasons } = b;
-  return { id, photoId, serial, date: ymd(b.date), plate, phone, bike, customerName, total: b.items.some((i) => i.amount !== null) ? b.items.reduce((t, i) => t + (i.amount ?? 0), 0) : writtenTotal, notes, status, reasons, items: b.items.map(({ work, amount }) => ({ work, amount })) };
+/** The items added up; the written total only when no item has a price. */
+const billTotal = (b: { items: { amount: number | null }[]; writtenTotal: number | null }) => (b.items.some((i) => i.amount !== null) ? b.items.reduce((t, i) => t + (i.amount ?? 0), 0) : b.writtenTotal);
+
+export function billView(b: RepairBill & { items: { no: number; work: string | null; amount: number | null }[] }) {
+  const { id, photoId, serial, plate, phone, bike, customerName, notes, status, reasons } = b;
+  return { id, photoId, serial, date: ymd(b.date), plate, phone, bike, customerName, total: billTotal(b), notes, status, reasons, items: b.items.map(({ no, work, amount }) => ({ no, work, amount })) };
 }

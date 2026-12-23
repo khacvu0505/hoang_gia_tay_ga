@@ -1,7 +1,7 @@
 // One target in millions (tr) for the Chỉ tiêu KPI tables (per month and Mức mặc định).
 import { useState } from 'react';
 import { InputNumber, theme } from 'antd';
-import { money } from './sampleSales';
+import { money } from './sales';
 
 const TR = 1_000_000;
 

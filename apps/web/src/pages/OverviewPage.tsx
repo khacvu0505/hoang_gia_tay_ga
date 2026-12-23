@@ -1,5 +1,5 @@
 // Tổng quan (company): what the chairman opens from the morning message. One look at every module and every data
-// source. Only attendance is built; the other modules say what they will show, with no numbers.
+// source: attendance and sales are built; the other modules say what they will show, with no numbers.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Col, Empty, Row, Space, Tag, theme, Typography } from 'antd';
 import { ArrowRightOutlined, ShopOutlined, TeamOutlined } from '@ant-design/icons';
@@ -10,8 +10,8 @@ import { buildAttention, loadAttendanceDay, todayAndPrev, type Attention, type A
 import { CARD_LIST } from '../dashboard/dayLists';
 import { KPIS } from '../dashboard/kpis';
 import { AttendanceNoteLine, AttentionList, greeting, KpiCard, RowItem, Rows } from '../dashboard/parts';
-import { behindBranches, branchMonth, paceOn, paceStatus, pct1, money, type BranchMonth, vndExact } from '../sales/sampleSales';
-import { useSampleSales } from '../sales/useSampleSales';
+import { behindBranches, branchMonth, paceOn, paceStatus, pct1, money, type BranchMonth, vndExact } from '../sales/sales';
+import { useSales } from '../sales/useSales';
 import { approvalReminder, useDataMonthTargets, useKpiStore } from '../sales/kpiTargets';
 
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
@@ -22,11 +22,11 @@ export function OverviewPage() {
   const [meta, setMeta] = useState<Meta | undefined>(undefined);
   const [day, setDay] = useState<AttendanceDay | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const sales = useSampleSales();
+  const sales = useSales();
   const { targets, approved: kpiApproved } = useDataMonthTargets(sales.branches, sales.lastDate);
   const salesMonth = useMemo(
-    () => (sales.branches && sales.lastDate ? branchMonth(sales.branches, sales.days, sales.lastDate, targets, sales.todayFraction) : null),
-    [sales.branches, sales.days, sales.lastDate, targets, sales.todayFraction],
+    () => (sales.branches && sales.lastDate ? branchMonth(sales.branches, sales.days, sales.lastDate, targets) : null),
+    [sales.branches, sales.days, sales.lastDate, targets],
   );
   const { approvals } = useKpiStore();
   // Real today (not the data day): the reminder is about planning next month.
@@ -42,12 +42,24 @@ export function OverviewPage() {
         },
       ]
     : [];
-  // Sales sketch items go after the attendance ones, in blue with "mẫu": the numbers are not real yet.
+  const noBook = (salesMonth ?? []).filter((m) => m.revenueDay === null);
+  // Sales items go after the attendance ones. First what is missing: without a sổ thu a branch only looks slow.
+  const bookAttention: Attention[] = noBook.length
+    ? [
+        {
+          key: 'sales-no-book',
+          tag: 'KD',
+          tagColor: 'warning',
+          text: `${noBook.length} chi nhánh chưa có sổ thu ngày ${dayjs(sales.lastDate).format('DD/MM')}: ${noBook.slice(0, 5).map((m) => m.code).join(', ')}${noBook.length > 5 ? '…' : ''}`,
+          open: () => go('sales'),
+        },
+      ]
+    : [];
   const salesAttention: Attention[] = (salesMonth && sales.lastDate ? behindBranches(salesMonth) : []).map((m) => ({
     key: `sales-${m.code}`,
     tag: 'KD',
     tagColor: 'processing',
-    text: `${m.code} · ${m.name}: chậm KPI — đạt ${pct1(m.reached)}, cần ${pct1(paceOn(sales.lastDate!, sales.todayFraction))}; còn thiếu ${money(m.remaining)}`,
+    text: `${m.code} · ${m.name}: chậm KPI — đạt ${pct1(m.reached)}, cần ${pct1(paceOn(sales.lastDate!))}; còn thiếu ${money(m.remaining)}${m.missing.length ? ` (chưa có sổ thu ${m.missing.length} ngày)` : ''}`,
     open: () => go('sales', `branch=${m.code}`),
   }));
 
@@ -102,7 +114,7 @@ export function OverviewPage() {
           {greeting()}
         </Typography.Title>
         <Typography.Text type="secondary">
-          Chấm công mới nhất: <b>{date ? fmt(date) : '—'}</b> · Bán hàng (mẫu): <b>hôm nay, đến {sales.nowLabel}</b>
+          Chấm công mới nhất: <b>{date ? fmt(date) : '—'}</b> · Sổ thu mới nhất: <b>{sales.lastDate ? fmt(sales.lastDate) : '—'}</b>
         </Typography.Text>
         <AttendanceNoteLine lastDate={date} />
       </div>
@@ -110,7 +122,7 @@ export function OverviewPage() {
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
           <Card title="Cần chú ý" size="small" style={{ height: '100%' }} loading={!day} extra={<Typography.Text type="secondary">mọi bộ phận</Typography.Text>}>
-            {day && <AttentionList items={[...buildAttention(day), ...salesAttention, ...kpiAttention]} />}
+            {day && <AttentionList items={[...buildAttention(day), ...bookAttention, ...salesAttention, ...kpiAttention]} />}
           </Card>
         </Col>
         <Col xs={24} lg={10}>
@@ -134,7 +146,30 @@ export function OverviewPage() {
                   </>
                 }
               />
-              <SourceRow name="Sổ thu, hóa đơn" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
+              <SourceRow
+                name="Sổ thu, hóa đơn"
+                status={
+                  !salesMonth ? (
+                    <Tag>Chưa có</Tag>
+                  ) : noBook.length ? (
+                    <Tag color="warning">⚠ Thiếu {noBook.length}/{salesMonth.length} chi nhánh</Tag>
+                  ) : (
+                    <Tag color="success">✓ Đủ {salesMonth.length}/{salesMonth.length} chi nhánh</Tag>
+                  )
+                }
+                detail={
+                  <>
+                    Ngày mới nhất {sales.lastDate ? fmt(sales.lastDate) : '—'}
+                    {sales.sample ? ' · có số liệu mẫu' : ''}
+                    {sales.waiting.lines > 0 && (
+                      <>
+                        {' '}
+                        · <a onClick={() => go('ledger')}>{sales.waiting.lines} dòng chờ duyệt</a>
+                      </>
+                    )}
+                  </>
+                }
+              />
               <SourceRow name="Báo cáo chi nhánh" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
             </Rows>
           </Card>
@@ -173,7 +208,7 @@ export function OverviewPage() {
             )}
           </Card>
 
-          <SalesSketchBlock month={salesMonth} lastDate={sales.lastDate} kpiApproved={kpiApproved} dayFraction={sales.todayFraction} nowLabel={sales.nowLabel} />
+          <SalesBlock month={salesMonth} lastDate={sales.lastDate} kpiApproved={kpiApproved} sample={sales.sample} loading={!sales.branches && !sales.err} err={sales.err} />
         </Space>
       </section>
     </Space>
@@ -194,25 +229,26 @@ function SourceRow({ name, status, detail }: { name: string; status: ReactNode; 
   );
 }
 
-/** Kinh doanh on the company page: SAMPLE numbers (dashed border + "số liệu giả"), same source as the sales page. */
-function SalesSketchBlock({
+/** Kinh doanh on the company page, same source as the sales page. Says so when sample rows are in it. */
+function SalesBlock({
   month,
   lastDate,
   kpiApproved,
-  dayFraction,
-  nowLabel,
+  sample,
+  loading,
+  err,
 }: {
   month: BranchMonth[] | null;
   lastDate: string | null;
   kpiApproved: boolean;
-  /** Today is not over: share of opening hours passed. */
-  dayFraction: number;
-  nowLabel: string;
+  sample: boolean;
+  loading: boolean;
+  err: string | null;
 }) {
   const { token } = theme.useToken();
-  const sum = (k: 'revenueDay' | 'revenueMonth' | 'target') => (month ?? []).reduce((a, r) => a + r[k], 0);
+  const sum = (k: 'revenueDay' | 'revenueMonth' | 'target') => (month ?? []).reduce((a, r) => a + (r[k] ?? 0), 0);
   const reached = month ? sum('revenueMonth') / sum('target') : 0;
-  const status = lastDate ? paceStatus(reached, paceOn(lastDate, dayFraction)) : 'ahead';
+  const status = lastDate ? paceStatus(reached, paceOn(lastDate)) : 'ahead';
   const behind = (month ?? []).filter((m) => m.status === 'behind').length;
   const cell = (title: string, value: string, sub?: ReactNode, exact?: number) => (
     <Col xs={12} md={6}>
@@ -228,14 +264,15 @@ function SalesSketchBlock({
   return (
     <Card
       size="small"
-      loading={!month}
-      styles={{ root: { borderStyle: 'dashed' } }}
+      loading={loading}
       title={
         <Space>
           <ShopOutlined /> Kinh doanh
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            số liệu giả
-          </Typography.Text>
+          {sample && (
+            <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+              có số liệu mẫu
+            </Typography.Text>
+          )}
         </Space>
       }
       extra={
@@ -244,9 +281,10 @@ function SalesSketchBlock({
         </Button>
       }
     >
+      {!month && <Typography.Text type="secondary">{err ? `Không tải được: ${err}` : 'Chưa có dòng sổ thu nào được duyệt.'}</Typography.Text>}
       {month && lastDate && (
         <Row gutter={[16, 16]}>
-          {cell(`Hôm nay ${dayjs(lastDate).format('DD/MM')}`, money(sum('revenueDay')), dayFraction === 0 ? 'chưa mở cửa' : `đến ${nowLabel} · cả ${month.length} chi nhánh`, sum('revenueDay'))}
+          {cell(`Doanh thu ngày ${dayjs(lastDate).format('DD/MM')}`, money(sum('revenueDay')), `${month.filter((m) => m.revenueDay !== null).length}/${month.length} chi nhánh đã có sổ thu`, sum('revenueDay'))}
           {cell(
             `Doanh thu 01–${dayjs(lastDate).format('DD/MM')}`,
             money(sum('revenueMonth')),
@@ -257,10 +295,10 @@ function SalesSketchBlock({
             'Đã đạt KPI tháng',
             pct1(reached),
             <span style={{ color: status === 'ahead' ? token.colorSuccess : status === 'near' ? token.colorWarning : token.colorError }}>
-              mốc hôm nay: {pct1(paceOn(lastDate, dayFraction))} ({status === 'ahead' ? 'đúng tiến độ' : status === 'near' ? 'hơi chậm' : 'chậm'})
+              mốc ngày {dayjs(lastDate).format('DD/MM')}: {pct1(paceOn(lastDate))} ({status === 'ahead' ? 'đúng tiến độ' : status === 'near' ? 'hơi chậm' : 'chậm'})
             </span>,
           )}
-          {cell('Chi nhánh chậm nhiều', `${behind}/${month.length}`, 'thiếu hơn 10% so với mốc hôm nay')}
+          {cell('Chi nhánh chậm nhiều', `${behind}/${month.length}`, 'thiếu hơn 10% so với mốc')}
         </Row>
       )}
     </Card>

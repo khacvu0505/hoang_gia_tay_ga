@@ -22,7 +22,7 @@ pnpm --filter api db:migrate               # tạo bảng; chưa kết nối đ�
 cd apps/api && pnpm start:dev
 ```
 
-Đợi dòng `Nest application successfully started`. API: http://localhost:3000
+Đợi dòng `Nest application successfully started`. API: http://localhost:3100
 
 ## 3. Nạp dữ liệu mẫu (terminal 2, ở thư mục gốc)
 
@@ -85,7 +85,7 @@ GOOGLE_DRIVE_KEY_FILE=../../.dev-tools/drive-key.json
 OPENAI_API_KEY=...
 ```
 
-3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh, bấm **Quét ngay**. Đọc xong thì có menu **Duyệt sổ thu**.
+3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh (sổ thu và hóa đơn để chung trong đó), bấm **Quét ngay**. Đọc xong thì có menu **Duyệt sổ thu**.
 
 - Hai khóa này là **bí mật**: không dán vào chat, không đưa lên git.
 - Có `OPENAI_API_KEY` thì ảnh (có số điện thoại, biển số khách) được gửi sang OpenAI. Mỗi máy có dữ liệu riêng nên máy nào cũng đọc lại và **tốn tiền lại**; mức trần 10 USD một tháng cũng tính riêng từng máy.

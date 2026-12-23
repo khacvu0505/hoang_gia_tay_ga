@@ -6,7 +6,7 @@
 // A branch with nothing set for a month uses the default × days in month ÷ 31 (no carry-over from the month before).
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import { suggestedTarget } from './sampleSales';
+import { suggestedTarget } from './sales';
 
 export const KPI_KEY = 'hg.sketch.kpiTargets.v1';
 export const DEFAULTS_KEY = 'hg.sketch.kpiDefaults.v1';

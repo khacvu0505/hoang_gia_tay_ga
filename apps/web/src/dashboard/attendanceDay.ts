@@ -36,7 +36,7 @@ export type Attention = {
   text: string;
   staff?: { id: number; label: string }; // shown as a link before the text
   toErrors?: boolean; // ends with a "Xem" link to Cần xử lý
-  tagColor?: string; // default 'warning'; sales sketch items use 'processing' (sample numbers)
+  tagColor?: string; // default 'warning'; sales items use 'processing'
   open?: () => void; // ends with a "Xem" link that runs this
 };
 

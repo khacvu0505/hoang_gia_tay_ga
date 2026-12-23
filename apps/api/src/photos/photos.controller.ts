@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { KindService, parsePhotoKind } from './kind.service.js';
 import { parseFolder, PhotosService } from './photos.service.js';
 import { ReadingService } from './reading.service.js';
 
@@ -8,6 +9,7 @@ export class PhotosController {
   constructor(
     private readonly photos: PhotosService,
     private readonly reading: ReadingService,
+    private readonly kinds: KindService,
   ) {}
 
   @Get('folders')
@@ -20,6 +22,14 @@ export class PhotosController {
   @Put('folders/:branchId')
   setFolder(@Param('branchId', ParseIntPipe) branchId: number, @Body() body: unknown) {
     return this.photos.setFolder(branchId, parseFolder(body));
+  }
+
+  /** Body { kind: "so_thu" | "hoa_don" | "skip" }: a person says which paper it is; then it is read as that. */
+  @Put(':id/kind')
+  async setKind(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
+    const done = await this.kinds.set(id, parsePhotoKind(body));
+    void this.reading.start();
+    return done;
   }
 
   /** Quét ngay. Reading takes minutes, so it goes on in the background. */

@@ -1,13 +1,13 @@
-// Kinh doanh — SKETCH with sample numbers. Layout follows the design doc: revenue by day and branch,
-// KPI progress, highest and lowest branches. Real numbers will come from the branches' sổ thu.
+// Kinh doanh: revenue by day and branch from the approved sổ thu lines, KPI progress, highest and lowest branches.
+// It shows the newest day that is over, not "today so far": the photos come at the end of the day.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Card, Col, DatePicker, Empty, Grid, Progress, Row, Space, Spin, Switch, Table, Tag, theme, Tooltip, Typography } from 'antd';
 import { CheckCircleOutlined, ExclamationCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { dayPresets } from '../dashboard/datePresets';
 import { RowItem, Rows } from '../dashboard/parts';
-import { branchMonth, dailyByBrand, paceOn, paceStatus, pct1, money, type BranchMonth, type PaceStatus, vndExact, OPEN_HOUR } from '../sales/sampleSales';
-import { useSampleSales } from '../sales/useSampleSales';
+import { branchMonth, dailyByBrand, paceOn, paceStatus, pct1, money, type BranchMonth, type PaceStatus, vndExact } from '../sales/sales';
+import { useSales } from '../sales/useSales';
 import { BrandFilter } from '../sales/BrandFilter';
 import { BranchSalesDrawer } from '../sales/BranchSalesDrawer';
 import { useDataMonthTargets } from '../sales/kpiTargets';
@@ -29,14 +29,15 @@ export const PACE: Record<PaceStatus, { color: string; text: string; icon: React
 const paceColor = (s: PaceStatus, token: { colorSuccess: string; colorWarning: string; colorError: string }) =>
   s === 'ahead' ? token.colorSuccess : s === 'near' ? token.colorWarning : token.colorError;
 
-export function SketchBanner() {
+/** Said on the page itself as long as rows without a photo are in the numbers. */
+export function SampleBanner() {
   return (
     <Alert
       type="info"
       showIcon
       title={
         <span>
-          <b>Số liệu giả</b> để xem bố cục; sau này lấy số thật từ sổ thu của chi nhánh.
+          Có <b>số liệu mẫu</b> để xem trước. Chỉ những dòng sổ thu đọc từ ảnh mới là số từ giấy.
         </span>
       }
     />
@@ -45,7 +46,7 @@ export function SketchBanner() {
 
 export function SalesPage() {
   const { token } = theme.useToken();
-  const { branches, lastDate, todayFraction, nowLabel, days, brands, err } = useSampleSales();
+  const { branches, lastDate, days, brands, waiting, sample, err } = useSales();
   const phone = !Grid.useBreakpoint().md;
   const [picked, setPicked] = useState<string | null>(null);
   const [brand, setBrand] = useState<string>('all');
@@ -58,31 +59,36 @@ export function SalesPage() {
 
   if (err) return <Alert type="error" showIcon title={`Không tải được: ${err}`} />;
   if (!branches) return <Spin />;
-  if (!lastDate) return <Empty description="Chưa có ngày dữ liệu nào." />;
+  if (!lastDate) {
+    return (
+      <Empty description={waiting.lines ? `Chưa có dòng sổ thu nào được duyệt. ${waiting.lines} dòng đang chờ.` : 'Chưa có sổ thu nào.'}>
+        <a onClick={() => go(waiting.lines ? 'ledger' : 'sources')}>{waiting.lines ? 'Duyệt sổ thu' : 'Kết nối thư mục ảnh'}</a>
+      </Empty>
+    );
+  }
 
   const date = picked ?? lastDate;
   const first = dayjs(lastDate).startOf('month').format('YYYY-MM-DD');
   const prevDate = dayjs(date).subtract(1, 'day').format('YYYY-MM-DD');
-  // Today is not over: count it as a part day, and compare with yesterday up to the same hour.
-  const isToday = date === lastDate;
-  const f = isToday ? todayFraction : 1;
-  const month = branchMonth(branches, days, date, targets, f);
+  const month = branchMonth(branches, days, date, targets);
   const prev = date > first ? branchMonth(branches, days, prevDate, targets) : null;
-  const sum = (rows: BranchMonth[], k: 'revenueDay' | 'revenueMonth' | 'target' | 'invoicesMonth') => rows.reduce((a, r) => a + r[k], 0);
+  const sum = (rows: BranchMonth[], k: 'revenueDay' | 'waitingDay' | 'revenueMonth' | 'target') => rows.reduce((a, r) => a + (r[k] ?? 0), 0);
   const dayRevenue = sum(month, 'revenueDay');
-  const prevRevenue = prev ? sum(prev, 'revenueDay') * f : null;
-  const dayInvoices = days.filter((d) => d.date === date).reduce((a, d) => a + d.invoices, 0);
+  const noBook = month.filter((m) => m.revenueDay === null);
+  // Compared only over the branches with a sổ thu on both days, else a missing page reads as a drop in sales.
+  const both = prev ? month.filter((m, i) => m.revenueDay !== null && prev[i].revenueDay !== null) : [];
+  const prevRevenue = prev ? sum(prev.filter((m) => both.some((b) => b.code === m.code)), 'revenueDay') : 0;
+  const change = prevRevenue ? (sum(both, 'revenueDay') - prevRevenue) / prevRevenue : null;
+  const dayVisits = days.filter((d) => d.date === date).reduce((a, d) => a + d.visits, 0);
   const reached = sum(month, 'revenueMonth') / sum(month, 'target');
-  const pace = paceOn(date, f);
-  const daysPassed = dayjs(date).date() - 1 + f;
+  const pace = paceOn(date);
+  const daysPassed = dayjs(date).date();
   const daysLeft = dayjs(date).daysInMonth() - daysPassed;
   const dm = dayjs(date).format('DD/MM');
-  const num1 = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
   const inBrand = brand === 'all' ? month : month.filter((m) => m.brand === brand);
   const behindMark = inBrand.filter((m) => m.status !== 'ahead'); // "Hơi chậm" and "Chậm"
   const shown = onlyBehind ? behindMark : inBrand;
   const ranked = [...month].sort((a, b) => b.reached - a.reached);
-  const change = prevRevenue ? (dayRevenue - prevRevenue) / prevRevenue : null;
   const companyPace = PACE[paceStatus(reached, pace)];
 
   return (
@@ -105,15 +111,7 @@ export function SalesPage() {
             Kinh doanh
           </Typography.Title>
           <Typography.Text type="secondary">
-            {isToday ? (
-              <>
-                Doanh thu <b>hôm nay {dayjs(date).format('DD/MM/YYYY')}</b> (đến {nowLabel}) và cả tháng {dayjs(date).format('MM/YYYY')} đến giờ
-              </>
-            ) : (
-              <>
-                Doanh thu ngày <b>{dayjs(date).format('DD/MM/YYYY')}</b> và cả tháng {dayjs(date).format('MM/YYYY')} đến ngày này
-              </>
-            )}
+            Doanh thu ngày <b>{dayjs(date).format('DD/MM/YYYY')}</b> và cả tháng {dayjs(date).format('MM/YYYY')} đến ngày này, tính từ sổ thu đã duyệt
           </Typography.Text>
         </div>
         <DatePicker
@@ -126,21 +124,34 @@ export function SalesPage() {
         />
       </div>
 
-      <SketchBanner />
+      {sample && <SampleBanner />}
+      {waiting.lines > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={
+            <>
+              Còn <b>{waiting.lines} dòng sổ thu</b> ({money(waiting.money)}) chờ duyệt, chưa tính vào doanh thu. <a onClick={() => go('ledger')}>Duyệt sổ thu ›</a>
+            </>
+          }
+        />
+      )}
 
       <Row gutter={[16, 16]}>
         <Col xs={12} lg={6}>
-          <Stat title={isToday ? `Hôm nay ${dm} (đến ${nowLabel})` : `Doanh thu ngày ${dm}`} value={money(dayRevenue)} exact={dayRevenue}>
-            {isToday && f === 0 ? (
-              <span>chưa mở cửa (mở {OPEN_HOUR}:00)</span>
-            ) : (
-              change !== null && (
-                <span style={{ color: change >= 0 ? token.colorSuccess : token.colorError }}>
-                  {change >= 0 ? '▲ cao hơn' : '▼ thấp hơn'} {pct(Math.abs(change))} so với{' '}
-                  {isToday && f < 1 ? `hôm qua cùng giờ (${dayjs(prevDate).format('DD/MM')})` : `hôm trước (${dayjs(prevDate).format('DD/MM')})`}
-                </span>
-              )
+          <Stat title={`Doanh thu ngày ${dm}`} value={money(dayRevenue)} exact={dayRevenue}>
+            {change !== null && (
+              <div style={{ color: change >= 0 ? token.colorSuccess : token.colorError }}>
+                {change >= 0 ? '▲ cao hơn' : '▼ thấp hơn'} {pct(Math.abs(change))} so với hôm trước ({dayjs(prevDate).format('DD/MM')})
+                {both.length < month.length && `, tính trên ${both.length} chi nhánh có đủ sổ 2 ngày`}
+              </div>
             )}
+            {sum(month, 'waitingDay') > 0 && <div>chờ duyệt thêm {money(sum(month, 'waitingDay'))}</div>}
+            <div title={noBook.map((m) => `${m.code} · ${m.name}`).join('\n')}>
+              {noBook.length === 0
+                ? `đủ sổ thu ${month.length}/${month.length} chi nhánh`
+                : `chưa có sổ thu: ${noBook.length <= 4 ? noBook.map((m) => m.code).join(', ') : `${noBook.length}/${month.length} chi nhánh`}`}
+            </div>
           </Stat>
         </Col>
         <Col xs={12} lg={6}>
@@ -161,7 +172,7 @@ export function SalesPage() {
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <span>
-                còn thiếu {money(Math.max(0, sum(month, 'target') - sum(month, 'revenueMonth')))} trong {Math.ceil(daysLeft)} ngày{isToday && f < 1 ? ' (kể cả hôm nay)' : ''}
+                còn thiếu {money(Math.max(0, sum(month, 'target') - sum(month, 'revenueMonth')))} trong {daysLeft} ngày
               </span>
               <Tooltip
                 title={
@@ -189,19 +200,19 @@ export function SalesPage() {
                 {companyPace.text}
               </Tag>
               <span>
-                mốc hôm nay: <b style={{ color: token.colorText }}>{pct1(pace)}</b>
+                mốc ngày {dm}: <b style={{ color: token.colorText }}>{pct1(pace)}</b>
               </span>
             </div>
             <div style={{ marginTop: 2 }}>
-              = đã qua {num1(daysPassed)}/{dayjs(date).daysInMonth()} ngày của tháng (vạch dọc trên thanh)
+              = đã qua {daysPassed}/{dayjs(date).daysInMonth()} ngày của tháng (vạch dọc trên thanh)
             </div>
           </Stat>
         </Col>
         <Col xs={12} lg={6}>
-          <Stat title={isToday ? `Số hoá đơn hôm nay (đến ${nowLabel})` : `Số hoá đơn ngày ${dm}`} value={dayInvoices.toLocaleString('vi-VN')}>
-            {dayInvoices > 0
-              ? `trung bình ${Math.round(dayRevenue / dayInvoices / 1000).toLocaleString('vi-VN')} nghìn đ mỗi hoá đơn`
-              : 'chưa có hoá đơn'}
+          <Stat title={`Số lượt thu ngày ${dm}`} value={dayVisits.toLocaleString('vi-VN')}>
+            {dayVisits > 0
+              ? `mỗi dòng sổ thu là một lượt, trung bình ${vndExact(Math.round(dayRevenue / dayVisits / 1000) * 1000)}`
+              : 'chưa có dòng nào được duyệt'}
           </Stat>
         </Col>
       </Row>
@@ -246,10 +257,8 @@ export function SalesPage() {
           <Card title="Doanh thu theo ngày" size="small" extra={<Typography.Text type="secondary" className="hide-on-phone">Chỉ vào cột để xem từng ngày</Typography.Text>}>
             <Suspense fallback={<Spin />}>
               <SalesChart
-                data={dailyByBrand(branches, days.filter((d) => d.date <= date))}
+                data={dailyByBrand(branches, days, date)}
                 brands={brands}
-                partialDate={isToday && f < 1 ? date : null}
-                partialNote={`đến ${nowLabel}`}
                 perDayTarget={sum(month, 'target') / dayjs(date).daysInMonth()}
               />
             </Suspense>
@@ -299,7 +308,7 @@ export function SalesPage() {
           columns={[
             { title: 'Mã', dataIndex: 'code', render: (v: string) => <b>{v}</b> },
             { title: 'Tên', dataIndex: 'name', responsive: ['md'], onCell: () => ({ style: { whiteSpace: 'normal' } }) },
-            { title: 'Ngày', dataIndex: 'revenueDay', align: 'right', render: money, responsive: ['md'], sorter: (a, b) => a.revenueDay - b.revenueDay },
+            { title: 'Ngày', dataIndex: 'revenueDay', align: 'right', responsive: ['md'], sorter: (a, b) => (a.revenueDay ?? -1) - (b.revenueDay ?? -1), render: (v: number | null, r) => (v === null ? <Tag style={{ marginInlineEnd: 0 }}>Chưa có sổ thu</Tag> : v === 0 && r.waitingDay > 0 ? <Tag color="warning" style={{ marginInlineEnd: 0 }}>Chờ duyệt</Tag> : money(v)) },
             { title: 'Tháng', dataIndex: 'revenueMonth', align: 'right', render: money, responsive: ['md'], sorter: (a, b) => a.revenueMonth - b.revenueMonth },
             { title: 'KPI', dataIndex: 'target', align: 'right', render: money, responsive: ['md'] },
             {
@@ -366,7 +375,6 @@ export function SalesPage() {
         days={days}
         date={date}
         pace={pace}
-        dayFraction={f}
         onClose={() => setOpenCode(null)}
       />
     </Space>
@@ -408,7 +416,7 @@ function RankList({ rows, onOpen }: { rows: BranchMonth[]; onOpen: (code: string
   );
 }
 
-/** Progress to the month's KPI, with a white tick where the month should be today (even pace). */
+/** Progress to the month's KPI, with a tick where the month should be by the day chosen (even pace). */
 function PaceBar({ reached, pace }: { reached: number; pace: number }) {
   const { token } = theme.useToken();
   const color = paceColor(paceStatus(reached, pace), token);
@@ -416,7 +424,7 @@ function PaceBar({ reached, pace }: { reached: number; pace: number }) {
     <div style={{ position: 'relative', height: 8, borderRadius: 4, background: token.colorFillSecondary, margin: '4px 0 6px' }}>
       <div style={{ width: `${Math.min(100, reached * 100)}%`, height: '100%', borderRadius: 4, background: color }} />
       <div
-        title={`Mốc hôm nay: ${pct1(pace)}`}
+        title={`Mốc phải đạt: ${pct1(pace)}`}
         style={{
           position: 'absolute',
           left: `calc(${Math.min(100, pace * 100)}% - 1px)`,

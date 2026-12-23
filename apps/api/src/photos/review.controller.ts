@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Header, HttpCode, Param, ParseIntPipe, Post, Put, StreamableFile } from '@nestjs/common';
 import { AlsoManager, CurrentUser, Store } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
-import { parseDate, parseIds, parseLine, ReviewService } from './review.service.js';
+import { parseBill, parseDate, parseIds, parseLine, ReviewService } from './review.service.js';
 
 /** Duyệt sổ thu. A trưởng cửa hàng sees and settles only their own store. */
 @AlsoManager()
@@ -63,6 +63,12 @@ export class ReviewController {
   @HttpCode(200)
   reopen(@Param('id', ParseIntPipe) id: number, @CurrentUser() me: Me, @Store() store: number | undefined) {
     return this.review.reopen(id, { userId: me.id, store });
+  }
+
+  /** Body { items: [{ no, work, amount }], notes }, money in đồng. */
+  @Put('bills/:id')
+  editBill(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.editBill(id, parseBill(body), { userId: me.id, store });
   }
 
   @Post('bills/:id/remove')

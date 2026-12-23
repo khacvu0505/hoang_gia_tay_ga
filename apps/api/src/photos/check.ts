@@ -43,6 +43,7 @@ export type Reason =
   | 'bill_date'
   | 'bill_total' // the hóa đơn itself does not add up
   | 'readings_differ' // no hóa đơn to compare with, and two readings do not agree
+  | 'bill_edited' // a person corrected the price on the hóa đơn: a person approves the line too
   | 'other_phone' // a known plate, but with a phone never seen with it
   | 'not_in_ledger'; // a hóa đơn that is not in the sổ thu
 

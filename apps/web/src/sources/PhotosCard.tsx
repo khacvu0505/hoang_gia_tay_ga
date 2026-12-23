@@ -3,13 +3,16 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Drawer, Grid, Input, Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { api } from '../api';
+import { type PhotoKind, setPhotoKind } from '../ledger/ledger';
+import { BillPhoto } from '../ledger/Photo';
 
 type Problem = { branch: string; file: string | null; why: string };
 type Scan = { added: number; problems: Problem[] };
 type Branch = { id: number; code: string; name: string; folderId: string | null; photos: number; lastAt: string | null };
+type Unsure = { id: number; branch: string; filename: string; uploadedAt: string };
 type Reading =
   | { on: false }
-  | { on: true; running: boolean; problem: string | null; photos: number; read: number; failed: number; confirmed: number; draft: number; spentUsd: number; limitUsd: number };
+  | { on: true; running: boolean; problem: string | null; photos: number; read: number; failed: number; unsure: Unsure[]; confirmed: number; draft: number; spentUsd: number; limitUsd: number };
 type Overview = { reading: Reading; configured: boolean; account: string | null; problem: string | null; last: (Scan & { at: string }) | null; branches: Branch[] };
 
 const at = (d: string) => dayjs(d).format('HH:mm DD/MM/YYYY');
@@ -41,7 +44,7 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
 
   if (err) return card(null, `Không tải được: ${err}`);
   if (!data) return card(null, null);
-  if (!data.configured) return card(<Tag>Chưa kết nối</Tag>, 'Sẽ đọc từ ảnh các chi nhánh gửi. Số ở trang Kinh doanh đang là số mẫu.');
+  if (!data.configured) return card(<Tag>Chưa kết nối</Tag>, 'Sẽ đọc từ ảnh các chi nhánh gửi. Dòng đã duyệt được tính vào Kinh doanh.');
 
   const ready = data.branches.filter((b) => b.folderId).length;
   const photos = data.branches.reduce((n, b) => n + b.photos, 0);
@@ -52,7 +55,7 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
         <>
           {data.problem ?? `${ready}/${data.branches.length} chi nhánh đã có thư mục, đã nhận ${photos} ảnh.`}
           <br />
-          {readingText(data.reading)} Số ở trang Kinh doanh đang là số mẫu. <a onClick={() => setOpen(true)}>Thư mục ảnh ›</a>
+          {readingText(data.reading)} Dòng đã duyệt được tính vào Kinh doanh. <a onClick={() => setOpen(true)}>Thư mục ảnh ›</a>
         </>,
       )}
       <Drawer open={open} onClose={() => setOpen(false)} title="Thư mục ảnh trên Google Drive" size={wide ? 760 : '100%'} destroyOnHidden>
@@ -67,7 +70,8 @@ const count = (n: number) => n.toLocaleString('vi-VN');
 function readingText(r: Reading): string {
   if (!r.on) return 'Chưa đọc nội dung ảnh.';
   if (r.running) return `Đang đọc ảnh: ${count(r.read)}/${count(r.photos)}.`;
-  return `Đã đọc ${count(r.read)}/${count(r.photos)} ảnh: ${count(r.confirmed)} dòng khớp, ${count(r.draft)} dòng chờ duyệt.`;
+  const ask = r.unsure.length ? ` ${count(r.unsure.length)} ảnh chưa rõ loại.` : '';
+  return `Đã đọc ${count(r.read)}/${count(r.photos)} ảnh: ${count(r.confirmed)} dòng khớp, ${count(r.draft)} dòng chờ duyệt.${ask}`;
 }
 
 function ReadingStatus({ r }: { r: Extract<Reading, { on: true }> }) {
@@ -111,7 +115,7 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <div>
-        Mỗi chi nhánh một thư mục, bên trong có hai thư mục <b>Sổ thu</b> và <b>Hóa đơn</b>.
+        Mỗi chi nhánh <b>một thư mục</b>. Ảnh sổ thu và hóa đơn cứ để chung, phần mềm tự phân loại.
         {data.account && (
           <>
             {' '}
@@ -125,6 +129,7 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
       </div>
       {data.problem && <Alert type="error" showIcon title={data.problem} />}
       {data.reading.on && <ReadingStatus r={data.reading} />}
+      {data.reading.on && data.reading.unsure.length > 0 && <UnsurePhotos photos={data.reading.unsure} reload={reload} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Typography.Text type="secondary">
           Tự quét lúc 00:30 và 7:00 mỗi ngày. {last && `Lần gần nhất: ${at(last.at)}, thêm ${last.added} ảnh.`}
@@ -164,6 +169,57 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
         ]}
       />
     </Space>
+  );
+}
+
+/** Photos the software would only be guessing at. One answer each, and it reads on. */
+function UnsurePhotos({ photos, reload }: { photos: Unsure[]; reload: () => Promise<void> }) {
+  const { message } = App.useApp();
+  const [busy, setBusy] = useState<number | null>(null);
+
+  async function say(id: number, kind: PhotoKind | 'skip') {
+    setBusy(id);
+    try {
+      await setPhotoKind(id, kind);
+      message.success(kind === 'skip' ? 'Đã bỏ qua ảnh.' : 'Đã lưu, đang đọc ảnh.');
+      await reload();
+    } catch (e) {
+      message.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Alert
+      type="warning"
+      title={`${count(photos.length)} ảnh chưa rõ loại, bạn chọn giúp`}
+      description={
+        <Space orientation="vertical" size={12} style={{ width: '100%', maxHeight: 420, overflowY: 'auto' }}>
+          {photos.map((p) => (
+            <div key={p.id} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ width: 180 }}>
+                <BillPhoto photoId={p.id} />
+              </div>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <b>{p.branch}</b> · gửi lúc {at(p.uploadedAt)}
+                <Space wrap style={{ display: 'flex', marginTop: 8 }}>
+                  <Button disabled={busy !== null} onClick={() => void say(p.id, 'so_thu')}>
+                    Sổ thu
+                  </Button>
+                  <Button disabled={busy !== null} onClick={() => void say(p.id, 'hoa_don')}>
+                    Hóa đơn
+                  </Button>
+                  <Button type="text" disabled={busy !== null} onClick={() => void say(p.id, 'skip')}>
+                    Bỏ qua
+                  </Button>
+                </Space>
+              </div>
+            </div>
+          ))}
+        </Space>
+      }
+    />
   );
 }
 

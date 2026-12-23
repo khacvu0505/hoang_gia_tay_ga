@@ -2,8 +2,8 @@
 import { api, apiUrl } from '../api';
 
 export type Status = 'draft' | 'confirmed' | 'removed';
-export type Bill = { id: number; photoId: number; serial: string | null; date: string | null; plate: string | null; phone: string | null; bike: string | null; customerName: string | null; total: number | null; notes: string | null; status: Status; reasons: string[]; items: { work: string | null; amount: number | null }[] };
-export type Line = { id: number; rowNo: number; plate: string | null; phone: string | null; bike: string | null; work: string | null; isBill: boolean; cash: number | null; transfer: number | null; status: Status; reasons: string[]; bill: Bill | null };
+export type Bill = { id: number; photoId: number | null; serial: string | null; date: string | null; plate: string | null; phone: string | null; bike: string | null; customerName: string | null; total: number | null; notes: string | null; status: Status; reasons: string[]; items: { no: number; work: string | null; amount: number | null }[] };
+export type Line = { id: number; rowNo: number; plate: string | null; phone: string | null; bike: string | null; work: string | null; isBill: boolean; cash: number | null; transfer: number | null; status: Status; reasons: string[]; customerId: number | null; bill: Bill | null };
 type Branch = { code: string; name: string };
 export type PageRow = { id: number; branch: Branch; date: string | null; uploadedAt: string; draft: number; confirmed: number; draftMoney: number; confirmedMoney: number };
 export type LooseBill = Bill & { branch: Branch };
@@ -17,7 +17,12 @@ export const confirmLine = (id: number, json: LineBody) => api(`/ledger/lines/${
 export const confirmLines = (ids: number[]) => api('/ledger/lines/confirm', { method: 'POST', json: { ids } });
 export const removeLine = (id: number) => api(`/ledger/lines/${id}/remove`, { method: 'POST' });
 export const reopenLine = (id: number) => api(`/ledger/lines/${id}/reopen`, { method: 'POST' });
+/** Money in đồng. Never revenue by itself: the sổ thu line still has to be approved. */
+export const saveBill = (id: number, bill: Pick<Bill, 'items' | 'notes'>) => api(`/ledger/bills/${id}`, { method: 'PUT', json: bill });
 export const removeBill = (id: number) => api(`/ledger/bills/${id}/remove`, { method: 'POST' });
+export type PhotoKind = 'so_thu' | 'hoa_don';
+/** Which paper a photo shows; it is then read again as that one. Owner only. */
+export const setPhotoKind = (photoId: number, kind: PhotoKind | 'skip') => api(`/photos/${photoId}/kind`, { method: 'PUT', json: { kind } });
 export const photoUrl = (photoId: number) => apiUrl(`/ledger/photos/${photoId}`);
 
 /** Reasons that are about the whole page: shown once on top, not on every line. */
@@ -39,6 +44,7 @@ export const LINE_REASONS: Record<string, string> = {
   bill_amount: 'Khác số tiền trên hóa đơn',
   bill_date: 'Khác ngày trên hóa đơn',
   bill_total: 'Các món trên hóa đơn cộng lại không bằng tổng ghi trên đó',
+  bill_edited: 'Giá trên hóa đơn đã sửa tay, hãy so với ảnh rồi duyệt',
   readings_differ: 'Phần mềm đọc hai lần ra khác nhau, hãy so với ảnh',
   other_phone: 'Biển số này từng đi với số điện thoại khác',
   not_in_ledger: 'Không có trong sổ thu',

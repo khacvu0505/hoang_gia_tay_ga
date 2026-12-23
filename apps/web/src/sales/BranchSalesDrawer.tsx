@@ -1,10 +1,10 @@
-// One branch in the Kinh doanh sketch (SAMPLE numbers): month so far against the KPI line, what is left, the forecast,
+// One branch in Kinh doanh: month so far against the KPI line, what is left, the forecast,
 // and how it compares with its brand.
 import { lazy, Suspense } from 'react';
 import { Descriptions, Drawer, Grid, Spin, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { go } from '../App';
-import { cumulative, pct1, money, type BranchDaySales, type BranchMonth, type PaceStatus } from './sampleSales';
+import { cumulative, pct1, money, vndExact, type BranchDaySales, type BranchMonth, type PaceStatus } from './sales';
 
 const CumulativeChart = lazy(() => import('../charts/SalesChart').then((m) => ({ default: m.CumulativeChart })));
 
@@ -20,7 +20,6 @@ export function BranchSalesDrawer({
   days,
   date,
   pace,
-  dayFraction = 1,
   onClose,
 }: {
   branch: BranchMonth | null;
@@ -28,8 +27,6 @@ export function BranchSalesDrawer({
   days: BranchDaySales[];
   date: string;
   pace: number;
-  /** How much of `date` has passed (today is not over). */
-  dayFraction?: number;
   onClose: () => void;
 }) {
   const wide = Grid.useBreakpoint().md;
@@ -43,7 +40,7 @@ export function BranchSalesDrawer({
             Tháng {dayjs(date).format('MM/YYYY')} đến ngày {dayjs(date).format('DD/MM')}
           </Typography.Paragraph>
           <Suspense fallback={<Spin />}>
-            <CumulativeChart data={cumulative(days, branch.code, date, branch.target, dayFraction)} target={branch.target} forecast={branch.forecast} />
+            <CumulativeChart data={cumulative(days, branch.code, date, branch.target)} target={branch.target} forecast={branch.forecast} />
           </Suspense>
           <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
             Nét liền = đã bán · chấm chấm = dự kiến nếu giữ tốc độ · nét đứt = KPI bán đều mỗi ngày. Xanh nằm dưới nét đứt = đang chậm.
@@ -62,10 +59,10 @@ export function BranchSalesDrawer({
               </a>
             </Descriptions.Item>
             <Descriptions.Item label="Còn thiếu">
-              {branch.remaining > 0 ? `${money(branch.remaining)} trong ${Math.ceil(branch.daysLeft)} ngày còn lại${dayFraction < 1 ? ' (kể cả hôm nay)' : ''}` : 'Đã đạt KPI tháng'}
+              {branch.remaining > 0 ? `${money(branch.remaining)} trong ${branch.daysLeft} ngày còn lại` : 'Đã đạt KPI tháng'}
             </Descriptions.Item>
             <Descriptions.Item label="Cần bán mỗi ngày">
-              {branch.needPerDay === null || branch.remaining === 0 ? '—' : `${money(branch.needPerDay)} (trung bình hiện tại ${money(branch.revenueMonth / Math.max(1e-9, dayjs(date).date() - 1 + dayFraction))})`}
+              {branch.needPerDay === null || branch.remaining === 0 ? '—' : `${money(branch.needPerDay)} (trung bình hiện tại ${money(branch.revenueMonth / dayjs(date).date())})`}
             </Descriptions.Item>
             <Descriptions.Item label="Dự kiến cuối tháng">
               {money(branch.forecast)} · <b>{pct1(branch.forecastReached)}</b> KPI (nếu giữ tốc độ hiện tại)
@@ -73,9 +70,15 @@ export function BranchSalesDrawer({
             <Descriptions.Item label={`So với ${branch.brand}`}>
               Cả thương hiệu đạt {pct1(brandReached)} KPI ({sameBrand.length} chi nhánh)
             </Descriptions.Item>
-            <Descriptions.Item label="Hoá đơn tháng">
-              {branch.invoicesMonth.toLocaleString('vi-VN')} · trung bình {Math.round(branch.revenueMonth / branch.invoicesMonth / 1000).toLocaleString('vi-VN')} nghìn đ mỗi hoá đơn
+            <Descriptions.Item label="Số lượt thu">
+              {branch.visitsMonth.toLocaleString('vi-VN')}
+              {branch.visitsMonth > 0 && ` · trung bình ${vndExact(Math.round(branch.revenueMonth / branch.visitsMonth / 1000) * 1000)} mỗi lượt`}
             </Descriptions.Item>
+            {branch.missing.length > 0 && (
+              <Descriptions.Item label="Chưa có sổ thu">
+                {branch.missing.length} ngày: {branch.missing.map((d) => dayjs(d).format('DD/MM')).join(', ')}. Các ngày này đang tính là 0.
+              </Descriptions.Item>
+            )}
           </Descriptions>
         </>
       )}

@@ -4,8 +4,8 @@
 //
 // Usage:  node scripts/try-saves.mjs           (only reads: is the data ready, what would be done)
 //         node scripts/try-saves.mjs --save    (does it)
-// Needs: the API on http://localhost:3000 and freshly reset demo data.
-const API = 'http://localhost:3000'; // local only, on purpose
+// Needs: the API on http://localhost:3100 and freshly reset demo data.
+const API = 'http://localhost:3100'; // local only, on purpose
 const SAVE = process.argv.includes('--save');
 
 // The demo owner account made by demo-reset.sh.

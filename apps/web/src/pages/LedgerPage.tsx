@@ -4,8 +4,8 @@ import { Alert, App, Button, Card, Col, DatePicker, Row, Space, Table, Tag, them
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
-import { useMe } from '../auth/auth';
-import { confirmLines, type Line, lineReasons, loadPage, loadPages, type LooseBill, moneyOf, onlyDate, type Page, type PageRow, pageReasons, removeBill, setPageDate, thousands, totals, waitText } from '../ledger/ledger';
+import { mayOpen, useMe } from '../auth/auth';
+import { confirmLines, type Line, lineReasons, loadPage, loadPages, type LooseBill, moneyOf, onlyDate, type Page, type PageRow, pageReasons, removeBill, setPageDate, setPhotoKind, thousands, totals, waitText } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { ledgerChanged } from '../todo';
@@ -59,6 +59,24 @@ function List() {
       },
     });
 
+  const isPage = (b: LooseBill) =>
+    modal.confirm({
+      title: 'Ảnh này là trang sổ thu?',
+      content: 'Phần mềm sẽ đọc lại ảnh như một trang sổ thu. Mất khoảng vài phút.',
+      okText: 'Đúng, đọc lại',
+      cancelText: 'Huỷ',
+      onOk: async () => {
+        try {
+          await setPhotoKind(b.photoId!, 'so_thu');
+          message.success('Đã đổi, đang đọc lại ảnh.');
+        } catch (e) {
+          message.error((e as Error).message);
+        }
+        ledgerChanged();
+        await load();
+      },
+    });
+
   const pages = [...(data?.pages ?? [])].sort((a, b) => Number(b.draft > 0) - Number(a.draft > 0) || (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id);
   const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <span title={r.branch.name}>{r.branch.code}</span> };
   return (
@@ -98,7 +116,7 @@ function List() {
             dataSource={data.bills}
             scroll={{ x: 'max-content' }}
             pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
-            expandable={{ expandRowByClick: true, expandedRowRender: (b) => <BillView bill={b} /> }}
+            expandable={{ expandRowByClick: true, expandedRowRender: (b) => <BillView bill={b} onSaved={load} /> }}
             columns={[
               { title: 'Số', key: 'no', render: (_, b) => b.serial ?? '?' },
               { title: 'Ngày', key: 'date', render: (_, b) => fmt(b.date) },
@@ -106,7 +124,12 @@ function List() {
               { title: 'Biển số', key: 'plate', render: (_, b) => b.plate ?? '–' },
               { title: 'Điện thoại', key: 'phone', render: (_, b) => b.phone ?? '–' },
               { title: 'Tổng (nghìn)', key: 'total', align: 'right', render: (_, b) => thousands(b.total) },
-              { title: '', key: 'act', align: 'right', render: (_, b) => <a onClick={(e) => (e.stopPropagation(), drop(b))}>Bỏ</a> },
+              { title: '', key: 'act', align: 'right', render: (_, b) => (
+                <Space size={12} onClick={(e) => e.stopPropagation()}>
+                  {owner && b.photoId !== null && <a onClick={() => isPage(b)}>Đây là sổ thu</a>}
+                  <a onClick={() => drop(b)}>Bỏ</a>
+                </Space>
+              ) },
             ]}
           />
         </Card>
@@ -118,6 +141,7 @@ function List() {
 function Detail({ id }: { id: number }) {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
+  const owner = useMe().role === 'owner';
   const [page, setPage] = useState<Page | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -182,6 +206,24 @@ function Detail({ id }: { id: number }) {
       onOk: () => run(() => confirmLines(chosen.map((l) => l.id)), `Đã duyệt ${chosen.length} dòng.`),
     });
 
+  const isBill = () =>
+    modal.confirm({
+      title: 'Ảnh này là hóa đơn?',
+      content: 'Các dòng đã đọc từ ảnh này sẽ bỏ đi, phần mềm đọc lại ảnh như một hóa đơn. Mất khoảng vài phút.',
+      okText: 'Đúng, đọc lại',
+      cancelText: 'Huỷ',
+      onOk: async () => {
+        try {
+          await setPhotoKind(page.photoId, 'hoa_don');
+          message.success('Đã đổi, đang đọc lại ảnh.');
+          ledgerChanged();
+          go('ledger');
+        } catch (e) {
+          message.error((e as Error).message);
+        }
+      },
+    });
+
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <div>
@@ -199,6 +241,11 @@ function Detail({ id }: { id: number }) {
         <Col xs={24} xl={11}>
           <Card size="small" title="Ảnh gốc" style={{ position: 'sticky', top: 16 }}>
             <PagePhoto photoId={page.photoId} />
+            {owner && page.lines.every((l) => l.status !== 'removed') && (
+              <a style={{ display: 'inline-block', marginTop: 8 }} onClick={isBill}>
+                Đây là hóa đơn, không phải sổ thu?
+              </a>
+            )}
           </Card>
         </Col>
         <Col xs={24} xl={13}>
@@ -250,7 +297,7 @@ function Detail({ id }: { id: number }) {
                 expandRowByClick: true,
                 expandedRowKeys: open === null ? [] : [open],
                 onExpand: (yes, l) => setOpen(yes ? l.id : null),
-                expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} freeBills={page.freeBills} onDone={after} />,
+                expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} freeBills={page.freeBills} onDone={after} reload={load} />,
               }}
               onRow={(l) => ({ style: { cursor: 'pointer', opacity: l.status === 'removed' ? 0.5 : 1 } })}
               columns={[
@@ -289,6 +336,7 @@ function Detail({ id }: { id: number }) {
 }
 
 function State({ l }: { l: Line }) {
+  const me = useMe();
   const { token } = theme.useToken();
   const why = lineReasons(l);
   return (
@@ -298,9 +346,15 @@ function State({ l }: { l: Line }) {
       {l.status === 'confirmed' && <span style={{ color: token.colorSuccessText }}>✓ Đã tính</span>}
       {l.status === 'removed' && <Typography.Text type="secondary">Đã bỏ</Typography.Text>}
       {l.status === 'draft' && (why.length ? <span style={{ color: token.colorErrorText }}>{why.join('. ')}</span> : <span style={{ color: token.colorWarningText }}>{waitText(l)}</span>)}
-      {l.bill && (
+      {l.bill && l.bill.photoId !== null && (
         <div>
           <PhotoLink photoId={l.bill.photoId}>Xem ảnh hóa đơn</PhotoLink>
+        </div>
+      )}
+      {l.customerId !== null && mayOpen(me.role, 'customers') && (
+        <div>
+          {/* The row opens on click: this link must not open it too. */}
+          <a onClick={(e) => (e.stopPropagation(), go('customers', `id=${l.customerId}`))}>Xem khách hàng</a>
         </div>
       )}
     </div>

@@ -19,7 +19,8 @@ import {
   targetFor,
   type KpiState,
 } from './kpiTargets';
-import { branchMonth, brandOf, defaultTarget, sampleDays, suggestedTarget, type SalesBranch } from './sampleSales';
+import { branchMonth, brandOf, defaultTarget, suggestedTarget, type SalesBranch } from './sales';
+import { testDays } from './testDays';
 
 // Node has no localStorage: a tiny in-memory one, and a window that accepts events.
 const mem = new Map<string, string>();
@@ -124,7 +125,7 @@ describe('branchMonth with targets', () => {
     brand: brandOf(name),
   }));
   it('a set target replaces the default for that branch only', () => {
-    const days = sampleDays(branches, '2026-12-19');
+    const days = testDays(branches, '2026-12-19');
     const [a, b] = branchMonth(branches, days, '2026-12-19', { CN10: 200_000_000 });
     expect(a.target).toBe(200_000_000);
     expect(a.reached).toBeCloseTo(a.revenueMonth / 200_000_000);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { money, vndExact, openFraction, behindBranches, branchMonth, brandOf, cumulative, dailyByBrand, kpiOutlook, paceOn, paceStatus, sampleDays, type SalesBranch } from './sampleSales';
+import { money, vndExact, behindBranches, branchMonth, brandOf, cumulative, dailyByBrand, daysUntil, kpiOutlook, paceOn, paceStatus, suggestedTarget, type SalesBranch } from './sales';
+import { testDays } from './testDays';
 
 const branches: SalesBranch[] = [
   'Tay Ga Hoàng Gia · 394 Nguyễn Chí Thanh',
@@ -7,13 +8,21 @@ const branches: SalesBranch[] = [
   'Sài Gòn Tay Ga · 75 Ký Con',
 ].map((name, i) => ({ code: `CN0${i + 1}`, name, brand: brandOf(name) }));
 
-describe('sample sales', () => {
-  it('same numbers on every run; one row per branch per day from the 1st', () => {
-    const a = sampleDays(branches, '2026-12-19');
-    expect(a).toEqual(sampleDays(branches, '2026-12-19'));
-    expect(a).toHaveLength(3 * 19);
-    expect(a[0].date).toBe('2026-12-01');
-    expect(a.every((d) => d.revenue > 0 && d.invoices > 0)).toBe(true);
+describe('sales of a month', () => {
+  it('the days from the 1st; suggested targets never move (the 22 branches make 8,57 tỷ)', () => {
+    expect(daysUntil('2026-12-03')).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+    const codes = Array.from({ length: 22 }, (_, i) => `CN${String(i + 1).padStart(2, '0')}`);
+    expect(money(codes.reduce((a, c) => a + suggestedTarget(c), 0))).toBe('8,57 tỷ');
+  });
+
+  it('a day without a sổ thu is said, not shown as 0; waiting money is not revenue', () => {
+    const days = testDays(branches, '2026-12-03').filter((d) => !(d.code === 'CN01' && d.date !== '2026-12-01'));
+    days.find((d) => d.code === 'CN02' && d.date === '2026-12-03')!.waiting = 500_000;
+    const [a, b] = branchMonth(branches, days, '2026-12-03');
+    expect(a).toMatchObject({ revenueDay: null, waitingDay: 0, revenueMonth: 8_000_000, missing: ['2026-12-02', '2026-12-03'] });
+    expect(b).toMatchObject({ revenueDay: 9_500_000, waitingDay: 500_000, missing: [] });
+    expect(cumulative(days, 'CN01', '2026-12-03', 31_000_000).map((d) => d.total)).toEqual([8_000_000, 8_000_000, 8_000_000]);
+    expect(dailyByBrand(branches, [], '2026-12-02')).toEqual([{ date: '2026-12-01' }, { date: '2026-12-02' }]);
   });
 
   it('brand is the name before " · "', () => {
@@ -21,10 +30,10 @@ describe('sample sales', () => {
   });
 
   it('month totals add up, and brand totals equal the company total per day', () => {
-    const days = sampleDays(branches, '2026-12-19');
+    const days = testDays(branches, '2026-12-19');
     const m = branchMonth(branches, days, '2026-12-19');
     expect(m.reduce((a, b) => a + b.revenueMonth, 0)).toBe(days.reduce((a, d) => a + d.revenue, 0));
-    for (const row of dailyByBrand(branches, days)) {
+    for (const row of dailyByBrand(branches, days, '2026-12-19')) {
       const total = days.filter((d) => d.date === row.date).reduce((a, d) => a + d.revenue, 0);
       expect(Object.entries(row).filter(([k]) => k !== 'date').reduce((a, [, v]) => a + (v as number), 0)).toBe(total);
     }
@@ -59,7 +68,7 @@ describe('KPI outlook', () => {
   });
 
   it('cumulative line ends at the month total; the KPI line is the even pace', () => {
-    const days = sampleDays(branches, '2026-12-19');
+    const days = testDays(branches, '2026-12-19');
     const m = branchMonth(branches, days, '2026-12-19')[0];
     const c = cumulative(days, m.code, '2026-12-19', m.target);
     expect(c).toHaveLength(19);
@@ -86,27 +95,5 @@ describe('money', () => {
     expect(money(5_229_350_000)).toBe('5,23 tỷ');
     expect(money(8_570_000_000)).toBe('8,57 tỷ');
     expect(vndExact(5_229_350_000)).toBe('5.229.350.000 đ');
-  });
-});
-
-describe('today as a partial day', () => {
-  it('opening hours share: 0 before 8:00, 0,5 at 14:00, 1 after 20:00', async () => {
-    const { default: dayjs } = await import('dayjs');
-    expect(openFraction(dayjs('2026-12-20T07:30:00'))).toBe(0);
-    expect(openFraction(dayjs('2026-12-20T14:00:00'))).toBe(0.5);
-    expect(openFraction(dayjs('2026-12-20T21:00:00'))).toBe(1);
-  });
-
-  it('only the last day is cut; pace and outlook count it as a part day', () => {
-    const full = sampleDays(branches, '2026-12-20');
-    const half = sampleDays(branches, '2026-12-20', 0.5);
-    const last = (rows: typeof full) => rows.filter((d) => d.date === '2026-12-20');
-    expect(half.filter((d) => d.date < '2026-12-20')).toEqual(full.filter((d) => d.date < '2026-12-20'));
-    last(half).forEach((d, i) => expect(Math.abs(d.revenue - last(full)[i].revenue / 2)).toBeLessThanOrEqual(10_000));
-    expect(sampleDays(branches, '2026-12-20', 0).filter((d) => d.date === '2026-12-20').every((d) => d.revenue === 0 && d.invoices === 0)).toBe(true);
-    expect(paceOn('2026-12-20', 0.5)).toBeCloseTo(19.5 / 31);
-    const o = kpiOutlook(195_000_000, 310_000_000, '2026-12-20', 0.5);
-    expect(o.daysLeft).toBe(11.5);
-    expect(o.forecast).toBeCloseTo(310_000_000); // 10 tr per day × 31
   });
 });

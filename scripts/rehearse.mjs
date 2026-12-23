@@ -4,12 +4,12 @@
 //
 // Usage:  node scripts/rehearse.mjs         (only reads: checks that everything needed is there)
 //         node scripts/rehearse.mjs --run   (does it; WIPES the local demo data twice)
-// Needs: Docker container hoanggia-db and the API on http://localhost:3000.
+// Needs: Docker container hoanggia-db and the API on http://localhost:3100.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const API = 'http://localhost:3000'; // local only, on purpose
+const API = 'http://localhost:3100'; // local only, on purpose
 const RESET = fileURLToPath(new URL('./demo-reset.sh', import.meta.url));
 const FILE = 'attendance_2026-12-21.csv';
 const PATH = fileURLToPath(new URL(`../packages/seed/out/${FILE}`, import.meta.url));

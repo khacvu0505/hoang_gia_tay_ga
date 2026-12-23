@@ -1,7 +1,7 @@
 // Duyệt sổ thu with a small fake database: what counts as revenue, who may touch it, and that every step is logged.
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { type Drive, DriveError } from './drive.js';
-import { type LineInput, parseDate, parseIds, parseLine, ReviewService } from './review.service.js';
+import { type LineInput, parseBill, parseDate, parseIds, parseLine, ReviewService } from './review.service.js';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -9,7 +9,7 @@ function setup() {
   const pages: Row[] = [{ id: 1, branchId: 1, date: new Date('2026-12-20') }, { id: 2, branchId: 2, date: null }];
   const line = (id: number, pageId: number, o: Row = {}): Row => ({ id, pageId, rowNo: id, plate: '10001', phone: '0900000001', bike: 'Vision', work: 'Nhớt', isBill: false, cash: 180_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, vehicleId: null, confirmedAt: null, ...o });
   const lines: Row[] = [line(1, 1), line(2, 1, { plate: '10002', phone: '9000000002' }), line(3, 1, { cash: null }), line(4, 2)];
-  const bill = (id: number, branchId: number, lineId: number | null, o: Row = {}): Row => ({ id, branchId, photoId: id, lineId, status: 'draft', reasons: [], customerName: null, ...o });
+  const bill = (id: number, branchId: number, lineId: number | null, o: Row = {}): Row => ({ id, branchId, photoId: id, lineId, status: 'draft', reasons: [], customerName: null, notes: null, writtenTotal: null, items: [{ no: 1, work: null, amount: 300_000 }, { no: 2, work: 'Nhớt', amount: 100_000 }], ...o });
   const bills: Row[] = [bill(11, 1, null, { customerName: 'Chị A' }), bill(12, 1, 2), bill(13, 2, null)];
   const customers: Row[] = [];
   const vehicles: Row[] = [];
@@ -18,7 +18,7 @@ function setup() {
   const add = (t: Row[], r: Row) => (t.push({ id: ++id, ...r }), t.at(-1)!);
   const full = (l: Row) => ({ ...l, page: pages.find((p) => p.id === l.pageId)!, bill: bills.find((b) => b.lineId === l.id) ?? null });
   const inStore = (l: Row, w: Row) => w.page?.branchId === undefined || full(l).page.branchId === w.page.branchId;
-  const unused = (key: string) => (r: Row, w: Row) => r.id === w.id && !lines.some((l) => l[key] === r.id);
+  const unused = (key: string) => (r: Row, w: Row) => r.id === w.id && (r.byHand ?? false) === w.byHand && !lines.some((l) => l[key] === r.id);
   const drop = (t: Row[], match: (r: Row, w: Row) => boolean) => async ({ where }: Row) => void t.splice(0, t.length, ...t.filter((r) => !match(r, where)));
   const db: Row = {
     $executeRaw: async () => 0,
@@ -44,7 +44,9 @@ function setup() {
       findMany: async ({ where: w }: Row) => lines.filter((l) => w.id.in.includes(l.id) && inStore(l, w)).map(full),
       update: async ({ where: w, data }: Row) => Object.assign(lines.find((l) => l.id === w.id)!, data),
     },
+    repairBillItem: { update: async ({ where: { billId_no: k }, data }: Row) => Object.assign(bills.find((b) => b.id === k.billId)!.items.find((i: Row) => i.no === k.no)!, data) },
     repairBill: {
+      findUniqueOrThrow: async ({ where: w }: Row) => structuredClone({ ...bills.find((b) => b.id === w.id)!, line: lines.find((l) => l.id === bills.find((b) => b.id === w.id)!.lineId) ?? null }),
       findFirst: async ({ where: w }: Row) => bills.find((b) => b.id === w.id && (w.branchId === undefined || b.branchId === w.branchId) && (!w.status || b.status === w.status) && (!w.OR || w.OR.some((o: Row) => o.lineId === b.lineId))) ?? null,
       update: async ({ where: w, data }: Row) => Object.assign(bills.find((b) => b.id === w.id)!, data),
       updateMany: async ({ where: w, data }: Row) => {
@@ -133,6 +135,15 @@ describe('undo and remove', () => {
     expect([t.customers.length, t.vehicles.length]).toEqual([1, 1]);
     expect(t.logs.filter((l) => l.lineId).map((l) => l.action)).toEqual(['confirm', 'reopen', 'confirm', 'confirm', 'reopen']);
   });
+  it('reopening keeps a customer and a bike that a person entered', async () => {
+    const t = setup();
+    t.customers.push({ id: 50, phone: '0900000001', name: 'Anh B', byHand: true });
+    t.vehicles.push({ id: 60, customerId: 50, plate: '10001', bike: 'Vision', byHand: true });
+    await t.service.confirm(1, input(), owner);
+    expect(t.lines[0]).toMatchObject({ customerId: 50, vehicleId: 60 });
+    await t.service.reopen(1, owner);
+    expect([t.lines[0].customerId, t.customers.length, t.vehicles.length]).toEqual([null, 1, 1]);
+  });
   it('a removed line frees its hóa đơn; a counted line must be reopened first', async () => {
     const t = setup();
     await t.service.remove(2, owner);
@@ -184,5 +195,58 @@ describe('what the page may send', () => {
     const now = Date.parse('2026-12-23T00:30:00+07:00');
     expect(parseDate({ date: '2026-12-23' }, now).toISOString()).toBe('2026-12-23T00:00:00.000Z');
     for (const date of ['2026-12-24', '2025-12-01', '2026-02-31', null, 5]) expect(() => parseDate({ date }, now)).toThrow();
+  });
+});
+
+describe('correcting a hóa đơn', () => {
+  const same = [{ no: 1, work: null, amount: 300_000 }, { no: 2, work: 'Nhớt', amount: 100_000 }];
+  const text = { items: [{ ...same[0], work: 'Bố thắng' }, same[1]], notes: 'Lốp mòn' };
+  it('words: saves and logs only what changed, and touches no status, line or warning', async () => {
+    for (const status of ['draft', 'confirmed']) {
+      const t = setup();
+      Object.assign(t.bills[1], { status });
+      const line = structuredClone(t.lines[1]);
+      await t.service.editBill(12, text, owner);
+      expect(t.bills[1]).toMatchObject({ status, lineId: 2, notes: 'Lốp mòn', items: [{ no: 1, work: 'Bố thắng', amount: 300_000 }, { no: 2, work: 'Nhớt', amount: 100_000 }] });
+      expect(t.lines[1]).toEqual(line);
+      expect(t.logs).toMatchObject([{ billId: 12, userId: 7, action: 'edit', changes: { 'work 1': [null, 'Bố thắng'], notes: [null, 'Lốp mòn'] } }]);
+      expect(Object.keys(t.logs[0].changes as object)).toHaveLength(2);
+      await t.service.editBill(12, text, owner);
+      expect(t.logs).toHaveLength(1);
+    }
+  });
+  it('price: the warnings follow the new price, but the line still waits for a person', async () => {
+    const t = setup(); // line 2 is 180.000, its hóa đơn 400.000
+    t.lines[1].reasons = ['bill_amount'];
+    const price = (amount: number | null) => t.service.editBill(12, { items: [{ ...same[0], amount }, same[1]], notes: null }, owner);
+    await price(80_000);
+    expect(t.lines[1]).toMatchObject({ status: 'draft', cash: 180_000, reasons: ['bill_edited'] });
+    expect(t.logs[0].changes).toEqual({ 'amount 1': [300_000, 80_000] });
+    await price(null);
+    expect(t.lines[1].reasons).toEqual(['bill_amount']);
+    t.bills[1].writtenTotal = 170_000;
+    await price(0);
+    expect(t.lines[1].reasons).toEqual(['bill_amount', 'bill_total']);
+    expect(t.customers).toEqual([]);
+  });
+  it('a line already approved keeps its money', async () => {
+    const t = setup();
+    await t.service.confirm(2, input({ billId: 12 }), owner);
+    const line = structuredClone(t.lines[1]);
+    await t.service.editBill(12, { items: [{ ...same[0], amount: 999_000 }, same[1]], notes: null }, owner);
+    expect(t.lines[1]).toEqual(line);
+  });
+  it('not for another store, a removed hóa đơn, or an item that is not there', async () => {
+    const t = setup();
+    await expect(t.service.editBill(13, text, { userId: 8, store: 1 })).rejects.toThrow('Không tìm thấy');
+    await expect(t.service.editBill(11, { items: [text.items[0], { no: 9, work: 'y', amount: null }], notes: null }, owner)).rejects.toThrow('đã thay đổi');
+    t.bills[0].status = 'removed';
+    await expect(t.service.editBill(11, text, owner)).rejects.toThrow('đã bị bỏ');
+    expect([t.bills[0].items[0].work, t.logs]).toEqual([null, []]);
+  });
+  it('an empty box = nothing written, 0 = free, only whole thousands', () => {
+    expect(parseBill({ items: [{ no: 1, work: '  ', amount: 0 }, { no: 2, work: ' Nhớt ' }, { no: 3, work: null, amount: 5000 }], notes: '' })).toEqual({ items: [{ no: 1, work: null, amount: 0 }, { no: 2, work: 'Nhớt', amount: null }, { no: 3, work: null, amount: 5000 }], notes: null });
+    const one = (o: object) => ({ items: [{ no: 1, work: 'x', amount: null, ...o }] });
+    for (const bad of [null, {}, { items: 'x' }, { items: [null] }, one({ no: 0 }), one({ work: 5 }), one({ work: 'x'.repeat(1001) }), one({ amount: 1500 }), one({ amount: -1000 }), one({ amount: '5' }), one({ amount: 600_000_000 }), { items: [...one({}).items, ...one({}).items] }]) expect(() => parseBill(bad)).toThrow();
   });
 });

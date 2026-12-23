@@ -163,7 +163,7 @@ it('the routes open to others than the owner are exactly these', () => {
     'GET /dashboard/meta', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /search',
     'GET /sources/attendance/days', 'GET /staff/:id/days', 'GET /uploads', 'GET /uploads/:id', 'GET /uploads/:id/rows', 'PATCH /errors/:id', 'POST /auth/password',
     'POST /catalog/aliases', 'POST /catalog/staff', 'POST /errors/:id/fix', 'POST /errors/ignore', 'POST /errors/words', 'POST /ledger/bills/:id/remove', 'POST /ledger/lines/:id/confirm', 'POST /ledger/lines/:id/remove', 'POST /ledger/lines/:id/reopen',
-    'POST /ledger/lines/confirm', 'POST /uploads', 'POST /uploads/preview', 'PUT /ledger/pages/:id/date',
+    'POST /ledger/lines/confirm', 'POST /uploads', 'POST /uploads/preview', 'PUT /ledger/bills/:id', 'PUT /ledger/pages/:id/date',
   ]);
 });
 

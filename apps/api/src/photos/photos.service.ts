@@ -6,9 +6,10 @@ import { Drive, DriveError, type DriveFile } from './drive.js';
 
 /** Every run looks this far back, so a late photo or a night without the app is not lost. */
 const LOOK_BACK_DAYS = 7;
-const KINDS: { kind: PhotoKind; label: string; key: string }[] = [
-  { kind: 'so_thu', label: 'Sổ thu', key: 'sothu' },
-  { kind: 'hoa_don', label: 'Hóa đơn', key: 'hoadon' },
+/** Photos lie together in the branch's folder and are sorted later. Whoever likes to sort them may still use these two subfolders. */
+const KINDS: { kind: PhotoKind; key: string }[] = [
+  { kind: 'so_thu', key: 'sothu' },
+  { kind: 'hoa_don', key: 'hoadon' },
 ];
 
 /** A folder link copied from the browser, or the bare id. null = take the folder away. */
@@ -27,12 +28,7 @@ export type ScanResult = { added: number; problems: { branch: string; file: stri
 export const folderKey = (name: string) =>
   name.normalize('NFD').toLowerCase().replaceAll('đ', 'd').replace(/[^a-z]/g, '');
 
-/** The one subfolder of this kind, or what is wrong. */
-function subfolder(inside: DriveFile[], { label, key }: (typeof KINDS)[number]): DriveFile | string {
-  const match = inside.filter((d) => folderKey(d.name) === key);
-  if (match.length === 1) return match[0];
-  return match.length ? `Có ${match.length} thư mục "${label}", chỉ được để một.` : `Không có thư mục "${label}" bên trong.`;
-}
+const kindOf = (d: DriveFile) => KINDS.find((k) => k.key === folderKey(d.name))?.kind;
 
 @Injectable()
 export class PhotosService {
@@ -74,9 +70,9 @@ export class PhotosService {
       return { branchId };
     }
     try {
-      const inside = await this.drive.folders(driveId);
-      const wrong = KINDS.map((k) => subfolder(inside, k)).find((x) => typeof x === 'string');
-      if (wrong) throw new DriveError(wrong);
+      // Another folder inside usually means the link is one level too high: all branches in one, and every photo would go to this one.
+      const other = (await this.drive.folders(driveId)).find((d) => !kindOf(d));
+      if (other) throw new DriveError(`Bên trong còn thư mục "${other.name}". Hãy dán link thư mục của riêng chi nhánh, trong đó chỉ có ảnh.`);
     } catch (e) {
       if (e instanceof DriveError) throw new BadRequestException(e.message);
       throw e;
@@ -106,11 +102,11 @@ export class PhotosService {
     for (const f of folders) {
       const note = (file: string | null, why: string) => void result.problems.push({ branch: f.branch.code, file, why });
       try {
-        const inside = await this.drive.folders(f.driveId);
-        for (const k of KINDS) {
-          const sub = subfolder(inside, k);
-          if (typeof sub === 'string') note(null, sub);
-          else result.added += await this.save(f.branchId, k.kind, await this.drive.filesSince(sub.id, since), note);
+        result.added += await this.save(f.branchId, null, await this.drive.filesSince(f.driveId, since), note);
+        for (const d of await this.drive.folders(f.driveId)) {
+          const kind = kindOf(d);
+          if (kind) result.added += await this.save(f.branchId, kind, await this.drive.filesSince(d.id, since), note);
+          else note(null, `Ảnh trong thư mục "${d.name}" không được đọc. Hãy để ảnh ngay trong thư mục chi nhánh.`);
         }
       } catch (e) {
         if (!(e instanceof DriveError)) throw e;
@@ -120,7 +116,7 @@ export class PhotosService {
     return result;
   }
 
-  private async save(branchId: number, kind: PhotoKind, files: DriveFile[], note: (file: string, why: string) => void): Promise<number> {
+  private async save(branchId: number, kind: PhotoKind | null, files: DriveFile[], note: (file: string, why: string) => void): Promise<number> {
     const photos = files.filter((x) => {
       const ok = x.mimeType.startsWith('image/') && x.sha256Checksum;
       if (!ok) note(x.name, 'Không phải ảnh.');

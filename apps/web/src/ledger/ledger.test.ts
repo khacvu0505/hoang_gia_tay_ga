@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { type Bill, type Line, lineReasons, onlyDate, type Page, pageReasons, thousands, totals, waitText } from './ledger';
 
-const line = (id: number, o: Partial<Line> = {}): Line => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: ['page_date'], bill: null, ...o });
+const line = (id: number, o: Partial<Line> = {}): Line => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, bill: null, ...o });
 const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
 
 it('thousands, as on the paper', () => expect([thousands(3_600_000), thousands(0), thousands(null)]).toEqual(['3.600', '0', '–']));

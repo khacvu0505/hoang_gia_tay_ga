@@ -4,8 +4,10 @@ import { Injectable } from '@nestjs/common';
 import type { PhotoKind } from '../generated/prisma/client.js';
 
 export const MODEL = 'gpt-6.2-sol'; // best of four in the trial of 22/12, see the plan
+/** Only says which paper a photo shows. Sorted 8 of 8 on 23/12, on a small copy of the photo. */
+export const SORT_MODEL = 'gpt-6-luna';
 /** USD per 1 million tokens, in and out, read directly (developers.openai.com/api/docs/pricing, 22/12/2026). */
-const PRICE: Record<string, [number, number]> = { 'gpt-6.2-sol': [2, 10] };
+const PRICE: Record<string, [number, number]> = { 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [0.1, 0.5] };
 export const costUsd = (model: string, tokensIn: number, tokensOut: number) => {
   const [i, o] = PRICE[model] ?? [10, 50]; // an unknown model counts as expensive, so the limit is never passed unseen
   return (tokensIn * i + tokensOut * o) / 1e6;
@@ -38,6 +40,18 @@ const PROMPT: Record<PhotoKind, string> = {
   hoa_don: `This photo is a Vietnamese motorbike shop's handwritten repair bill. "serial" is the printed number at the bottom left. The "Tên" line often holds the phone; a name may be under it. When a bracket joins several rows to one amount, return one item with the works joined by "; ". A slashed 0 means free = 0. Text under "Ghi chú" goes to notes, not items. ${RULES}`,
 };
 
+const SORT_SCHEMA = obj({ type: { type: 'string', enum: ['so_thu', 'hoa_don', 'other'] }, printed_so_thu: { type: 'boolean' }, printed_item_table: { type: 'boolean' } });
+const SORT_PROMPT =
+  'This photo should show one paper of a Vietnamese motorbike shop. It may be rotated. so_thu = the daily income book: a wide table, one row per customer, with the printed title "SỔ THU". hoa_don = a repair bill for one customer, with a printed table headed "TÊN HÀNG & QUY CÁCH" and "THÀNH TIỀN". other = anything else, or not readable. printed_so_thu = the printed title "SỔ THU" is really visible. printed_item_table = the printed heading "TÊN HÀNG & QUY CÁCH" is really visible. Do not guess.';
+
+/** The type, only when the printed words say the same. null = a person has to say: a hóa đơn taken for a sổ thu would add money twice. */
+export function sortedKind(payload: object | null): PhotoKind | null {
+  const p = (payload ?? {}) as { type?: unknown; printed_so_thu?: unknown; printed_item_table?: unknown };
+  if (p.type === 'so_thu' && p.printed_so_thu === true && p.printed_item_table === false) return 'so_thu';
+  if (p.type === 'hoa_don' && p.printed_item_table === true && p.printed_so_thu === false) return 'hoa_don';
+  return null;
+}
+
 /** Nothing can be read until someone acts (wrong key, no credit): stop the whole run and do not blame the photo. */
 export class ReaderStop extends Error {}
 /** The provider is away for a moment: try the photo again at the next scan, it is not the photo's fault. */
@@ -51,7 +65,15 @@ export class Reader {
     return Boolean(process.env.OPENAI_API_KEY?.trim());
   }
 
-  async read(kind: PhotoKind, mimeType: string, image: Buffer): Promise<Reading> {
+  read(kind: PhotoKind, mimeType: string, image: Buffer): Promise<Reading> {
+    return this.ask({ model: MODEL, name: kind, schema: SCHEMA[kind], prompt: PROMPT[kind], detail: 'original', maxTokens: 12_000 }, mimeType, image);
+  }
+
+  sort(mimeType: string, image: Buffer): Promise<Reading> {
+    return this.ask({ model: SORT_MODEL, name: 'sort', schema: SORT_SCHEMA, prompt: SORT_PROMPT, detail: 'low', maxTokens: 2_000 }, mimeType, image);
+  }
+
+  private async ask(q: { model: string; name: string; schema: object; prompt: string; detail: 'low' | 'original'; maxTokens: number }, mimeType: string, image: Buffer): Promise<Reading> {
     if (!this.configured) throw new ReaderStop('Chưa có khóa OpenAI.');
     const failed = (error: string, u?: Answer['usage']): Reading => ({ payload: null, error, tokensIn: u?.input_tokens ?? 0, tokensOut: u?.output_tokens ?? 0 });
     if (!READABLE.includes(mimeType)) return failed(`Ảnh dạng ${mimeType.replace('image/', '').toUpperCase()} chưa đọc được, cần gửi ảnh JPG.`);
@@ -64,11 +86,11 @@ export class Reader {
         headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY!.trim()}`, 'content-type': 'application/json' },
         signal: AbortSignal.timeout(180_000),
         body: JSON.stringify({
-          model: MODEL,
+          model: q.model,
           store: false,
-          max_output_tokens: 12_000,
-          text: { format: { type: 'json_schema', name: kind, strict: true, schema: SCHEMA[kind] } },
-          input: [{ role: 'user', content: [{ type: 'input_text', text: PROMPT[kind] }, { type: 'input_image', image_url: `data:${mimeType};base64,${image.toString('base64')}`, detail: 'original' }] }],
+          max_output_tokens: q.maxTokens,
+          text: { format: { type: 'json_schema', name: q.name, strict: true, schema: q.schema } },
+          input: [{ role: 'user', content: [{ type: 'input_text', text: q.prompt }, { type: 'input_image', image_url: `data:${mimeType};base64,${image.toString('base64')}`, detail: q.detail }] }],
         }),
       });
       body = (await res.json()) as Answer;

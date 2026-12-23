@@ -1,0 +1,101 @@
+// Khách hàng: find a customer by phone, plate or name, open the history, or add one. Most customers come by themselves from approved sổ thu lines.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Input, Space, Table, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { go } from '../App';
+import { CustomerDrawer } from '../customers/CustomerDrawer';
+import { CustomerModal } from '../customers/CustomerModal';
+import { type CustomerRow, digits, isPhone, loadCustomers, PAGE_SIZE, phoneText } from '../customers/customers';
+import { vndExact } from '../sales/sales';
+
+/** `#/customers?id=5` opens that customer. */
+const readId = () => Number(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) || null;
+const DEBOUNCE_MS = 250;
+
+export function CustomersPage() {
+  const [id, setId] = useState(readId);
+  const [text, setText] = useState('');
+  const [asked, setAsked] = useState({ q: '', page: 1 });
+  const [data, setData] = useState<{ total: number; customers: CustomerRow[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const last = useRef(0);
+
+  useEffect(() => {
+    const on = () => setId(readId());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setAsked((a) => (a.q === text.trim() ? a : { q: text.trim(), page: 1 })), DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [text]);
+
+  const load = useCallback(async () => {
+    const mine = ++last.current; // a slow older answer must not replace a newer one
+    setLoading(true);
+    try {
+      const d = await loadCustomers(asked.q, asked.page);
+      if (mine !== last.current) return;
+      setData(d);
+      setErr(null);
+    } catch (e) {
+      if (mine === last.current) setErr((e as Error).message);
+    } finally {
+      if (mine === last.current) setLoading(false);
+    }
+  }, [asked]);
+  useEffect(() => void load(), [load]);
+
+  const open = (n: number) => go('customers', `id=${n}`);
+  return (
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+      <div>
+        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
+          Khách hàng
+        </Typography.Title>
+        <Typography.Text type="secondary">Khách tự có ở đây khi dòng sổ thu của họ được duyệt. Bấm vào khách để xem lịch sử sửa xe.</Typography.Text>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Input.Search allowClear aria-label="Tìm khách hàng" placeholder="Tìm số điện thoại, biển số hoặc tên" style={{ width: 340, maxWidth: '100%' }} value={text} onChange={(e) => setText(e.target.value)} />
+        {data && <Typography.Text type="secondary">{data.total.toLocaleString('vi-VN')} khách</Typography.Text>}
+        <Button type="primary" icon={<PlusOutlined />} style={{ marginInlineStart: 'auto' }} onClick={() => setAdding(true)}>
+          Thêm khách hàng
+        </Button>
+      </div>
+      {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
+      <Table<CustomerRow>
+        size="small"
+        rowKey="id"
+        loading={loading}
+        dataSource={data?.customers}
+        scroll={{ x: 'max-content' }}
+        locale={{ emptyText: asked.q ? `Không có khách nào khớp "${asked.q}"` : 'Chưa có khách hàng nào' }}
+        pagination={{ current: asked.page, pageSize: PAGE_SIZE, total: data?.total ?? 0, hideOnSinglePage: true, showSizeChanger: false, onChange: (page) => setAsked((a) => ({ ...a, page })) }}
+        onRow={(c) => ({ onClick: () => open(c.id), style: { cursor: 'pointer' } })}
+        columns={[
+          { title: 'Điện thoại', key: 'phone', render: (_, c) => <a>{phoneText(c.phone)}</a> },
+          { title: 'Tên', key: 'name', render: (_, c) => c.name ?? <Typography.Text type="secondary">chưa có tên</Typography.Text> },
+          { title: 'Biển số xe', key: 'plates', render: (_, c) => c.plates.join(', ') || '–' },
+          { title: 'Lần gần nhất', key: 'last', render: (_, c) => (c.lastVisit ? dayjs(c.lastVisit).format('DD/MM/YYYY') : 'chưa ghé') },
+          { title: 'Số lần', dataIndex: 'visits', align: 'right' },
+          { title: 'Đã trả', key: 'paid', align: 'right', render: (_, c) => vndExact(c.paid) },
+        ]}
+      />
+      <CustomerDrawer id={id} onClose={() => go('customers')} onChanged={() => void load()} />
+      {adding && (
+        <CustomerModal
+          phone={isPhone(text) ? digits(text) : ''}
+          onClose={() => setAdding(false)}
+          onSaved={(n) => {
+            setAdding(false);
+            void load();
+            open(n);
+          }}
+        />
+      )}
+    </Space>
+  );
+}
