@@ -215,13 +215,13 @@ export function generate(opts: Options): Generated {
         break;
       case 'bad_time': {
         const day = src.punch_time.slice(0, 10);
-        const bad = [`${day} 25:61:00`, `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)} 7h30`, 'không rõ'];
+        const bad = [`${day} 25:61:00`, `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`, 'không rõ'];
         row = { ...src, punch_time: bad[between(0, bad.length - 1)] };
         at = slots.indexOf(srcSlot) + between(0, 3);
         break;
       }
       case 'bad_type':
-        row = { ...src, type: ['IN1', 'vao', '3'][between(0, 2)] };
+        row = { ...src, type: [src.type === 'in' ? 'IN1' : 'OUT1', src.type === 'in' ? 'IN1' : 'OUT1', '3'][between(0, 2)] };
         at = slots.indexOf(srcSlot) + between(0, 3);
         break;
       case 'duplicate':

@@ -31,12 +31,31 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
   const dash = () => new DashboardService(prisma!);
   afterAll(() => prisma?.$disconnect());
 
+  it('most late of one brand: cut to the limit after the brand, so nobody of a small brand is lost', async () => {
+    const { firstDate, lastDate } = meta!;
+    const everyone = await prisma!.$queryRaw<{ brand: string; n: number }[]>`
+      SELECT split_part(b.name, ' · ', 1) AS brand, count(DISTINCT a.staff_id)::int AS n FROM mart.daily_attendance a JOIN core.branch b ON b.id = a.branch_id
+      WHERE a.status = 'late' AND a.date BETWEEN ${firstDate}::date AND ${lastDate}::date GROUP BY 1`;
+    for (const { brand, n } of everyone) {
+      const top = await dash().topLate(firstDate, lastDate, 5, undefined, brand);
+      expect(top.length).toBe(Math.min(5, n));
+      expect(top.every((t) => t.branchName.split(' · ')[0] === brand)).toBe(true);
+    }
+  });
+  it('one brand: only the branches whose name starts with it', async () => {
+    const day = meta!.lastDate;
+    const all = await dash().branchDay(day);
+    const brand = all[0].name.split(' · ')[0];
+    const [d] = await dash().days(day, day, undefined, brand);
+    expect(d.present).toBe(all.filter((b) => b.name.split(' · ')[0] === brand && b.sourceStatus !== 'missing').reduce((a, b) => a + b.present, 0));
+    expect(await dash().days(day, day, undefined, "x' OR 1=1")).toEqual([]);
+  });
   it('every day: totals = sum of branches = people list', async () => {
     const days = await dash().days(meta!.firstDate, meta!.lastDate);
     expect(days.length).toBeGreaterThan(0);
     for (const d of days) {
       const br = await dash().branchDay(d.date);
-      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.reduce((a, b) => a + b[k], 0);
+      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.filter((b) => b.sourceStatus !== 'missing').reduce((a, b) => a + b[k], 0); // not sent = not counted
       expect({ staff: d.staffTotal, present: d.present, late: d.late, absent: d.absent, early: d.early, mo: d.missingOut }).toEqual({
         staff: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), mo: sum('missingOut'),
       });

@@ -2,6 +2,7 @@
 // On those days its staff are not counted absent and the branch is not "chưa gửi". Saving rebuilds the summary.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, App, AutoComplete, Button, Card, Col, DatePicker, Form, Radio, Row, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
 import {
@@ -149,16 +150,9 @@ export function ClosuresPage() {
   const filterOption = (input: string, o?: { label: string }) => (o?.label ?? '').toLowerCase().includes(input.toLowerCase());
 
   return (
-    <Space orientation="vertical" size={24} style={{ width: '100%' }}>
-      <div>
-        <Typography.Title level={3} style={{ marginBottom: 4 }}>
-          Lịch nghỉ chi nhánh
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          Đặt những ngày chi nhánh đóng cửa: Tết, nghỉ lễ, đi du lịch, sửa cửa hàng… Ngày nghỉ thì nhân viên không bị tính vắng và chi nhánh
-          không bị báo "chưa gửi dữ liệu". Đặt cho ngày đã qua cũng được: số liệu sẽ được tính lại.
-        </Typography.Text>
-      </div>
+    <Page>
+      <PageHead title="Lịch nghỉ chi nhánh">Đặt những ngày chi nhánh đóng cửa: Tết, nghỉ lễ, đi du lịch, sửa cửa hàng… Ngày nghỉ thì nhân viên không bị tính vắng và chi nhánh
+          không bị báo "chưa gửi dữ liệu". Đặt cho ngày đã qua cũng được: số liệu sẽ được tính lại.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} closable onClose={() => setErr(null)} />}
 
       <Row gutter={[16, 16]}>
@@ -263,7 +257,7 @@ export function ClosuresPage() {
                         <b>{c.branch.code}</b> <Typography.Text type="secondary">{c.branch.name}</Typography.Text>
                       </span>
                     ) : (
-                      <Tag color="blue">Tất cả chi nhánh</Tag>
+                      <Tag>Tất cả chi nhánh</Tag>
                     ),
                 },
                 {
@@ -296,6 +290,6 @@ export function ClosuresPage() {
           </Card>
         </Col>
       </Row>
-    </Space>
+    </Page>
   );
 }

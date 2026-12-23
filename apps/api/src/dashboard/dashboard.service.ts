@@ -1,8 +1,10 @@
 // Read-only queries for the dashboard. Everything comes from mart.* (built by the summary SQL) plus names from core.*.
+// `store` limits an answer to one store (a trưởng cửa hàng).
 // Dates in and out are local Vietnam dates as "YYYY-MM-DD"; times are local "HH:MM".
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { checkRange } from '../summary/summary.service.js';
+import { checkRange, localDate } from '../summary/summary.service.js';
 import { TZ } from '../summary/daily.sql.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -12,6 +14,9 @@ export function checkDate(d: unknown, name = 'date'): string {
   }
   return d;
 }
+
+const sumSent = (column: 'staff_total' | 'present' | 'late' | 'absent' | 'early' | 'missing_out') =>
+  Prisma.sql`COALESCE(sum(${Prisma.raw(column)}) FILTER (WHERE source_status <> 'missing'), 0)::int`;
 
 const STATUSES = ['on_time', 'late', 'absent'] as const;
 
@@ -44,32 +49,37 @@ export class DashboardService {
     return r?.first && r.last ? { firstDate: r.first, lastDate: r.last } : null;
   }
 
-  async branches() {
+  async branches(store?: number) {
     return this.prisma.$queryRaw<{ id: number; code: string; name: string; staffCount: number }[]>`
       SELECT b.id, b.code, b.name, count(s.id)::int AS "staffCount"
-      FROM core.branch b LEFT JOIN core.staff s ON s.branch_id = b.id
+      FROM core.branch b LEFT JOIN core.staff s ON s.branch_id = b.id AND (s.end_date IS NULL OR s.end_date >= ${localDate(new Date())}::date)
+      WHERE ${store ?? null}::int IS NULL OR b.id = ${store ?? null}::int
       GROUP BY b.id ORDER BY b.code`;
   }
 
-  /** One row per work day: totals over all branches (or one branch). */
-  async days(from: string, to: string, branchId?: number): Promise<DayRow[]> {
+  /**
+   * One row per work day: totals over all branches (or one branch, or one brand = the name before " · "). Branches that have not sent that day are left out of the
+   * numbers and counted in branchesMissing: nobody knows yet who came to work there.
+   */
+  async days(from: string, to: string, branchId?: number, brand?: string): Promise<DayRow[]> {
     checkRange(from, to);
     const b = branchId ?? null;
+    const own = brand ? Prisma.sql`AND branch_id IN (SELECT id FROM core.branch WHERE split_part(name, ' · ', 1) = ${brand})` : Prisma.empty;
     return this.prisma.$queryRaw<DayRow[]>`
       WITH br AS (
         SELECT date,
-               sum(staff_total)::int AS "staffTotal", sum(present)::int AS present, sum(late)::int AS late,
-               sum(absent)::int AS absent, sum(early)::int AS early, sum(missing_out)::int AS "missingOut",
+               ${sumSent('staff_total')} AS "staffTotal", ${sumSent('present')} AS present, ${sumSent('late')} AS late,
+               ${sumSent('absent')} AS absent, ${sumSent('early')} AS early, ${sumSent('missing_out')} AS "missingOut",
                count(*) FILTER (WHERE source_status = 'missing' AND staff_total > 0)::int AS "branchesMissing",
                count(*) FILTER (WHERE source_status = 'closed')::int AS "branchesClosed"
         FROM mart.daily_branch
-        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
+        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int) ${own}
         GROUP BY date
       ),
       lm AS (
         SELECT date, round(avg(late_min) FILTER (WHERE status = 'late'), 1)::float AS "avgLateMin"
         FROM mart.daily_attendance
-        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
+        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int) ${own}
         GROUP BY date
       )
       SELECT to_char(br.date, 'YYYY-MM-DD') AS date, br."staffTotal", br.present, br.late, br.absent, br.early,
@@ -79,7 +89,7 @@ export class DashboardService {
   }
 
   /** Per-branch numbers for one day. A closed branch has sourceStatus 'closed', its reason, and how many staff punched anyway. */
-  async branchDay(date: string) {
+  async branchDay(date: string, store?: number) {
     checkDate(date);
     return this.prisma.$queryRaw<
       {
@@ -101,11 +111,11 @@ export class DashboardService {
              d.early, d.missing_out AS "missingOut", d.source_status AS "sourceStatus",
              d.closed_reason AS "closedReason", d.closed_punch_staff AS "closedPunchStaff"
       FROM mart.daily_branch d JOIN core.branch b ON b.id = d.branch_id
-      WHERE d.date = ${date}::date
+      WHERE d.date = ${date}::date AND (${store ?? null}::int IS NULL OR d.branch_id = ${store ?? null}::int)
       ORDER BY b.code`;
   }
 
-  /** People for one day, optionally one branch and one status. Late first, then absent. */
+  /** People for one day, optionally one branch and one status. Late first, then absent. Same people as counted in days(). */
   async people(date: string, branchId?: number, status?: string) {
     checkDate(date);
     if (status !== undefined && !(STATUSES as readonly string[]).includes(status)) {
@@ -134,14 +144,15 @@ export class DashboardService {
       FROM mart.daily_attendance a
       JOIN core.staff s ON s.id = a.staff_id
       JOIN core.branch b ON b.id = a.branch_id
+      JOIN mart.daily_branch d ON d.date = a.date AND d.branch_id = a.branch_id AND d.source_status <> 'missing'
       WHERE a.date = ${date}::date
         AND (${b}::int IS NULL OR a.branch_id = ${b}::int)
         AND (${st}::text IS NULL OR a.status::text = ${st}::text)
       ORDER BY CASE a.status WHEN 'late' THEN 0 WHEN 'absent' THEN 1 ELSE 2 END, a.late_min DESC, s.code`;
   }
 
-  /** Staff late most often in the range. Ties: more late minutes first. */
-  async topLate(from: string, to: string, limit = 5) {
+  /** Staff late most often in the range, of one store or one brand (cut to `limit` after that, so a small brand keeps its own people). Ties: more late minutes first. */
+  async topLate(from: string, to: string, limit = 5, store?: number, brand?: string) {
     checkRange(from, to);
     const n = Math.min(Math.max(Math.trunc(limit) || 5, 1), 50);
     return this.prisma.$queryRaw<
@@ -153,18 +164,20 @@ export class DashboardService {
       JOIN core.staff s ON s.id = a.staff_id
       JOIN core.branch b ON b.id = a.branch_id
       WHERE a.status = 'late' AND a.date BETWEEN ${from}::date AND ${to}::date
+        AND (${store ?? null}::int IS NULL OR a.branch_id = ${store ?? null}::int)
+        ${brand ? Prisma.sql`AND split_part(b.name, ' · ', 1) = ${brand}` : Prisma.empty}
       GROUP BY a.staff_id, s.code, s.name, b.code, b.name
       ORDER BY "lateDays" DESC, "lateMin" DESC, s.code
       LIMIT ${n}`;
   }
 
   /** Staff and branches matching q (code or name, accents ignored). Small lists, so it is done in memory. */
-  async search(q: string) {
+  async search(q: string, store?: number) {
     const needle = fold(q ?? '');
     if (needle.length === 0) return { staff: [], branches: [] };
     const [staff, branches] = await Promise.all([
-      this.prisma.staff.findMany({ select: { id: true, code: true, name: true, branch: { select: { code: true } } } }),
-      this.prisma.branch.findMany({ select: { id: true, code: true, name: true } }),
+      this.prisma.staff.findMany({ where: { branchId: store }, select: { id: true, code: true, name: true, branch: { select: { code: true } } } }),
+      this.prisma.branch.findMany({ where: { id: store }, select: { id: true, code: true, name: true } }),
     ]);
     const hit = (...xs: string[]) => xs.some((x) => fold(x).includes(needle));
     return {
@@ -176,11 +189,11 @@ export class DashboardService {
     };
   }
 
-  /** One person's days in the range, newest first. */
-  async staffDays(staffId: number, from: string, to: string) {
+  /** One person's days in the range, newest first. With `store`: someone who works there now, and only their days there. */
+  async staffDays(staffId: number, from: string, to: string, store?: number) {
     checkRange(from, to);
     const staff = await this.prisma.staff.findUnique({
-      where: { id: staffId },
+      where: { id: staffId, branchId: store },
       select: { id: true, code: true, name: true, branch: { select: { code: true, name: true } } },
     });
     if (!staff) throw new BadRequestException(`No staff with id ${staffId}.`);
@@ -193,6 +206,7 @@ export class DashboardService {
              late_min AS "lateMin", early_min AS "earlyMin", missing_out AS "missingOut"
       FROM mart.daily_attendance
       WHERE staff_id = ${staffId} AND date BETWEEN ${from}::date AND ${to}::date
+        AND (${store ?? null}::int IS NULL OR branch_id = ${store ?? null}::int)
       ORDER BY date DESC`;
     return { staff, days };
   }

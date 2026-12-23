@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { AlsoManager, Store } from '../auth/auth.guard.js';
 import { ClosuresService, parseClosureCreate, parseClosureUpdate } from './closures.service.js';
 
 /** Lịch nghỉ chi nhánh. Every write rebuilds the attendance summary for the days it touches. */
@@ -6,9 +7,10 @@ import { ClosuresService, parseClosureCreate, parseClosureUpdate } from './closu
 export class ClosuresController {
   constructor(private readonly closures: ClosuresService) {}
 
+  @AlsoManager()
   @Get()
-  list() {
-    return this.closures.list();
+  list(@Store() store: number | undefined) {
+    return this.closures.list(store);
   }
 
   /** Body { branchIds: number[] | null (null = every branch), dateFrom: "YYYY-MM-DD", dateTo, reason }. */

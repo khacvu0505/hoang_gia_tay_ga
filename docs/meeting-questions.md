@@ -33,7 +33,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
     - Trả lời:
 11. 🔴 Cho em xin **1 file xuất thật** (vài ngày là đủ).
     - Trả lời:
-12. 🔴 Mấy giờ mỗi ngày có dữ liệu? Ai gửi, hay để hệ thống tự lấy? Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
+12. 🔴 Mấy giờ mỗi ngày có dữ liệu? **Dự kiến: mỗi cửa hàng 1 file, cùng một mẫu, trưởng cửa hàng nhập. Đúng không?** Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
     - Trả lời:
 13. 🟡 Có cần đưa dữ liệu chấm công cũ (các tháng trước) vào không?
     - Trả lời:
@@ -59,9 +59,9 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
 
 ## 5. Kinh doanh và chỉ tiêu KPI
 
-22. 🔴 Số doanh thu lấy từ KiotViet, hay từ báo cáo ngày chi nhánh gửi lên? *(Tài liệu 17/12 không nhắc KiotViet; bản demo đang giả định KiotViet.)*
-    - Trả lời:
-23. 🟡 KiotViet: dùng gói nào, ai quản trị? Mở được quyền API chỉ xem không, hay chỉ xuất Excel?
+22. 🔴 Số doanh thu lấy từ đâu?
+    - Trả lời: Từ **sổ thu** của chi nhánh (chụp ảnh, tải lên Google Drive trước khi qua ngày mới). Không dùng KiotViet. *(22/12)*
+23. 🟡 Sổ thu và hóa đơn: ở mỗi chi nhánh ai chụp, ai tải lên Drive, lúc mấy giờ? Các mã TT / FB / XQ / ĐN / GT ở cột "Ngày", số "03" trên hóa đơn và chữ "TC" cuối sổ nghĩa là gì?
     - Trả lời:
 24. 🟡 Chỉ tiêu KPI đặt theo chi nhánh từng tháng, hay theo nhân viên bán? Ai nhập, ai duyệt?
     - Trả lời:
@@ -70,7 +70,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
 
 ## 6. Tin nhắn báo cáo hằng ngày
 
-26. 🟡 Gửi qua đâu: Zalo OA, nhóm Zalo hay email? Đã có tài khoản Zalo OA chưa?
+26. 🟡 Dự kiến gửi bằng **Zalo Bot** (công ty chưa có Zalo OA, bot không cần OA). Đúng không?
     - Trả lời:
 27. 🟡 Gửi lúc mấy giờ: 8:30 / 20:30 hay 9:30 / 20:35? Ai nhận?
     - Trả lời:
@@ -127,11 +127,11 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
     - Trả lời:
 34. 🔴 Anh chủ yếu **xem trên web**, hay **chỉ cần nhận tin nhắn**? Xem bằng điện thoại hay máy tính?
     - Trả lời:
-35. 🟡 Ai được sửa quy tắc chấm công, sửa dòng lỗi, chốt KPI?
+35. 🟡 Ai được sửa quy tắc chấm công, chốt KPI? **Dự kiến: trưởng cửa hàng tự sửa dòng chấm công của cửa hàng mình, không sửa được nơi khác. Đúng không, có cần anh duyệt?**
     - Trả lời:
 36. 🔴 Đồng ý đưa lên mạng không (phải làm đăng nhập trước)? Chi phí khoảng $10–15/tháng có ổn không? *(con số lấy từ kịch bản demo, chưa kiểm lại)*
     - Trả lời:
-37. 🟡 Tài khoản máy chủ, tên miền, Zalo OA, KiotViet đứng tên ai? *(Nên là tài khoản công ty, không phải cá nhân.)*
+37. 🟡 Tài khoản máy chủ, tên miền, Zalo OA, Google Drive đứng tên ai? *(Nên là tài khoản công ty, không phải cá nhân.)*
     - Trả lời:
 
 ## 9. Sau khi chạy
@@ -152,7 +152,7 @@ Câu trả lời bằng lời chưa đủ, phải có đồ thật:
 - [ ] Danh sách chi nhánh + mã + thương hiệu
 - [ ] Quy định giờ làm viết thành con số (giờ vào, giờ về, ân hạn, tăng ca)
 - [ ] Danh sách nghỉ phép (nếu có) và ai cập nhật
-- [ ] Quyền KiotViet (API chỉ xem) hoặc 1 file Excel xuất mẫu
+- [ ] Ảnh sổ thu + tất cả hóa đơn **cùng ngày** của 2 chi nhánh × 3 ngày
 - [ ] Tài khoản Zalo OA (nếu gửi qua Zalo)
 - [ ] Tên + số điện thoại người đầu mối
 
@@ -165,4 +165,4 @@ Phía mình làm ngay sau buổi gặp:
 ---
 
 **Thứ tự làm sau buổi gặp:** chốt nhóm 1–2 → có file thật + quy tắc (nhóm 3–4) → chạy thử 3 chi nhánh, so với bảng công
-làm tay → làm đăng nhập (nhóm 8) → đưa lên mạng → gửi tin hằng ngày (nhóm 6) → nối KiotViet (nhóm 5).
+làm tay → làm đăng nhập (nhóm 8) → đưa lên mạng → gửi tin hằng ngày (nhóm 6) → đọc sổ thu, hóa đơn (nhóm 5).
