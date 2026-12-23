@@ -11,7 +11,7 @@ export type NewPassword = { id: number; login: string; password: string };
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'Chủ công ty', manager: 'Trưởng cửa hàng' };
 /** What a trưởng cửa hàng can open; the first one is where they start. The API checks this too. */
-export const MANAGER_PAGES: readonly string[] = ['upload', 'errors', 'ledger', 'attendance'];
+export const MANAGER_PAGES: readonly string[] = ['upload', 'ledger', 'attendance'];
 export const mayOpen = (role: Role, page: string) => role === 'owner' || MANAGER_PAGES.includes(page);
 
 export const loadMe = () => api<Me>('/auth/me');

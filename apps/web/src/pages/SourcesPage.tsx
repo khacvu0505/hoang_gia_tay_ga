@@ -1,6 +1,7 @@
 // Kết nối phần mềm: where data comes from, whether it came, and everything received so far. The technical part is folded.
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Alert, App, Button, Card, Col, Collapse, DatePicker, Row, Space, Table, Tag, theme, Typography } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
 import { api } from '../api';
@@ -42,17 +43,12 @@ export function SourcesPage() {
   const lastDay = days.findLast((d) => d.received > 0);
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <div>
-        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-          Kết nối phần mềm
-        </Typography.Title>
-        <Typography.Text type="secondary">Dữ liệu đến từ đâu và đã về đủ chưa.</Typography.Text>
-      </div>
+    <Page>
+      <PageHead title="Kết nối phần mềm">Dữ liệu đến từ đâu và đã về đủ chưa.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
 
       <Row gutter={[16, 16]}>
-        <SourceCard name="Chấm công" status={loading || err ? null : last ? <Tag color="success">✓ Đang nhận</Tag> : <Tag color="warning">Chưa nhận gì</Tag>}>
+        <SourceCard name="Chấm công" status={loading || err ? null : last ? <Tag>✓ Đang nhận</Tag> : <Tag color="warning">Chưa nhận gì</Tag>}>
           {last ? (
             <>
               Lần nhận gần nhất: {dayjs(last.uploadedAt).format('HH:mm DD/MM/YYYY')}, {last.method === 'api' ? 'máy tự gửi' : 'nhập file'}.
@@ -71,9 +67,6 @@ export function SourcesPage() {
             </SourceCard>
           )}
         />
-        <SourceCard name="Báo cáo chi nhánh" status={<Tag>Chưa kết nối</Tag>}>
-          Cần chốt mẫu báo cáo mà các chi nhánh gửi mỗi ngày.
-        </SourceCard>
       </Row>
 
       <Card size="small" title="Chấm công 14 ngày gần đây">
@@ -98,7 +91,7 @@ export function SourcesPage() {
           })}
           columns={[
             { title: 'Lúc nhận', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
-            { title: 'Cách gửi', dataIndex: 'method', render: (m: FileRow['method']) => (m === 'api' ? <Tag color="blue">Máy tự gửi</Tag> : <Tag>Nhập file</Tag>) },
+            { title: 'Cách gửi', dataIndex: 'method', render: (m: FileRow['method']) => (m === 'api' ? <Tag>Máy tự gửi</Tag> : <Tag>Nhập file</Tag>) },
             { title: 'Tên', dataIndex: 'filename', render: (v: string) => <a>{v}</a> },
             { title: 'Lượt chấm', dataIndex: 'punches', align: 'right' },
             {
@@ -113,7 +106,7 @@ export function SourcesPage() {
                       go('errors', `file=${f.id}`);
                     }}
                   >
-                    <Tag color="red" style={{ cursor: 'pointer', marginInlineEnd: 0 }}>{n} ›</Tag>
+                    <Tag color="warning" style={{ cursor: 'pointer', marginInlineEnd: 0 }}>{n} ›</Tag>
                   </a>
                 ) : (
                   0
@@ -145,13 +138,13 @@ export function SourcesPage() {
           <FileDetailDrawer fileId={openFile} onClose={() => setOpenFile(null)} />
         </Suspense>
       )}
-    </Space>
+    </Page>
   );
 }
 
 function SourceCard({ name, status, children }: { name: string; status: ReactNode; children: ReactNode }) {
   return (
-    <Col xs={24} md={8}>
+    <Col xs={24} md={12}>
       <Card size="small" style={{ height: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
           <Typography.Text strong>{name}</Typography.Text>
@@ -166,13 +159,10 @@ function SourceCard({ name, status, children }: { name: string; status: ReactNod
 /** One box per day, oldest first. Icon and words carry the meaning; colour only helps. */
 function DayStrip({ days, today }: { days: ReceivedDay[]; today: string }) {
   const { token } = theme.useToken();
-  const LOOK: Record<DayState['kind'], { color: string; background: string }> = {
-    full: { color: token.colorSuccessText, background: token.colorSuccessBg },
-    partial: { color: token.colorWarningText, background: token.colorWarningBg },
-    none: { color: token.colorErrorText, background: token.colorErrorBg },
-    closed: { color: token.colorTextSecondary, background: token.colorFillQuaternary },
-    waiting: { color: token.colorTextSecondary, background: token.colorFillQuaternary },
-  };
+  // Only a day that needs something stands out; the sign and the words say what.
+  const quiet: CSSProperties = { color: 'var(--ink2)', background: 'var(--up2)' };
+  const care: CSSProperties = { color: 'var(--acc)', background: 'var(--up2)', boxShadow: 'inset 0 0 0 1px var(--line2)' };
+  const LOOK: Record<DayState['kind'], CSSProperties> = { full: quiet, partial: care, none: care, closed: quiet, waiting: quiet };
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(62px, 1fr))', gap: 4, minHeight: 84 }}>
       {days.map((d) => {

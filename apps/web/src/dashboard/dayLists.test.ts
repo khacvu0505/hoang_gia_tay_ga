@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BranchDay } from './attendanceDay';
-import { CARD_LIST, dayInRange, filterPeople, hasProblem, PEOPLE_FILTERS, problemsFirst, readAttendanceLink, type Person } from './dayLists';
-import { KPIS } from './kpis';
+import { dayInRange, filterPeople, problemsFirst, readAttendanceLink, type Person } from './dayLists';
 
 const person = (code: string, p: Partial<Person>): Person => ({
   staffId: 1, code, name: code, branchCode: 'CN01', status: 'on_time', firstIn: '07:00', lastOut: '17:40', lateMin: 0, earlyMin: 0, missingOut: false, ...p,
@@ -28,11 +27,6 @@ describe('people lists', () => {
     ['early', ['lateEarly']],
     ['missingOut', ['noOut']],
   ] as const)('%s', (key, codes) => expect(filterPeople(people, key).map((p) => p.code)).toEqual(codes));
-
-  it('every card is either a people list or one of the two that go elsewhere', () => {
-    expect(KPIS.map((k) => k.key).filter((k) => !CARD_LIST[k])).toEqual(['branchesMissing', 'openErrors']);
-    expect(Object.values(CARD_LIST).every((f) => PEOPLE_FILTERS.some((x) => x.key === f))).toBe(true);
-  });
 });
 
 describe('branches', () => {
@@ -48,13 +42,6 @@ describe('branches', () => {
     ];
     expect(problemsFirst(list).map((b) => b.code)).toEqual(['CN06', 'CN05', 'CN07', 'CN04', 'CN03', 'CN01', 'CN02']);
     expect(list[0].code).toBe('CN01');
-  });
-  it('hasProblem', () => {
-    expect(hasProblem(branch('a', {}))).toBe(false);
-    expect(hasProblem(branch('a', { missingOut: 1 }))).toBe(true);
-    expect(hasProblem(branch('a', { sourceStatus: 'missing' }))).toBe(true);
-    expect(hasProblem(branch('a', { sourceStatus: 'closed', staffTotal: 0 }))).toBe(false);
-    expect(hasProblem(branch('a', { sourceStatus: 'closed', staffTotal: 0, closedPunchStaff: 2 }))).toBe(true);
   });
 });
 

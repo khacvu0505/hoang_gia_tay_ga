@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { aboutCode } from './questions';
+import { aboutCode, answerCount } from './questions';
+
+it('counts answers, not rows: all the rows with their own problem are one', () => {
+  const codes = [{ kind: 'staff' as const, code: 'NV926', rows: 3, branchCodes: [], firstDay: null, lastDay: null }];
+  expect([answerCount({ codes, words: [{ word: 'IN1', rows: 9 }] }, 83), answerCount({ codes, words: [] }, 0), answerCount({ codes: [], words: [] }, 0)]).toEqual([3, 1, 0]);
+});
 
 describe('aboutCode', () => {
   const c = { kind: 'staff' as const, code: 'NV926', rows: 3, branchCodes: ['CN05', 'CN06'], firstDay: '2026-12-08', lastDay: '2026-12-19' };

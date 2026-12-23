@@ -1,6 +1,7 @@
 // Người dùng: the owner makes the accounts and passes on the first password. No e-mail, no sign-up.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Form, Input, Modal, Radio, Select, Space, Table, Tag, Typography } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import { PlusOutlined } from '@ant-design/icons';
 import { createUser, loadUsers, lockUser, resetPassword, ROLE_LABEL, updateUser, useMe, type NewPassword, type Role, type User } from '../auth/auth';
 import { loadBranches, type Branch } from '../catalog/catalog';
@@ -62,18 +63,17 @@ export function UsersPage() {
   }
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <div>
-          <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-            Người dùng
-          </Typography.Title>
-          <Typography.Text type="secondary">Trưởng cửa hàng chỉ thấy và chỉ sửa được cửa hàng của mình.</Typography.Text>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} disabled={loading || err !== null} onClick={() => setEditing('new')}>
+    <Page>
+      <PageHead
+        title="Người dùng"
+        actions={
+          <Button type="primary" icon={<PlusOutlined />} disabled={loading || err !== null} onClick={() => setEditing('new')}>
           Thêm người
         </Button>
-      </div>
+        }
+      >
+        Trưởng cửa hàng chỉ thấy và chỉ sửa được cửa hàng của mình.
+      </PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} />}
       <Table<User>
         size="small"
@@ -83,7 +83,7 @@ export function UsersPage() {
         pagination={{ defaultPageSize: 30, hideOnSinglePage: true, showSizeChanger: false }}
         columns={[
           // Two lines per person: fits a phone without scrolling sideways.
-          { title: 'Người dùng', key: 'name', render: (_, u) => <TwoLines top={<>{u.name} {u.locked && <Tag color="red">Đã khoá</Tag>}</>} bottom={u.login} /> },
+          { title: 'Người dùng', key: 'name', render: (_, u) => <TwoLines top={<>{u.name} {u.locked && <Tag color="warning">Đã khoá</Tag>}</>} bottom={u.login} /> },
           {
             title: 'Vai trò',
             key: 'role',
@@ -127,7 +127,7 @@ export function UsersPage() {
           <Alert type="warning" showIcon title="Mật khẩu chỉ hiện một lần này. Nếu quên, bấm Đặt lại mật khẩu." />
         </Modal>
       )}
-    </Space>
+    </Page>
   );
 }
 

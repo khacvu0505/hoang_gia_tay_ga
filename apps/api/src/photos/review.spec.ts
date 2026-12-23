@@ -250,3 +250,15 @@ describe('correcting a hóa đơn', () => {
     for (const bad of [null, {}, { items: 'x' }, { items: [null] }, one({ no: 0 }), one({ work: 5 }), one({ work: 'x'.repeat(1001) }), one({ amount: 1500 }), one({ amount: -1000 }), one({ amount: '5' }), one({ amount: 600_000_000 }), { items: [...one({}).items, ...one({}).items] }]) expect(() => parseBill(bad)).toThrow();
   });
 });
+
+it('a line asked about because of its phone shows the known one; a completely different phone is not a question any more', async () => {
+  const line = (id: number, plate: string, phone: string, status = 'draft') => ({ id, rowNo: id, plate, phone, bike: null, work: null, isBill: false, cash: 1000, transfer: null, status, reasons: ['page_date', 'other_phone'], customerId: null, bill: null });
+  const lines = [line(1, '10001', '0900000001'), line(2, '10002', '0900000002'), line(3, '10003', '0900000003')];
+  const db = {
+    ledgerPage: { findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN01', name: '' }, photoId: 5, date: null, photo: { uploadedAt: new Date() }, lines }) },
+    repairBill: { findMany: async () => [] },
+    vehicle: { findMany: async () => [{ plate: '10001', bike: 'Vision', customer: { phone: '0900000007' } }, { plate: '10002', bike: null, customer: { phone: '0911222333' } }, { plate: '10003', bike: null, customer: { phone: '0900000009' } }, { plate: '10003', bike: null, customer: { phone: '0900000003' } }] },
+  };
+  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive).page(1);
+  expect(page.lines.map((l) => [l.near, l.reasons])).toEqual([[{ phone: '0900000007', bike: 'Vision' }, ['page_date', 'other_phone']], [null, ['page_date']], [null, ['page_date']]]);
+});

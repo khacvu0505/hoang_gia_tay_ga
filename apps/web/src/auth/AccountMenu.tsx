@@ -1,11 +1,11 @@
-// Top right: who is logged in, change password, log out.
+// At the foot of the menu: who is logged in, change password, log out.
 import { useState } from 'react';
-import { App, Button, Dropdown, Form, Input, Modal } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
+import { App, Dropdown, Form, Input, Modal } from 'antd';
+import { IcUser } from '../shell/icons';
 import { loggedOut } from '../api';
 import { changePassword, logout, ROLE_LABEL, useMe } from './auth';
 
-export function AccountMenu({ showName }: { showName: boolean }) {
+export function AccountMenu({ compact }: { compact: boolean }) {
   const me = useMe();
   const { message } = App.useApp();
   const [changing, setChanging] = useState(false);
@@ -31,9 +31,10 @@ export function AccountMenu({ showName }: { showName: boolean }) {
           onClick: (e) => (e.key === 'password' ? setChanging(true) : void leave()),
         }}
       >
-        <Button type="text" icon={<UserOutlined />} aria-label="Tài khoản">
-          {showName ? me.name : null}
-        </Button>
+        <button type="button" className={compact ? 'hg-b hg-sq-btn' : 'hg-b hg-it'} aria-label="Tài khoản" title={compact ? me.name : undefined}>
+          <IcUser />
+          {!compact && <span>{me.name}</span>}
+        </button>
       </Dropdown>
       {changing && <PasswordModal onClose={() => setChanging(false)} />}
     </>

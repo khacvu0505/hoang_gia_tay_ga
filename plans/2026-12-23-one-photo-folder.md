@@ -1,6 +1,6 @@
 # One Drive folder per branch: the app sorts sổ thu and hóa đơn itself
 
-Status: **built 23/12 (approved by the user the same day), migrated and run on the 8 real photos the same day: 8 of 8 sorted right.** To be committed by the user.
+Status: **built 23/12 (approved by the user the same day), migrated and run on the 8 real photos the same day: 8 of 8 sorted right.** Committed (`a26013f`).
 
 ## Goal (user, 23/12)
 

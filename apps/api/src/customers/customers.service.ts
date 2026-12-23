@@ -64,6 +64,11 @@ export class CustomersService {
       },
     });
     if (!c) throw new NotFoundException(NOT_FOUND);
+    // Plates are written without the province part, and a customer can change their phone: shown as a link, never joined.
+    const others = c.vehicles.length
+      ? await this.prisma.vehicle.findMany({ where: { plate: { in: c.vehicles.map((v) => v.plate) }, customerId: { not: id } }, orderBy: { id: 'desc' }, select: { plate: true, bike: true, customer: { select: { id: true, phone: true, name: true } } } })
+      : [];
+    const vehicles = c.vehicles.map((v) => ({ ...v, alsoAt: others.filter((o) => o.plate === v.plate).map((o) => ({ ...o.customer, bike: o.bike })) }));
     const visits = c.lines.map((l) => ({
       id: l.id,
       date: l.page.date?.toISOString().slice(0, 10) ?? null,
@@ -75,7 +80,7 @@ export class CustomersService {
       photoId: l.page.photoId,
       bill: l.bill && billView(l.bill),
     }));
-    return { id: c.id, phone: c.phone, name: c.name, vehicles: c.vehicles, paid: visits.reduce((t, v) => t + v.paid, 0), visits };
+    return { id: c.id, phone: c.phone, name: c.name, vehicles, paid: visits.reduce((t, v) => t + v.paid, 0), visits };
   }
 
   /** One customer per phone: a phone that is already known gives that customer back, unchanged. */

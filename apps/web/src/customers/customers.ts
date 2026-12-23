@@ -4,7 +4,9 @@ import type { Bill } from '../ledger/ledger';
 
 export type CustomerRow = { id: number; phone: string; name: string | null; plates: string[]; visits: number; paid: number; lastVisit: string | null };
 export type Visit = { id: number; date: string | null; branch: { code: string; name: string }; plate: string | null; bike: string | null; work: string | null; paid: number; photoId: number | null; bill: Bill | null };
-export type Customer = { id: number; phone: string; name: string | null; vehicles: { id: number; plate: string; bike: string | null }[]; paid: number; visits: Visit[] };
+/** `alsoAt`: other customers with a bike of the same plate digits; maybe the same bike, maybe not. */
+export type Bike = { id: number; plate: string; bike: string | null; alsoAt: { id: number; phone: string; name: string | null; bike: string | null }[] };
+export type Customer = { id: number; phone: string; name: string | null; vehicles: Bike[]; paid: number; visits: Visit[] };
 export type NewCustomer = { phone: string; name?: string; plate?: string; bike?: string };
 
 export const PAGE_SIZE = 20; // same as the API

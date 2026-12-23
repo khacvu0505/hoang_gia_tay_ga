@@ -51,7 +51,7 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
   return (
     <>
       {card(
-        data.problem ? <Tag color="error">Lỗi kết nối</Tag> : ready ? <Tag color="processing">Đang nhận ảnh</Tag> : <Tag color="warning">Chưa chọn thư mục</Tag>,
+        data.problem ? <Tag color="warning">Lỗi kết nối</Tag> : ready ? <Tag>Đang nhận ảnh</Tag> : <Tag color="warning">Chưa chọn thư mục</Tag>,
         <>
           {data.problem ?? `${ready}/${data.branches.length} chi nhánh đã có thư mục, đã nhận ${photos} ảnh.`}
           <br />

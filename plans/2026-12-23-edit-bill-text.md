@@ -1,6 +1,6 @@
 # Correct the text of a hóa đơn by hand
 
-Status: **built 23/12 (approved by the user the same day), tried by the user, saved right.** To be committed by the user.
+Status: **built 23/12 (approved by the user the same day), tried by the user, saved right.** Committed (`a26013f`).
 
 **Changed by the user 23/12: prices can be corrected too** ("chỗ giá tiền cũng nên cho sửa luôn"). So below, "amounts stay as read" no longer holds. As built:
 - "Sửa hóa đơn": name and price of each item (thousand đồng, 0 = free), notes. `PUT /ledger/bills/:id`, log action `edit`. The total is the sum of the items.

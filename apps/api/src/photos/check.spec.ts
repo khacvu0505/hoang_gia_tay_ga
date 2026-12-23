@@ -72,10 +72,15 @@ describe('a line without hóa đơn', () => {
     // One reading saw the word "Bill": a hóa đơn may be missing.
     expect(why(check([sent(p, page([line(1), big(2)]))], []))).toEqual([[], ['no_bill']]);
   });
-  it('a known plate with a new phone is asked about', () => {
-    const p = [sent(page([line(1)]))];
-    expect(why(check(p, [], new Map([['10001', ['0911111111']]])))).toEqual([['other_phone']]);
-    expect(why(check(p, [], new Map([['10001', ['0911111111', '0900000001']]])))).toEqual([[]]);
+  it('a known plate is asked about only when the phone is almost the known one', () => {
+    const p = [sent(page([line(1)]))]; // 0900000001
+    const known = (...phones: string[]) => why(check(p, [], new Map([['10001', phones]])))[0];
+    expect(known('0900000007')).toEqual(['other_phone']);
+    expect(known('0900000010')).toEqual(['other_phone']); // two digits swapped
+    expect(known('0900000222')).toEqual([]); // three digits: another customer
+    expect(known('0911111111')).toEqual([]);
+    expect(known('0911111111', '0900000007')).toEqual(['other_phone']);
+    expect(known('0900000007', '0900000001')).toEqual([]); // this phone is known too
   });
   it('an amount too big to be thousands is not multiplied', () => {
     expect([dong(500_000), dong(500_001), dong(-1), dong(1.5), dong(0)]).toEqual([500_000_000, null, null, null, 0]);

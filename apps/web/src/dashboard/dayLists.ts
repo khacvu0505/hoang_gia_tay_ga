@@ -34,22 +34,7 @@ export function filterPeople(people: Person[], key: PeopleFilter): Person[] {
   return people.filter(PEOPLE_FILTERS.find((f) => f.key === key)!.test);
 }
 
-/** The list a card opens. Cards that are not about people (chưa gửi, lỗi dữ liệu) are not here. */
-export const CARD_LIST: Partial<Record<string, PeopleFilter>> = {
-  present: 'present',
-  late: 'late',
-  absent: 'absent',
-  early: 'early',
-  missingOut: 'missingOut',
-  onTimeRate: 'late', // the people who bring the rate down
-  avgLateMin: 'late',
-};
-
 const noData = (b: BranchDay) => b.sourceStatus === 'missing' && b.staffTotal > 0;
-
-export function hasProblem(b: BranchDay): boolean {
-  return noData(b) || b.closedPunchStaff > 0 || b.late + b.absent + b.early + b.missingOut > 0;
-}
 
 /** Branches that need a look first: no data, then most late + absent, then early / no check-out, then code. Closed last. */
 export function problemsFirst(branches: BranchDay[]): BranchDay[] {

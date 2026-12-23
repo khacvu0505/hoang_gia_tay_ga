@@ -1,4 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { isDay } from './periods.js';
 import { SalesService } from './sales.service.js';
 
 /** Kinh doanh, Tổng quan and Chỉ tiêu KPI all take their numbers from here. Owner only. */
@@ -10,5 +11,12 @@ export class SalesController {
   @Get('days')
   days() {
     return this.sales.days();
+  }
+
+  /** 3 days, 7 days, month, quarter and year up to `date`, each against the one before. */
+  @Get('compare')
+  compare(@Query('date') date: unknown) {
+    if (!isDay(date)) throw new BadRequestException('Ngày không đúng.');
+    return this.sales.compare(date);
   }
 }

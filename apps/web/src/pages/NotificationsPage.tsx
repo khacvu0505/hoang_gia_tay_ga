@@ -1,7 +1,8 @@
 // Thông báo: the owner sets the hours and the receivers; the server sends the attendance message by itself.
 // Every change is saved at once, so there is no "Lưu" to forget.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Card, Divider, Modal, Radio, Space, Spin, Switch, Tag, TimePicker, Typography } from 'antd';
+import { Alert, App, Button, Card, Divider, Modal, Radio, Space, Switch, Tag, TimePicker, Typography } from 'antd';
+import { Loading, Page, PageHead } from '../look/Look';
 import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { blocker, lastText, listTimes, loadOverview, MAX_TIMES, newCode, nextTime, removeReceiver, resultText, saveSettings, sendTest, type Overview } from '../reports';
@@ -54,7 +55,7 @@ export function NotificationsPage() {
     }
   }
 
-  if (!data) return err ? <Alert type="error" showIcon title={`Không tải được: ${err}`} /> : <Spin />;
+  if (!data) return err ? <Alert type="error" showIcon title={`Không tải được: ${err}`} /> : <Loading />;
   const problem = blocker(data);
   const setTime = (i: number, t: string) => {
     if (t === data.times[i]) return;
@@ -63,13 +64,8 @@ export function NotificationsPage() {
   };
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%', maxWidth: 640 }}>
-      <div>
-        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-          Thông báo
-        </Typography.Title>
-        <Typography.Text type="secondary">Hệ thống tự gửi báo cáo chấm công theo giờ bạn chọn.</Typography.Text>
-      </div>
+    <Page narrow>
+      <PageHead title="Thông báo">Hệ thống tự gửi báo cáo chấm công theo giờ bạn chọn.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} />}
       {problem && <Alert type="warning" showIcon title={problem} />}
       <Card>
@@ -158,7 +154,7 @@ export function NotificationsPage() {
         </Modal>
       )}
       {code && <CodeModal {...code} before={data.receivers.map((r) => r.id)} load={load} onClose={() => setCode(null)} />}
-    </Space>
+    </Page>
   );
 }
 
@@ -215,7 +211,7 @@ function CodeModal({ code, botName, minutes, before, load, onClose }: { code: st
             {code.slice(0, 3)} {code.slice(3)}
           </Typography.Paragraph>
           <Typography.Text type="secondary">
-            <Spin size="small" /> Đang chờ tin nhắn. Mã dùng được trong {minutes} phút.
+            <Loading small /> Đang chờ tin nhắn. Mã dùng được trong {minutes} phút.
           </Typography.Text>
         </>
       )}

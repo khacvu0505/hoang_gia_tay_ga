@@ -1,6 +1,7 @@
 // Chi nhánh, nhân sự: who works where and since when, the branches.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Input, Segmented, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import { PlusOutlined } from '@ant-design/icons';
 import { BranchModal, type BranchTarget } from '../catalog/BranchModal';
 import {
@@ -139,7 +140,7 @@ export function CatalogPage() {
               const state = staffState(s, today);
               return (
                 <Space size={6}>
-                  {state === 'left' ? <Tag style={{ marginInlineEnd: 0 }}>Đã nghỉ việc</Tag> : state === 'soon' ? <Tag color="blue" style={{ marginInlineEnd: 0 }}>Sắp vào làm</Tag> : null}
+                  {state === 'left' ? <Tag style={{ marginInlineEnd: 0 }}>Đã nghỉ việc</Tag> : state === 'soon' ? <Tag style={{ marginInlineEnd: 0 }}>Sắp vào làm</Tag> : null}
                   {s.startDate || s.endDate ? (
                     <span>
                       {s.startDate && `từ ${fmt(s.startDate)}`} {s.endDate && `đến hết ${fmt(s.endDate)}`}
@@ -221,13 +222,8 @@ export function CatalogPage() {
   );
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <div>
-        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-          Chi nhánh, nhân sự
-        </Typography.Title>
-        <Soft>Ai làm ở chi nhánh nào, từ ngày nào. Người mới chỉ bị tính vắng từ ngày bắt đầu làm; người nghỉ việc thôi bị tính vắng sau ngày làm cuối.</Soft>
-      </div>
+    <Page>
+      <PageHead title="Chi nhánh, nhân sự">Ai làm ở chi nhánh nào, từ ngày nào. Người mới chỉ bị tính vắng từ ngày bắt đầu làm; người nghỉ việc thôi bị tính vắng sau ngày làm cuối.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       <Tabs
         activeKey={tab}
@@ -262,6 +258,6 @@ export function CatalogPage() {
           }}
         />
       )}
-    </Space>
+    </Page>
   );
 }

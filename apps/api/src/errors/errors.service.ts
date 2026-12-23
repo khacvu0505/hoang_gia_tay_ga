@@ -110,6 +110,15 @@ export class ErrorsService {
     return out;
   }
 
+  /** For the menu: how many answers a person has to give. One per code and per word; the rows with a problem of their own are one more together. */
+  async answers(store?: number): Promise<number> {
+    const [{ codes, words }, single] = await Promise.all([
+      this.questions(undefined, store),
+      this.prisma.ingestError.count({ where: { status: 'open', reason: { in: SINGLE_REASONS }, ...within(store) } }),
+    ]);
+    return codes.length + words.length + (single > 0 ? 1 : 0);
+  }
+
   /** `single`: only rows with a problem of their own, not the ones behind a question(). */
   async list(status?: ErrorStatusFilter, fileId?: number, kind?: UploadKind, single = false, store?: number) {
     const file = { ...(kind ? { kind } : {}), ...(store === undefined ? {} : { branchId: store }) };

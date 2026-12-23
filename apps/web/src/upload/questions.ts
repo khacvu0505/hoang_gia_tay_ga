@@ -7,6 +7,9 @@ export type WaitingWord = { word: string; rows: number };
 export type KnownWord = { word: string; type: 'in' | 'out' };
 export type Questions = { codes: WaitingCode[]; words: WaitingWord[]; known: KnownWord[] };
 
+/** Answers a person has to give: one per word and per code; the rows with a problem of their own are one more together. The menu number (API) counts the same way. */
+export const answerCount = (q: Pick<Questions, 'codes' | 'words'>, rows: number) => q.codes.length + q.words.length + (rows > 0 ? 1 : 0);
+
 export const loadQuestions = (fileId?: number) => api<Questions>(`/errors/questions${fileId ? `?fileId=${fileId}` : ''}`);
 /** Remembered: later files understand the word by themselves. */
 export const answerWord = (word: string, type: 'in' | 'out') => api<{ retry: Retry }>('/errors/words', { method: 'POST', json: { word, type } });

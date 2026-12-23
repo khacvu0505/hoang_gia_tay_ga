@@ -127,7 +127,7 @@ describe('questions', () => {
     const words: { word: string; type: string }[] = [];
     const updateMany = async ({ where, data }: { where: { id: { in: number[] } }; data: unknown }) => (updates.push({ ids: where.id.in, data }), { count: where.id.in.length });
     const prisma = {
-      ingestError: { updateMany, findMany: async ({ where }: { where: { reason: string | { in: string[] } } }) => OPEN.filter((r) => (typeof where.reason === 'string' ? r.reason === where.reason : where.reason.in.includes(r.reason))) },
+      ingestError: { updateMany, count: async () => 0, findMany: async ({ where }: { where: { reason: string | { in: string[] } } }) => OPEN.filter((r) => (typeof where.reason === 'string' ? r.reason === where.reason : where.reason.in.includes(r.reason))) },
       staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1 }] },
       branch: { findMany: async () => [{ id: 1, code: 'CN01' }] },
       codeAlias: { findMany: async () => aliases },
@@ -155,6 +155,15 @@ describe('questions', () => {
       { kind: 'staff', code: 'NV999', rows: 1, branchCodes: ['CN02'], firstDay: '2026-12-09', lastDay: '2026-12-09' },
       { kind: 'branch', code: 'Q9', rows: 1, branchCodes: ['Q9'], firstDay: '2026-12-09', lastDay: '2026-12-09' },
     ]);
+  });
+
+  it('answers: one per code and word, and one for all the rows with their own problem', async () => {
+    const one = retryFake().service;
+    const singles = (n: number) => vi.spyOn((one as unknown as { prisma: { ingestError: { count: () => Promise<number> } } }).prisma.ingestError, 'count').mockResolvedValue(n);
+    singles(83);
+    await expect(one.answers()).resolves.toBe(6); // 3 codes + 2 words + 1
+    singles(0);
+    await expect(one.answers()).resolves.toBe(5);
   });
 
   it('retry: good rows become punches, known punches are set aside, the others wait with their real reason, other codes are left alone', async () => {

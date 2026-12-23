@@ -1,8 +1,10 @@
 // One customer: who, which bikes, and every visit with its hóa đơn, newest first.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, App, Button, Card, Drawer, Empty, Form, Input, Space, Spin, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Drawer, Empty, Form, Input, Space, Tag, Typography } from 'antd';
+import { Loading } from '../look/Look';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { go } from '../App';
 import { BillView } from '../ledger/LineEditor';
 import { PhotoLink } from '../ledger/Photo';
 import { vndExact } from '../sales/sales';
@@ -78,7 +80,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
     });
 
   if (err) return <Alert type="error" showIcon title={`Không mở được khách hàng: ${err}`} />;
-  if (!c) return <Spin style={{ display: 'block', margin: '60px auto' }} />;
+  if (!c) return <Loading />;
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -112,6 +114,17 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             </Button>
           )}
         </Space>
+        {c.vehicles.flatMap((v) =>
+          v.alsoAt.map((o) => (
+            <div key={`${v.id}-${o.id}`} style={{ marginTop: 4 }}>
+              <Typography.Text type="secondary">Biển số {v.plate} còn có ở khách </Typography.Text>
+              <a onClick={() => go('customers', `id=${o.id}`)}>
+                {[o.name, phoneText(o.phone)].filter(Boolean).join(', ')}
+                {o.bike && ` (${o.bike})`} ›
+              </a>
+            </div>
+          )),
+        )}
         {editing === 'bike' && (
           <Form<{ plate: string; bike?: string }> layout="vertical" requiredMark={false} disabled={busy} style={{ marginTop: 12 }} onFinish={(v) => void run(() => addBike(id, v), 'Đã thêm xe.')}>
             <BikeFields required />

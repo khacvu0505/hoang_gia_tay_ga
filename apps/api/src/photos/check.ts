@@ -44,7 +44,7 @@ export type Reason =
   | 'bill_total' // the hóa đơn itself does not add up
   | 'readings_differ' // no hóa đơn to compare with, and two readings do not agree
   | 'bill_edited' // a person corrected the price on the hóa đơn: a person approves the line too
-  | 'other_phone' // a known plate, but with a phone never seen with it
+  | 'other_phone' // a known plate with almost the same phone as before: probably one digit was misread
   | 'not_in_ledger'; // a hóa đơn that is not in the sổ thu
 
 export type Page = { photoId: number; uploadedAt: Date; first: PageReading; second: PageReading | null };
@@ -73,6 +73,11 @@ const DAY = 86_400_000;
 const digits = (s: string | null) => (s ?? '').replace(/\D/g, '') || null;
 const text = (s: string | null) => s?.trim() || null;
 export const isPhone = (p: string | null) => p !== null && /^0[35789]\d{8}$/.test(p);
+/**
+ * Two phones that differ in one or two digits. The same plate with a completely different phone is normal and not asked about: plates are
+ * written without the province part, so two bikes can share one, and a bike can get a new owner.
+ */
+export const almostSame = (a: string, b: string) => a !== b && a.length === b.length && Array.from(a).filter((d, i) => d !== b[i]).length <= 2;
 /** Plates are written without the province part: 4 or 5 digits. */
 const plateOf = (s: string | null) => {
   const d = digits(s);
@@ -209,8 +214,8 @@ export function check(pages: Page[], bills: Bill[], phonesOf: ReadonlyMap<string
         if (l.isBill || again?.isBill) reasons.push('no_bill');
         else if (!again || again.plate !== l.plate || again.phone !== l.phone || again.cash !== l.cash || again.transfer !== l.transfer) reasons.push('readings_differ');
       }
-      const known = l.plate ? phonesOf.get(l.plate) : undefined;
-      if (l.phone && known?.length && !known.includes(l.phone)) reasons.push('other_phone');
+      const known = (l.plate && phonesOf.get(l.plate)) || [];
+      if (l.phone && !known.includes(l.phone) && known.some((k) => almostSame(k, l.phone!))) reasons.push('other_phone');
       const { rowNo, plate, phone, bike, work, isBill, cash, transfer } = l;
       return { pagePhotoId: p.photoId, rowNo, plate, phone, bike, work, isBill, cash, transfer, billPhotoId: paper?.photoId ?? null, reasons };
     }),

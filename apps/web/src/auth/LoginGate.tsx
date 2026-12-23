@@ -1,7 +1,8 @@
 // Shows the login page until someone is logged in, and again when the login ends (30 days, locked, new password).
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Button, Card, Divider, Form, Input, Spin, Typography } from 'antd';
+import { Alert, Button, Card, Divider, Form, Input, Typography } from 'antd';
 import { ApiError, LOGGED_OUT } from '../api';
+import { Loading } from '../look/Look';
 import { loadMe, login, MeCtx, type Me } from './auth';
 
 export function LoginGate({ children }: { children: ReactNode }) {
@@ -18,7 +19,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(LOGGED_OUT, out);
   }, []);
 
-  if (me === undefined) return <Spin style={{ display: 'block', margin: '30vh auto' }} />;
+  if (me === undefined) return <Loading />;
   if (me === null) return <LoginPage problem={err} onDone={(m) => (setErr(null), setMe(m))} />;
   // key: another person starts with fresh pages, never with what the last one had open.
   return <MeCtx.Provider key={me.id} value={me}>{children}</MeCtx.Provider>;
@@ -47,7 +48,7 @@ function LoginPage({ problem, onDone }: { problem: string | null; onDone: (me: M
     }
   }
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
+    <div className="hg-enter" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16, boxSizing: 'border-box' }}>
       <Card style={{ width: '100%', maxWidth: 380 }}>
         <img src="/hoanggia-logo.webp" alt="Hoàng Gia" width={99} height={40} style={{ display: 'block', marginBottom: 16 }} />
         <Typography.Title level={3} style={{ marginTop: 0 }}>

@@ -1,7 +1,9 @@
 // Points for the "Theo thời gian" chart. A week is the AVERAGE per day with data, not a total:
 // a week cut short by the chosen range (or a missing file) would otherwise look like a sudden drop.
 import dayjs from 'dayjs';
-import type { TrendPoint } from '../charts/TrendChart';
+
+/** Day view: counts, with their date. Week view: average per working day (`days` days), with the week totals for the hover box. */
+export type TrendPoint = { label: string; date?: string; late: number; absent: number; days: number; lateTotal?: number; absentTotal?: number };
 
 type Day = { date: string; late: number; absent: number };
 
@@ -16,7 +18,7 @@ const mondayOf = (date: string) => {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function trendPoints(days: Day[], grain: 'day' | 'week'): TrendPoint[] {
-  if (grain === 'day') return days.map((d) => ({ label: dayjs(d.date).format('DD/MM'), late: d.late, absent: d.absent, days: 1 }));
+  if (grain === 'day') return days.map((d) => ({ label: dayjs(d.date).format('DD/MM'), date: d.date, late: d.late, absent: d.absent, days: 1 }));
   const fullWeek = 7; // shops open every day
   const weeks = new Map<string, { late: number; absent: number; days: number }>();
   for (const d of days) {

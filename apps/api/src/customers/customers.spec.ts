@@ -31,7 +31,7 @@ describe('what the page may send', () => {
 describe('saving', () => {
   const setup = (o: Record<string, unknown> = {}) => {
     const customer = { findUnique: vi.fn(async (): Promise<unknown> => null), create: vi.fn(async (): Promise<unknown> => ({ id: 5 })), updateMany: vi.fn(async () => ({ count: 1 })), deleteMany: vi.fn(async () => ({ count: 1 })), ...o };
-    const vehicle = { create: vi.fn(async (): Promise<unknown> => ({})) };
+    const vehicle = { create: vi.fn(async (): Promise<unknown> => ({})), findMany: vi.fn(async (): Promise<unknown[]> => []) };
     const db = { customer, vehicle, $transaction: async (f: (tx: unknown) => unknown) => f({ customer, vehicle }) };
     return { service: new CustomersService(db as unknown as PrismaService), customer, vehicle };
   };
@@ -56,6 +56,12 @@ describe('saving', () => {
     expect(t.customer.updateMany.mock.calls).toEqual([[{ where: { id: 5 }, data: { name: 'Chị C', byHand: true } }], [{ where: { id: 5 }, data: { byHand: true } }]]);
     t.vehicle.create.mockRejectedValueOnce(duplicate());
     await expect(t.service.addBike(5, { plate: '1234', bike: null })).rejects.toThrow('đã có xe biển số 1234');
+  });
+  it('says which other customers have a bike with the same plate digits', async () => {
+    const t = setup({ findUnique: vi.fn(async () => ({ id: 5, phone: '0900000001', name: null, vehicles: [{ id: 1, plate: '28413', bike: 'AB' }, { id: 2, plate: '7083', bike: null }], lines: [] })) });
+    t.vehicle.findMany.mockResolvedValueOnce([{ plate: '28413', bike: 'Vision', customer: { id: 9, phone: '0911222333', name: 'Chị C' } }]);
+    expect((await t.service.one(5)).vehicles).toEqual([{ id: 1, plate: '28413', bike: 'AB', alsoAt: [{ id: 9, phone: '0911222333', name: 'Chị C', bike: 'Vision' }] }, { id: 2, plate: '7083', bike: null, alsoAt: [] }]);
+    expect(t.vehicle.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { plate: { in: ['28413', '7083'] }, customerId: { not: 5 } } }));
   });
   it('only a customer without any line can be deleted; an unknown one is 404', async () => {
     const t = setup();

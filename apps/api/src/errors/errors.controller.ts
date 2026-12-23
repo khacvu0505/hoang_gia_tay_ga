@@ -21,10 +21,10 @@ export class ErrorsController {
     return this.errors.list(parseStatus(status), fileNo(fileId), parseKind(kind), single === '1', store);
   }
 
-  /** Open error rows per kind of file, for the source tabs: { "attendance": 177 }. */
+  /** For the number in the menu: { answers: 38 }. */
   @Get('counts')
-  counts(@Store() store: number | undefined) {
-    return this.errors.openCounts(store);
+  async counts(@Store() store: number | undefined) {
+    return { answers: await this.errors.answers(store) };
   }
 
   /** Codes and words nobody knows yet, one line each, and the words already explained. ?fileId=1. */

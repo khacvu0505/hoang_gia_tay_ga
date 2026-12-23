@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BRANCHES } from '../src/generate.ts';
-import { generateSales, isDay, PAPER_BRANCHES, PAPER_PLATES, RETURNING, toSalesSql } from '../src/sales.ts';
+import { generateHistory, generateSales, isDay, PAPER_BRANCHES, PAPER_PLATES, RETURNING, toHistorySql, toSalesSql } from '../src/sales.ts';
 
 const TO = '2026-12-22';
 const pages = generateSales(TO);
@@ -41,4 +41,20 @@ test('the 1st of a month works, a wrong day is refused', () => {
   assert.equal(generateSales('2027-01-01').filter((p) => p.date === '2027-01-01').length, 20);
   assert.ok(isDay('2028-02-29'));
   for (const d of ['2026-02-30', '22/12/2026', '']) assert.throws(() => generateSales(d));
+});
+
+test('older days: one total per branch and day, from last year to the end of last month, near the level of this month', () => {
+  const old = generateHistory(TO);
+  assert.equal(old.length, BRANCHES.length * (365 + 334));
+  assert.equal(new Set(old.map((d) => d.code + d.date)).size, old.length);
+  assert.deepEqual([old[0].date, old.at(-1)!.date], ['2025-01-01', '2026-11-30']);
+  assert.ok(old.every((d) => d.cash > 0 && d.transfer > 0 && (d.cash + d.transfer) % 10_000 === 0));
+  // The first 22 days of November against December, without the two stores that miss a day.
+  const sum = (list: number[]) => list.reduce((a, x) => a + x, 0);
+  const same = (code: string) => !PAPER_BRANCHES.includes(code);
+  const december = sum(month.filter((p) => same(p.code)).flatMap((p) => p.lines.map(paid)));
+  const november = sum(old.filter((d) => same(d.code) && d.date >= '2026-11-01' && d.date <= '2026-11-22').map((d) => d.cash + d.transfer));
+  assert.ok(Math.abs(december / november - 1) < 0.15, `${december / november}`);
+  assert.equal(toHistorySql(generateHistory(TO)), toHistorySql(old));
+  assert.equal(generateHistory('2027-01-15').at(-1)!.date, '2026-12-31');
 });

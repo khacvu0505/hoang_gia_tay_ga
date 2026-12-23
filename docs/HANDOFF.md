@@ -1,37 +1,42 @@
 # HANDOFF — Tay Ga Hoàng Gia · Báo cáo quản trị
 
 Read this first in every new session. Update **Trạng thái** and **Việc tiếp theo** at the end of every session.
-Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB7CVRixmbvPmGmHBLd
+**System overview with flow drawings: `docs/he-thong.html`** (since 23/12, one file, opens without internet, Vietnamese). Keep it in step with the app: when a flow, a page or a status changes, change it there too, with the date at the top. No customer data in it.
+Old design doc: Claude Doc https://claude.ai/artifact/QYXjB7CVRixmbvPmGmHBLd. **Do not update it any more (user, 23/12)**; it is out of date (still says KiotViet) and is kept only as history.
 
 ## Trạng thái (2026-12-23)
 
-**Goal now:** client demo around **22–23/12/2026**, on fake data, running locally. Script: `docs/demo-script.md`.
+**Goal now:** **demo 2** (sổ thu + hóa đơn, kinh doanh, khách hàng, and Trợ lý AI), no fixed date, on sample data, running locally. Script: `docs/demo-script.md`. In parallel: waiting for real data from the client (see "Việc tiếp theo").
 
 | Module | State |
 |---|---|
 | **Chấm công** | Real slice: upload CSV → punches + error rows → daily summary (API + Postgres). 22 real branch names, 152 fake staff, 07/12–20/12/2026 (every day). Shops open every day (client, 20/12); a day with no punch in the whole company = "không có dữ liệu" (Tết/holidays, no list). Plan `plans/2026-12-20-no-sunday-off.md`. |
-| **Chấm công: who, not only how many** (new 22/12) | Cards open the list of people (also from Tổng quan), branch table puts problems first + sorting + "Chỉ nơi có vấn đề", button to the day after an upload. Web only. Links: `#/attendance?date=…`, `?list=absent`, `?branch=3`. Plan `plans/2026-12-22-attendance-ux.md`. |
-| **Tổng quan** | Company page: Cần chú ý (attendance + sales + KPI reminder), data status, attendance cards, sales block. |
-| **Nhập chấm công / Cần xử lý / Quy tắc chấm công** (menu names since 22/12; before: Tải file lên, Lỗi dữ liệu) | Real (DB). The daily job of the **trưởng cửa hàng** (user, 22/12; one common format for all stores): choose file → look → done, columns asked only when not recognised, fix form with pick lists. Plan `plans/2026-12-22-simple-flow.md`: parts A and B built. Cần xử lý asks questions (whose code, Vào or Ra) and one answer settles every row behind it; words are kept in `core.type_word`. Rules are versioned by start date. |
+| **Chấm công: who, not only how many** (22/12, new look 23/12) | One panel: people at work, one mark per person, one sentence. "vắng", "trễ" … open the list of people. Chart Trễ và vắng (day / week; a click on a day opens it), Trễ nhiều nhất, the branches with the names of who is absent, late, left early or has no time out (user, 23/12: names instead of marks and counts; branches with nothing to see share one line), brand filter for the whole page (`GET /dashboard/days?brand=`, `/dashboard/top-late?brand=`). Links: `#/attendance?date=…`, `?list=absent`, `?branch=3`. The five cards and "Chỉnh bố cục" are gone (23/12). |
+| **Tổng quan** | Sales panel, people panel, Cần chú ý (attendance + sales), "Số liệu đã về đủ chưa". |
+| **Nhập chấm công (with Cần xử lý inside since 23/12) / Quy tắc chấm công** | Real (DB). The daily job of the **trưởng cửa hàng** (user, 22/12; one common format for all stores): choose file → look → done, columns asked only when not recognised, fix form with pick lists. Plan `plans/2026-12-22-simple-flow.md`: parts A and B built. "Cần bạn trả lời" under the file box asks questions (whose code, Vào or Ra) and one answer settles every row behind it; words are kept in `core.type_word`. Rules are versioned by start date. |
 | **Tải file Excel** (new 22/12) | Attendance upload takes `.xlsx` and `.csv`, dates `2026-12-07 07:25` or `07/12/2026 7:25` (day first), type in/out or Vào/Ra. No migration; run `pnpm install` (new package). Preview comes from `POST /uploads/preview` (saves nothing). **A real .xlsx upload into the DB is not tried yet.** Plan `plans/2026-12-22-upload-xlsx.md`. |
-| **Lịch nghỉ chi nhánh** (new 21/12) | Real (DB), Thiết lập menu. Days a branch (or all) is closed: its staff are not Vắng, branch shows "Nghỉ · lý do", not "Chưa nhận". **Built and unit-tested, not yet run against a DB or seen in a browser** (needs `db:migrate`). Plan `plans/2026-12-21-branch-closures.md`. |
-| **Kinh doanh** (from the DB since 23/12) | Revenue = approved sổ thu lines: `GET /sales/days` (`apps/api/src/sales/`), one source for Kinh doanh, Tổng quan and Chỉ tiêu KPI (`useSales.ts`). Shows the **newest day that is over**, the month of that day only. No page for a day = "Chưa có sổ thu", counted as 0 in the month and named. Money that waits is shown beside, never added. Rows without a photo = sample, said on the page. KPI targets are still browser-only and made up. Ideas for later: look at past months, brand cards filter the table; ask the client how far below the mark is still fine. |
-| **Chỉ tiêu KPI** | Browser-only (localStorage). Tabs **Theo tháng** (edit, quick %, approve/reopen — approval freezes the numbers) and **Mức mặc định** (one 31-day amount per branch; unset months use it × days ÷ 31, **no carry-over**). Suggested defaults total **8,57 tỷ**. |
+| **Lịch nghỉ chi nhánh** (new 21/12) | Real (DB), Thiết lập menu. Days a branch (or all) is closed: its staff are not Vắng, branch shows "Nghỉ · lý do", not "Chưa nhận". Migration is in the local DB; seen in Chrome with faked answers (23/12). **No closure was ever saved for real as far as recorded.** Plan `plans/2026-12-21-branch-closures.md`. |
+| **Kinh doanh** (from the DB since 23/12) | Revenue = approved sổ thu lines: `GET /sales/days` (`apps/api/src/sales/`), one source for Kinh doanh, Tổng quan and Chỉ tiêu KPI (`useSales.ts`). Shows the **newest day that is over**, the month of that day only. No page for a day = "Chưa có sổ thu", counted as 0 in the month and named. Money that waits is shown beside, never added. Rows without a photo = sample, said on the page. KPI targets are still browser-only and made up. Page (23/12): month panel, 3 cards, So với kỳ trước, 22 branches in 3 groups (**Chậm nhiều** = more than 10% behind, a guess: ask the client; called "Cần gọi ngay" until 23/12), branch drawer with "Chép lời nhắn cho chi nhánh". Idea for later: look at past months. |
+| **Chỉ tiêu KPI** (one table since 23/12) | Browser-only (localStorage). Month picker + one number per branch; type, Enter, saved. A month without its own number uses the newest month before it, else the sample number (total **8,57 tỷ**). No approval, no lock, no % tool. |
 | **Chi nhánh, nhân sự** (new 22/12) | Real (DB), `#/catalog`. Add / edit people and branches, first and last working day, moving branch from a date (old days stay with the old branch), other codes for the same person or branch. Unknown codes are asked about on Cần xử lý (moved there 22/12). Changes recalculate attendance. |
-| **Kết nối phần mềm** (new 22/12) | Real for attendance, `#/sources` (menu Thiết lập): 14-day received strip; folded under "Dành cho kỹ thuật viên": keys for machines (`POST /ingest/attendance`, header `X-API-Key`), receive log, "Tính lại số liệu". **Sổ thu, hóa đơn and Báo cáo chi nhánh say "Chưa kết nối"**. |
+| **Kết nối phần mềm** (new 22/12) | Real for attendance, `#/sources` (menu Thiết lập): 14-day received strip; folded under "Dành cho kỹ thuật viên": keys for machines (`POST /ingest/attendance`, header `X-API-Key`), receive log, "Tính lại số liệu". Sổ thu, hóa đơn: one Drive folder per branch (says "Chưa kết nối" without the Google key). |
 | ↑ both | Plan `plans/2026-12-22-catalog-and-sources.md`. Needs `pnpm --filter api db:migrate` on each machine. Real saves tried by the user 22/12 with `scripts/try-saves.mjs --save`: 24/24 checks right. |
 | **Người dùng, Đăng nhập** (new 22/12) | Real (DB). Roles: chủ công ty (everything), trưởng cửa hàng (3 pages, own store only; the API enforces it). 30-day cookie, first password shown once. The login page shows the two demo accounts as one-click buttons, only under `pnpm dev`, never in the built web (user, 22/12). Code `apps/api/src/auth/`, `apps/web/src/auth/`, `#/users`. A new API route is owner-only unless marked `@AlsoManager()` / `@Public()`; `auth.spec.ts` lists the open ones. Migrated, login tried by the user 22/12. Plan `plans/2026-12-22-users-login.md`. |
 | **Thông báo** (new 22/12) | Real (DB), `#/notifications`, owner only: on/off, 1–3 hours a day, Zalo, receivers (they send a 6-digit code to the bot), Gửi thử. A timer in the API (`apps/api/src/reports/`) sends the attendance message by itself; same rules as Cần chú ý in `attendanceDay.ts`, change both (`morning.ts`). No sales yet. Migrated 22/12. **Never sent to the real Zalo yet: needs `ZALO_BOT_TOKEN` in `apps/api/.env`.** Plan `plans/2026-12-22-notifications.md`. |
 | **Sổ thu, hóa đơn → khách hàng** (22/12) | Real (DB), **main part of demo 2**. Built: Drive scan, reading with OpenAI, Confirm / Draft rules, page **Duyệt sổ thu** (`#/ledger`, 23/12). Page **Khách hàng** (23/12): search, add, history. Approved lines feed Kinh doanh. Not built: cheaper reading with two models (chosen 23/12, not tested). Off without the two keys (`docs/setup.md`). Plan `plans/2026-12-22-ledger-photos-to-customers.md`. |
-| Báo cáo chi nhánh, Vấn đề | Greyed "Sắp có". Postponed on purpose. |
+| **Trợ lý AI** (new 23/12) | Menu item **Trợ lý AI**, owner only: a chat about revenue, attendance, people often late and missing data. The AI picks 4 read-only functions of ours and writes the sentence; our code does the sums and checks every number in the answer. Model `gpt-6.2-sol`, about $0.0076 a question, own limit `ASSISTANT_LIMIT_USD` (default $5 a month, 0 = off). Goes to OpenAI: question, revenue per branch, counts, staff codes; no names, no customers. **Hidden** without `OPENAI_API_KEY` or before its migration has run. A **chart** comes under the answer only when the question compares or goes over time (the AI names the chart, our code draws it from our data). In the real app: **one question asked 23/12 17:27** (usage saved, about 4,600 tokens in), before the charts were built; nobody has written down whether the answer was right. **Charts not tried in the real app yet.** Plans `plans/2026-12-23-ai-assistant.md`, `plans/2026-12-23-ai-assistant-charts.md`. |
+| Báo cáo chi nhánh, Vấn đề | Not built. The greyed "Sắp có" items were taken out of the menu 23/12. |
 | **Tin báo cáo qua Zalo** (trial, 21/12) | Not in the app. Only a trial script `scripts/zalo-bot-test.mjs` (sample text, **never run against Zalo yet** — waiting for the user's bot token). See "Zalo report trial" below. |
 
-**Look (20/12, later session):** follows the company website taygahoanggia.com — near-black main color, website greys,
-font Be Vietnam Pro, dark mode = cool near-black from the website's dark ink (`#0e0f12` page / `#16181d` cards), red logo in the sidebar (red `#e20600` only on logo / HG square / favicon; red in the app = error).
-Attendance colors: Đúng giờ blue, Trễ yellow, **Vắng red** (was green). Sidebar fold button sits next to the logo
-(shows on hover), ⌘B / Ctrl+B. Details + validator results: `plans/2026-12-20-colors-and-fonts.md`.
+**Look (23/12, plan `plans/2026-12-23-new-look-in-app.md`):** the user's own design rules, "bảng đồng hồ xe tay ga lúc chạy đêm". Dark by default, one button for light.
+All colours, sizes and motion are in `apps/web/src/look/look.css` (CSS variables) + `theme.tsx` (antd). Rules to keep: **orange only** for this period, the chosen item and the main
+button; grey = before; green / red only up / down, always with an arrow; logo red only on the logo; the 3 brand colours always beside the name. Font Be Vietnam Pro, numbers in Saira.
+Every page starts with `<Page>` + `<PageHead>`, waits with `<Loading>`. The entrance runs once; a filter change moves old → new in 350 ms (`useTween`); `prefers-reduced-motion` turns it all off.
+Phone: bottom bar with 4 items, lists instead of tables, 44 px buttons. The user turned down: leaning ticks as the month chart, dry navy / grey dashboards, anything that looks like a copy of Sentora.
 
-Last checks (2026-12-23, Duyệt sổ thu): web 108/108, API 275 passed + 2 skipped, lint and web build clean; page seen in Chrome with faked answers (desktop, phone).
+Last checks (2026-12-23, Trợ lý AI): API 341 passed + 2 skipped, web 115, lint and web build clean; the chat walked through in Chrome with faked answers (`.dev-tools/app/ask.mjs`, `ask-charts.mjs`: 1440, 1024, phone, both roles, switched off). When the machine is busy, `rules.preview.spec.ts` can pass its 5 seconds and fail; alone it passes.
+Before that (2026-12-23, new look): API 320 passed + 2 skipped, web 112, seed 15, lint and web build clean. Chrome with faked answers: 14 pages at 1440 / 1024 / 390 in both themes (no overflow, no cut text, contrast 4.5:1, no console error) and the pages used like a person. Not done: a look at the page with the real API after login.
+Before that (2026-12-23, shorter menu + daily pages): web 110/110, API 316 passed + 2 skipped, seed 15, lint and web build clean; seen in Chrome with faked answers (desktop, phone, both roles).
 Before that (2026-12-22, simple flow + login): web 101/101, API 221 passed + 2 skipped, seed 9/9, lint and builds clean.
 Part B and login walked through in Chrome with faked answers. Migrations `type_words` and `users` are in the local DB (user, 22/12); after the reset: 4,118 punches, 165 waiting, 1 file;
 CN01's account sees 9 of 152 people, 1 of 22 branches, no company file. Not tried yet: a real store file sent by `cn01`, a real .xlsx.
@@ -41,7 +46,7 @@ Before that (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data n
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
 **Git (22/12):** everything up to the Zalo report is commit `ce3eae4` on branch **`feat/new_func`**, pushed; `master` is still `99819bc` (not merged).
 The user commits and pushes; Claude never does.
-**Git (23/12):** everything up to the page Duyệt sổ thu is committed and pushed (`51487d7`, branch `feat/new_func`).
+**Git (23/12, evening):** last commit `a26013f`, pushed (sổ thu into Kinh doanh, Khách hàng, one photo folder, Sửa hóa đơn). **Everything after it is only on the user's machine, about 120 files**, see "Việc tiếp theo".
 
 ## Steps to start (new machine)
 
@@ -52,7 +57,7 @@ Needs: Docker Desktop, Node **24+** (root `engines`), pnpm 10 (via corepack).
 **Commands, step by step: `docs/setup.md`** (Vietnamese; keep the steps there only).
 
 Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128.
-Browser-only things (KPI edits, Chấm công card layout) stay in the old browser — the demo checklist clears them anyway.
+Browser-only things (KPI edits, light / dark) stay in the old browser — the demo checklist clears them anyway.
 
 Only to move data someone **changed by hand** (uploads, rule edits) — a real export:
 ```bash
@@ -76,9 +81,9 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 ## Layout
 
 - `apps/api` NestJS + Prisma. Summary SQL: `src/summary/daily.sql.ts` (skips days with no punch at all). `GET /dashboard/meta` → `{firstDate, lastDate}`.
-- `apps/web` React 19 + antd 6 + Recharts + dayjs. Pages in `src/pages/`, attendance helpers in `src/dashboard/`
-  (`workdays.ts`, `trend.ts`, `attendanceDay.ts`, `kpis.ts`, `parts.tsx`), sales in `src/sales/`
-  (`sales.ts` calculations, `useSales.ts` loading, `kpiTargets.ts`), charts in `src/charts/` (shared text: `chartText.tsx`).
+- `apps/web` React 19 + antd 6 + dayjs, own SVG charts (Recharts and dnd-kit were taken out 23/12). Pages in `src/pages/`; look in `src/look/` (`look.css`, `Look.tsx`, `motion.ts`);
+  menu in `src/shell/`; charts in `src/charts/` (`MonthWave`, `PairBars`, `LateAbsent`, `PeopleTicks`); attendance in `src/dashboard/`; sales in `src/sales/`
+  (`sales.ts` + `view.ts` calculations, `useSales.ts` loading, `kpiTargets.ts`).
 - `packages/seed` fake data generator (writes files only). `scripts/demo-reset.sh` (local DB), `scripts/cloud-reset.sh`
   (hosted DB, user only). Hosting guide: `docs/deploy.md`. API CORS: `WEB_ORIGIN` (comma list) + `WEB_ORIGIN_PATTERN` (regex).
 - `plans/` one file per change, with Status. `docs/demo-script.md` the meeting script. `.dev-tools/` (git-ignored)
@@ -89,7 +94,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 - **Simple first (user, 22/12), for every feature:** the users are employees who are not technical. Smallest version that does the job,
   one main button, plain Vietnamese, pick instead of type, technical parts folded away. A feature nobody can use is not worth building.
 
-- Attendance cards show no day-to-day ▲/▼; the 14-day chart shows trends. Kinh doanh compares a full day with the day before, only over the branches that have both sổ thu (23/12).
+- Attendance shows no day-to-day ▲/▼; it says how the day is against the 14-day average. Kinh doanh compares yesterday with the same weekday a week before, only over the branches that have both sổ thu (23/12).
 - Sales follow the real today; attendance follows uploaded files (usually 1 day behind) — the header line explains it.
 - A day with no punch in the whole company just says "… không có dữ liệu chấm công" (grey) — no holiday list needed for that (user, 20/12).
   **Changed 21/12:** branches can close on their own days (Tết reopening mùng 8 vs mùng 9, a staff trip) → **Lịch nghỉ chi nhánh**,
@@ -97,17 +102,16 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
   warning in Cần chú ý). Holidays / Tết: no daily message (when messages exist). Not decided: KPI effect of closed days
   (later), who may set closures (later, with roles — user thinks branch manager or owner).
 - Week view = average per working day; needs ≥ 2 weeks with data.
-- Main color is near-black like the website; brand red is never a button/main color (red = error). antd's auto shades
-  break for black/white, so `theme.tsx` sets the primary tints by hand. Number columns (right-aligned cells) use the
-  system font with tabular digits because Be Vietnam Pro digits are not fixed-width (rule in `apps/web/index.html`).
+- Colours: see "Look" above (23/12). `theme.tsx` sets the primary tints by hand because the automatic shades of antd do not fit.
 - Money: from 1 tỷ show "x,xx tỷ", below "x,x tr"; exact value on hover.
 - No "Bản phác" labels. Honest notes kept: Kinh doanh "Có số liệu mẫu…" (while sample rows are in it), Chỉ tiêu KPI "Chỉ lưu trên trình duyệt này…", yellow "Dữ liệu mẫu" banner.
 - **No KiotViet (user, 22/12)** — removed from the app and the current docs (old plans keep the word as history). Revenue = sổ thu.
   Photos arrive after the day ends, so "Hôm nay đến giờ này" was taken off Kinh doanh (23/12).
 - **Sổ thu (user, 22/12):** every payment must be in it; a hóa đơn is optional per shop. **Draft money is not revenue** until the
   branch manager approves it, and that review is mandatory.
-- Menu names: Tải file lên, Lỗi dữ liệu, Quy tắc chấm công, Chỉ tiêu KPI, Kết nối phần mềm, Chi nhánh, nhân sự.
-- KPI month with nothing set = **Mức mặc định** × days ÷ 31 (user, 20/12: option A, not carry-over); approved months keep their numbers.
+- Menu names (23/12): Tìm kiếm, Trợ lý AI · Tổng quan, Chấm công, Kinh doanh, Khách hàng · Nhập chấm công, Duyệt sổ thu · Thiết lập: Người dùng, Chi nhánh, nhân sự, Kết nối phần mềm, Quy tắc chấm công, Lịch nghỉ chi nhánh, Chỉ tiêu KPI. "Hỏi AI" was renamed to **Trợ lý AI** (user, 23/12).
+- **Trợ lý AI (user, 23/12):** the AI never calculates and never touches the DB; a chart only when the question needs one; own look, nothing copied from the competitor.
+- KPI month with nothing set = the newest month before it (user, 23/12; replaces "Mức mặc định" × days ÷ 31 of 20/12). No approval step.
 
 ## Data traps
 
@@ -129,6 +133,7 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 - **New migration 22/12 night (`users`)**: the whole API answers 500/401 until it has run, and nobody can log in until an account exists:
   `pnpm demo:reset` makes `admin` and `cn01` (password `demo1234`, local only), or `pnpm --filter api user:create --login … --name …`.
 - **New migration 23/12 (`photos`)**: until it has run, Chi nhánh, nhân sự shows an error (it checks `raw.photo` before allowing a delete).
+- **New migration 23/12 (`20261226000000_assistant`)**: one new table. Until it has run only the button Trợ lý AI is missing; the rest works.
 - **New migration 22/12 (`reports`)**: Thông báo shows an error until it has run; the rest works. The resets keep its hours and receivers, so a
   switched-on machine with a token **really sends the demo numbers**: switch it off when not testing. Do not run two servers with one bot token
   on two databases: both would send.
@@ -139,11 +144,10 @@ Expected after reset: branches 22, staff 152, rules 1, files 1, punches 4118, op
 - Pages read the date range (`/dashboard/meta`) once when opened: after a reset (or an upload in another tab) press **F5**, else the picker still stops at the old last day.
 - If one branch is closed while others are open, its staff show **Vắng** that day; rotating days off per person would too (ask the client).
 - Sales numbers change every 5 minutes / every day → never quote fixed sales numbers in the script (KPI 8,57 tỷ is fixed).
-- KPI edits live in **this browser's localStorage** (`hg.sketch.kpiTargets.v1`, `hg.sketch.kpiDefaults.v1`, `hg.sketch.kpiApproved.v1` — old plain-date approvals still load); the
-  dashed line on "Doanh thu theo ngày" (key under the chart: "KPI chia đều: cần 276,5 tr mỗi ngày") and all % follow them.
-- Browser checks: Recharts labels appear only after the ~1.5 s line animation; antd card titles are uppercase via CSS
-  (match the original case); SVG `<text>` has no `innerText` (use `textContent`); the "Lỗi dữ liệu chưa xử lý" card is
-  off in the default layout (title since 22/12: "Dòng chấm công cần xử lý").
+- KPI edits live in **this browser's localStorage** (`hg.sketch.kpiTargets.v1`; the old `kpiDefaults` and `kpiApproved` keys are no longer read); the
+  dotted line of the month chart and all % follow them.
+- Browser checks: `.dev-tools/app/` (git-ignored): `pages.mjs <dark|light> <width> [pages…]`, `act.mjs [sales|attendance|shell|phone|states|still]`, all `/api` faked, web from `:5173`. At most two at a time,
+  with four the pages time out. SVG `<text>` has no `innerText` (use `textContent`).
 
 ## Sổ thu and hóa đơn (paper books, photos read 2026-12-22)
 
@@ -164,9 +168,9 @@ Confirm, 0 wrong, 7 of 7 planted mistakes caught. Still needed before going live
 `20261223100000_ledger`) and 3b (Confirm / Draft rules, `apps/api/src/photos/check.ts`) and 3c (reading with OpenAI + saving)
 are done. Reading is off until `OPENAI_API_KEY` is in `apps/api/.env`; then every photo found is sent to OpenAI, up to $10 a month. First real reading
 23/12: 8 of 8 photos, one phone digit wrong, $0.14, all Draft because the sample page is dated 10/10. Step 4, the page **Duyệt sổ thu**
-(menu Dữ liệu, hidden until a photo was read), is done in code 23/12; no approval saved for real yet. Next: step 5, the page Khách hàng.
+(hidden until a photo was read), and step 5, the page Khách hàng, are built 23/12; one line was approved for real by the user.
 Tried for real 23/12: 8 of 8 photos saved. **Before the demo:** take `GOOGLE_DRIVE_KEY_FILE` and `OPENAI_API_KEY` out of `apps/api/.env`, restart the API, `pnpm demo:reset`,
-so the card says "Chưa kết nối" as in the demo script.
+so the card says "Chưa kết nối" as in the demo script. **To show Trợ lý AI, keep `OPENAI_API_KEY`** and take out only the Google key: without it the app never opens Drive.
 
 **Meaning (user, 22/12):** sổ thu = every payment, including the hóa đơn and small jobs (an oil change). Hóa đơn = for bikes with
 bigger repairs, kept so the shop knows what was done when the customer returns. So **revenue = sổ thu only; never add hóa đơn on top**.
@@ -190,7 +194,7 @@ printed serial (001…016 seen), and "03" top right on all 7 (guess: book or bra
 - The form lists 12 Nồi Tay Ga branches; the demo has 14 (extra: 222 Bình Long, 563 Quang Trung). **The numbers clash**: form CN1–CN12 =
   demo CN06–CN17 (form CN12 = 120 Nguyễn Xí, demo CN12 = 242A Lãnh Binh Thăng). See meeting question 6.
 - Plates have no province/series part (4–5 digits), so a plate alone may not identify a bike.
-- Kinh doanh counts "Số lượt thu" (lines of the sổ thu), not hóa đơn (changed 23/12).
+- Kinh doanh counts "Số lượt khách" (one line of the sổ thu = one; the user mixed up "Lượt thu" with revenue, 23/12), not hóa đơn (changed 23/12).
 
 **Ask the client:** what TT/FB/XQ/ĐN/GT mean; what "03" and TC mean; is there a sổ chi.
 
@@ -227,7 +231,8 @@ business OA on the Tăng trưởng package (2.500.000 đ/năm) + group fee from 
 OA "tin Tư vấn" by API only reaches a person within 7 days of their last interaction. ZNS templates do not fit
 (approved templates only, short parameters, no links). Prices from zalo.solutions/oa/pricing, read 21/12.
 
-**To build it for real (needs a plan in `plans/` first):** the API has no timer and no receiver table; the Cần chú ý
+*(Written 21/12. Since 22/12 Thông báo has the timer, the receivers and the attendance rules in the API; an always-on server and the sales lines are still missing.)*
+**To build it for real:** the API has no timer and no receiver table; the Cần chú ý
 logic lives in the browser (`apps/web/src/dashboard/attendanceDay.ts`, `apps/web/src/pages/OverviewPage.tsx`) and must
 move to the API; an always-on server and login are needed (the link in the message); sales lines stay sample numbers
 until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
@@ -235,13 +240,60 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
 ## Before the demo (user)
 
 1. `pnpm demo:reset` (type RESET). Do **not** upload the 21/12 file beforehand (it is uploaded live).
-2. Chấm công → Chỉnh bố cục → Về mặc định → Lưu.
-3. Chỉ tiêu KPI: every month with a dot → Mở lại để sửa (if approved) → Bỏ sửa đổi tháng này; tab Mức mặc định → Đưa tất cả về số gợi ý. December total back to **8,57 tỷ**.
+2. Colour: the button at the bottom of the menu (dark is the default).
+3. Chỉ tiêu KPI: total must be **8,57 tỷ**; if not, browser Console: `localStorage.removeItem('hg.sketch.kpiTargets.v1')`, then reload.
 
 ## Việc tiếp theo
 
-**START HERE (night of 23/12; the user goes on at the work computer in a new session):**
-- **One Drive folder per branch, the app sorts the photos itself (user, 23/12):** plan `plans/2026-12-23-one-photo-folder.md`, **built 23/12, not committed**. Needs migration `20261225000000_one_photo_folder` (`pnpm --filter api db:migrate`, the user runs it);
+**START HERE (updated 23/12 evening, after Trợ lý AI and its charts).** In this order:
+
+1. **User: commit and push.** Nothing after `a26013f` is saved anywhere else, so another machine cannot go on without it:
+   ```bash
+   git add apps packages docs plans scripts pnpm-lock.yaml
+   git commit -m "feat(app): new look, period compare and AI assistant"
+   git push
+   ```
+   On the other machine after pulling: `pnpm install`, `pnpm --filter api db:migrate`, `PORT=3100` and the keys in `apps/api/.env` (`docs/setup.md`).
+2. **User: try Trợ lý AI in the real app** (reload first): the 4 ready questions, then "CN10 dạo này bán thế nào?" for the columns. Compare with Kinh doanh and Chấm công. Wrong answer → give Claude the question **and** the answer, the app does not keep the text.
+   This DB has one real sổ thu page (10/10/2026: 1 line approved, 16 waiting), so its totals can go to OpenAI; `pnpm demo:reset` removes it. The older sample days are not loaded here, so month, quarter and year cannot be compared before a reset.
+3. **User: send the data request to the client** (next point) and ask the open questions: photos and revenue to an AI company abroad, reading cost, KPI wanted or not, salary formula, the branch "Âu Cơ".
+4. **Claude, small, not started:** fix the two scripts (`/errors/counts`, "Bug found" below) and the line about "Chỉnh bố cục" at the end of `scripts/demo-reset.sh` (that button is gone). Needed before the rehearsal.
+5. **User: rehearse demo 2**: `node scripts/rehearse.mjs --run` after point 4, then one full run with the hand-written papers (`docs/demo-papers.md`).
+6. **Later, waits for the client:** tính lương (the biggest gap to the competitor), fetching attendance from their API, real KPI targets in the DB (then "chưa đạt chỉ tiêu" in the chat), old revenue.
+
+**Details of 23/12:**
+- **Real data asked from the client (message written with the user 23/12; the user sends it, not confirmed as sent yet).** Three parts:
+  1. **Photos, the most important part:** sổ thu **and** all hóa đơn of the **same branch and the same day** (user: must match, else nothing can be compared). One day per branch, one branch per brand; examples in the message: 394 Nguyễn Chí Thanh 20/12, 51 Nguyễn Hữu Cầu 20/12, 398 Lê Quang Định 22/12/2026. Branches are named by **address**, because CN numbers on the paper differ from the app.
+     How to send: **one Drive folder per branch (required)**, both papers together, many days in one folder is fine, no subfolder per day (the scan does not read those, `photos.service.ts`).
+  2. **Chấm công:** does their machine have an API? Yes → docs and account. No → the 11/2026 file of 1–2 branches, to start with.
+     **Direction (user, 23/12): both ways side by side,** automatic sync from their API if there is one, and file upload always kept. Built today: file upload, and `POST /ingest/attendance` (their software **sends** to us, with a key). **Not built:** our app **fetching** from their API on a timer; needs their API docs first, then a plan.
+  3. **Lương:** payroll 11/2026 of the **same** branches as part 2, all job types, plus the formula (base, commission, bonus, late fines, leave). Names may be hidden, staff codes kept.
+  - Left out of the message by the user, so **still to ask before real photos go into a linked folder:** may they go to an AI company abroad (they show phones and plates)? The app sends them to OpenAI by itself at 00:30 and 7:00.
+  - When it arrives: photos → the matching trial (0c below); attendance file → check columns, staff codes and in/out words; payroll → a plan for tính lương (nothing built).
+- **Trợ lý AI is built (user, 23/12: "ok làm luôn"), with charts, not committed.** Plans `plans/2026-12-23-ai-assistant.md`, `plans/2026-12-23-ai-assistant-charts.md`. Migrated on the user's machine 23/12.
+  - **Trials with the real AI, sample data:** 26 questions, no wrong number; the chart was right in 24, the other 2 fixed and tried again (7 of 7). The whole list was **not** run again after that last change. Spent about $0.90 of the $1 the user allowed: **ask before another trial.** Script: `.dev-tools/assistant/trial.mjs gpt-6.2-sol <run> [question numbers]` (not in git).
+  - Chat ideas not built: customers and repair history (needs the client's OK), trưởng cửa hàng, saved chats.
+  - **KPI in the chat** ("13/23 chưa đạt chỉ tiêu", as the competitor shows) is not possible yet: targets are sample numbers in the browser. Real targets in the DB first; the bar list is ready for them.
+  - **Ask the client** (with the photo question): may revenue per branch and staff codes go to an AI company abroad? Before that, sample data only. On a machine with real sổ thu pages, their money is part of the answers, so it is sent too.
+  - The idea came from a **competitor's demo** for the same client: there revenue, profit and customers are "Coming soon", salary and an AI chat are shown. **Salary is what we still lack.** It lists 23 branches and one called "Âu Cơ", not in our 22: ask the client. Do not copy their look.
+- **Bug found 23/12, not fixed:** `scripts/rehearse.mjs` (line 52) and `scripts/try-saves.mjs` (lines 77, 83) still read `attendance` from `GET /errors/counts`, which now returns `{ answers }`. The rehearsal will report 0 instead of 165 rows. Seen in the code, not run. Fix before the rehearsal; the number now means answers, not rows, so the expected values need a look too.
+- **Shorter menu (user, 23/12):** only what the client asked for. Owner: Xem (4) · Làm mỗi ngày (2) · Thiết lập, closed (6). Hidden, code kept: Thông báo (`#/notifications` still opens, its timer still runs if switched on). Roles unchanged.
+- **Chỉ tiêu KPI cut to one table (user, 23/12):** plan `2026-12-23-simple-kpi-targets.md`, done.
+- **"Làm mỗi ngày" cut to two pages (user, 23/12):** plan `2026-12-23-simple-daily-work.md`, done. Cần xử lý is a part of Nhập chấm công (`#/errors` still leads there); the menu number counts **answers** (38 after a reset), not rows (165): `GET /errors/counts` → `{ answers }`.
+  Duyệt sổ thu has one button "Duyệt N dòng đọc rõ" = lines that only wait for the day and / or a missing hóa đơn photo (user agreed to approve those without the photo); lines that need a look come first and the next one opens by itself.
+- **Same plate, other phone (user, 23/12):** plan `2026-12-23-same-plate-other-phone.md`, done. Asked about only when the phone differs from the known one in 1 or 2 digits, with the old number shown; the customer page links to other customers with the same plate digits. One customer per phone, nothing is joined ("Gộp khách" only if the client asks).
+- **So với kỳ trước (client, 23/12):** plan `2026-12-23-compare-periods.md`, done. A card on Kinh doanh and in the branch drawer: last 3 days, 7 days, month, quarter, year against the one before (`GET /sales/compare?date=`). Same number of days, and only the days a branch has a sổ thu for in both; under half matched = no %. Older sample days: `packages/seed/out/sales-history.sql` (from 01/01 of last year), loaded by `pnpm demo:reset` or alone. Without old numbers a real month row needs about 2 months of sổ thu, a quarter row about 6, a year row about 2 years.
+- **New look built into the whole app (user, 23/12: "làm thẳng vào app"), waiting for the user's look.** Plan `plans/2026-12-23-new-look-in-app.md`, all steps done; the "Look" part above has the rules. Everybody: `pnpm install` after pulling (two libraries out, one font in). No migration. Found on the way and fixed: "Trễ nhiều nhất" lost people of a small brand (it was cut to 50 before the brand filter; Sài Gòn Tay Ga showed 3 of 6). `docs/demo-screenshots/` still shows the old look.
+- *Before that, drawings only:* `.dev-tools/preview/kinh-doanh-v4.html` (not in git; sample numbers), made from the user's own design rules; the user said ok to it. The charts of Chấm công in the same look: `.dev-tools/preview/cham-cong-v4.html`, not in git. History of the drawings: `plans/2026-12-23-compare-chart.md`. The 10% level for "Chậm nhiều" is a guess, ask the client.
+- **Old revenue, backfill LATER (user, 23/12): the client has no Excel, only photos of the old sổ thu.** Nothing planned or built; find a way later. What is known from the code and the papers:
+  - The comparison needs only **one total per branch and day**, and each sổ thu page has its totals at the foot (Tổng thu, CK). So a first idea, **not tried**: read only the foot of each old page, a person checks, one total is saved per day. Far less to read and check than every line. It gives no customers and no repair history; that needs every line read.
+  - The normal Drive scan does not fit as it is: a page dated more than 7 days before its upload gets the reason `page_date` (`LATE_DAYS`, `check.ts`), so every old page would wait for a person, and all the hóa đơn would be read too, against the monthly limit (`PHOTO_READ_LIMIT_USD`, $10 if not set).
+  - Totals per day would sit in the same tables as the sample days (`sales-history.sql`, one line per day). Take the sample days out before real numbers go in, and make sure a day is never counted twice (a total and its lines).
+  - Ask the client: from which month are the old pages or photos kept, for all 22 branches, already photographed or still in the books, and how far back is it worth it?
+- **Not committed yet:** the menu, KPI, daily-work, same-plate, compare, new-look and Trợ lý AI changes of 23/12, and `docs/he-thong.html`. Everything before (`a26013f`) is committed and pushed. One migration: `20261226000000_assistant`.
+  (One Drive folder, Khách hàng, demo 2 steps and Sửa hóa đơn are **in** `a26013f`.)
+  To ask the client: are KPI targets wanted at all (today made-up numbers in Kinh doanh and Tổng quan), which reports, the salary formula.
+- **One Drive folder per branch, the app sorts the photos itself (user, 23/12):** plan `plans/2026-12-23-one-photo-folder.md`, **built 23/12, committed (`a26013f`)**. Needs migration `20261225000000_one_photo_folder` (`pnpm --filter api db:migrate`, the user runs it);
   done on the user's machine 23/12; other machines still need it. **First real run 23/12: 8 of 8 photos sorted right, 17 lines, totals equal the paper (32.665), $0.15 in all, sorting under $0.001.**
 - **Drive now (23/12):** CN01 is linked to `hoang_gia_report/CN1`; the 8 real photos of 22/12 lie directly in it, no subfolders. **After the migration the next scan reads them (also 00:30 and 7:00)**, so move them out of `CN1` before the demo.
 - **The API is on port 3100 since 23/12** (3000 clashed with another project). On a machine set up before: change `PORT=3000` to `PORT=3100` in `apps/api/.env`.
@@ -256,7 +308,7 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
   A reset also takes away the Drive folder links and the photos already read: paste the links again; reading costs again.
 - A hóa đơn removed with "Bỏ" cannot be brought back on the screen.
 - **Next work (user, 23/12): demo 2 = hóa đơn, kinh doanh, khách hàng, with the photo reading shown.** Plan `plans/2026-12-23-demo-customers-sales.md`, **all
-  steps written 23/12, nothing committed yet**. Demo script section 8b, papers to copy by hand `docs/demo-papers.md`. **Not tried yet, needs the user:** a real save in Khách hàng, `pnpm demo:reset`
+  steps written 23/12, committed (`a26013f`)**. Demo script section 8b, papers to copy by hand `docs/demo-papers.md`. **Not tried yet, needs the user:** a real save in Khách hàng, `pnpm demo:reset`
   with the new sample file (checked only with EXPLAIN on the real tables), the keys on the demo machine, one full run with the hand-written papers. Shown on the user's machine; photos only, no typing of hóa đơn. The client's whole list (meeting 22/12): chấm công, tính lương, kinh doanh + hóa đơn, khách hàng with repair history, báo cáo. No fixed date.
 - **Photo reading cost: ON HOLD, waiting for the client (user, 23/12).** The user first asks whether the client accepts the cost; do not build or test before that.
   Direction if yes, nothing built or tested: sổ thu: **gpt-6.2-sol**, twice. Hóa đơn: **gpt-6-luna** first, checked by code against the
@@ -278,6 +330,8 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
   A mix is possible: some branches type, the others send photos.
   **Ask the client:** can the person taking the money type it on a phone **instead of** the paper book? Doing both would likely be skipped.
   Not yet in `docs/meeting-questions.md` (offered to the user, no answer yet).
+
+**Older points (20–22/12), newest first:**
 
 00000. **User: `node scripts/rehearse.mjs --run`** before the demo: resets, imports the 21/12 file, checks the script's numbers, resets again.
 0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Committed and pushed.
@@ -306,14 +360,11 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
    Ask at the demo: does the company already have a verified Zalo OA (`docs/meeting-questions.md` question 26)?
 
 0c. **User: get real photos** of one branch, sổ thu + all hóa đơn of the same day, into the Drive test folder → then the matching trial.
-   Building goes on meanwhile (`plans/2026-12-22-ledger-photos-to-customers.md`, step 5 next). Also decide: rename "Số hoá đơn" → "Số lượt thu"?
+   Plan `plans/2026-12-22-ledger-photos-to-customers.md`.
 
 1. **Decided 2026-12-20: keep running locally** (other machines use "Steps to start"). The hosted option stays
-   ready but unused: `docs/deploy.md` (Vercel web + Railway API/Postgres, `pnpm cloud:reset`); no login yet, so a
-   hosted API would be open to anyone with its URL.
-2. User: review the new look in the browser (only Chấm công light/dark and Chỉ tiêu KPI dark were screenshotted):
-   Upload page, date pickers, checkboxes in dark mode. Open: in 1440×1000 headless screenshots the sidebar background
-   ends at ~910 px — not checked whether a real browser shows it.
+   ready but unused: `docs/deploy.md` (Vercel web + Railway API/Postgres, `pnpm cloud:reset`). The app has a login since 22/12.
+2. User: look at the new look of 23/12 in the browser with real data (checked so far only with faked answers).
 3. After the demo, from the client's answers: shifts / rotating days off per person, opening hours, KPI per branch or per seller (→ maybe rename
    "Chỉ tiêu doanh thu"), meaning of "Vấn đề".
 4. Next modules (Báo cáo chi nhánh, Vấn đề…) only when the user asks.

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AssistantModule } from './assistant/assistant.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { ClosuresModule } from './closures/closures.module.js';
@@ -18,7 +19,7 @@ import { SourcesModule } from './sources/sources.module.js';
 import { SummaryModule } from './summary/summary.module.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule, IngestModule, SummaryModule, RulesModule, ClosuresModule, ErrorsModule, DashboardModule, CatalogModule, SourcesModule, ReportsModule, PhotosModule, CustomersModule, SalesModule],
+  imports: [PrismaModule, AuthModule, IngestModule, SummaryModule, RulesModule, ClosuresModule, ErrorsModule, DashboardModule, CatalogModule, SourcesModule, ReportsModule, PhotosModule, CustomersModule, SalesModule, AssistantModule],
   controllers: [AppController],
   providers: [AppService],
 })

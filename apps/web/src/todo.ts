@@ -1,4 +1,4 @@
-// How many attendance rows wait for someone, shown next to "Cần xử lý" in the menu.
+// How many answers about attendance rows wait for someone, shown next to "Nhập chấm công" in the menu.
 import { useEffect, useState } from 'react';
 import { api } from './api';
 
@@ -10,8 +10,8 @@ export function useTodoCount(): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     const load = () =>
-      api<{ attendance?: number }>('/errors/counts')
-        .then((c) => setN(c.attendance ?? 0))
+      api<{ answers?: number }>('/errors/counts')
+        .then((c) => setN(c.answers ?? 0))
         .catch(() => setN(0)); // the menu just shows no number
     void load();
     window.addEventListener(EVENT, load);

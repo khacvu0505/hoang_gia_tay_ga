@@ -600,3 +600,17 @@ model ReportLog {
   @@map("report_log")
   @@schema("core")
 }
+
+/// What Trợ lý AI used, for its monthly limit. Not what was asked or answered.
+model AssistantUse {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id") // no relation: the money stays spent when an account goes
+  model     String
+  tokensIn  Int      @map("tokens_in")
+  tokensOut Int      @map("tokens_out")
+  askedAt   DateTime @default(now()) @map("asked_at") @db.Timestamptz
+
+  @@index([askedAt])
+  @@map("assistant_use")
+  @@schema("raw")
+}

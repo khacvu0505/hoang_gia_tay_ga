@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { money, vndExact, behindBranches, branchMonth, brandOf, cumulative, dailyByBrand, daysUntil, kpiOutlook, paceOn, paceStatus, suggestedTarget, type SalesBranch } from './sales';
+import { money, moneyColumn, vndExact, behindBranches, branchMonth, brandOf, daysUntil, kpiOutlook, paceOn, paceStatus, suggestedTarget, type SalesBranch } from './sales';
 import { testDays } from './testDays';
 
 const branches: SalesBranch[] = [
@@ -21,22 +21,16 @@ describe('sales of a month', () => {
     const [a, b] = branchMonth(branches, days, '2026-12-03');
     expect(a).toMatchObject({ revenueDay: null, waitingDay: 0, revenueMonth: 8_000_000, missing: ['2026-12-02', '2026-12-03'] });
     expect(b).toMatchObject({ revenueDay: 9_500_000, waitingDay: 500_000, missing: [] });
-    expect(cumulative(days, 'CN01', '2026-12-03', 31_000_000).map((d) => d.total)).toEqual([8_000_000, 8_000_000, 8_000_000]);
-    expect(dailyByBrand(branches, [], '2026-12-02')).toEqual([{ date: '2026-12-01' }, { date: '2026-12-02' }]);
   });
 
   it('brand is the name before " · "', () => {
     expect(branches.map((b) => b.brand)).toEqual(['Tay Ga Hoàng Gia', 'Nồi Tay Ga', 'Sài Gòn Tay Ga']);
   });
 
-  it('month totals add up, and brand totals equal the company total per day', () => {
+  it('month totals add up', () => {
     const days = testDays(branches, '2026-12-19');
     const m = branchMonth(branches, days, '2026-12-19');
     expect(m.reduce((a, b) => a + b.revenueMonth, 0)).toBe(days.reduce((a, d) => a + d.revenue, 0));
-    for (const row of dailyByBrand(branches, days, '2026-12-19')) {
-      const total = days.filter((d) => d.date === row.date).reduce((a, d) => a + d.revenue, 0);
-      expect(Object.entries(row).filter(([k]) => k !== 'date').reduce((a, [, v]) => a + (v as number), 0)).toBe(total);
-    }
     // A day before the end: the month total only counts up to that day.
     const earlier = branchMonth(branches, days, '2026-12-10');
     expect(earlier[0].revenueMonth).toBeLessThan(m[0].revenueMonth);
@@ -66,15 +60,6 @@ describe('KPI outlook', () => {
     expect(kpiOutlook(400, 300, '2026-12-10').remaining).toBe(0);
     expect(kpiOutlook(100, 300, '2026-12-31').needPerDay).toBeNull();
   });
-
-  it('cumulative line ends at the month total; the KPI line is the even pace', () => {
-    const days = testDays(branches, '2026-12-19');
-    const m = branchMonth(branches, days, '2026-12-19')[0];
-    const c = cumulative(days, m.code, '2026-12-19', m.target);
-    expect(c).toHaveLength(19);
-    expect(c.at(-1)!.total).toBe(m.revenueMonth);
-    expect(c.at(-1)!.kpiLine).toBe(Math.round((m.target * 19) / 31));
-  });
 });
 
 describe('behind branches', () => {
@@ -96,4 +81,8 @@ describe('money', () => {
     expect(money(8_570_000_000)).toBe('8,57 tỷ');
     expect(vndExact(5_229_350_000)).toBe('5.229.350.000 đ');
   });
+});
+
+it('a column of amounts always has its decimals', () => {
+  expect([200_000_000, 262_700_000, 999_960_000, 6_210_000_000].map(moneyColumn)).toEqual(['200,0 tr', '262,7 tr', '1,00 tỷ', '6,21 tỷ']);
 });

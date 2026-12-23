@@ -1,11 +1,12 @@
 // Duyệt sổ thu: the lines the software was not sure of. Nothing here counts as revenue until a person approves it.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Col, DatePicker, Row, Space, Table, Tag, theme, Typography } from 'antd';
+import { Loading, Page as Sheet, PageHead } from '../look/Look';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
 import { mayOpen, useMe } from '../auth/auth';
-import { confirmLines, type Line, lineReasons, loadPage, loadPages, type LooseBill, moneyOf, onlyDate, type Page, type PageRow, pageReasons, removeBill, setPageDate, setPhotoKind, thousands, totals, waitText } from '../ledger/ledger';
+import { confirmLines, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, type Page, type PageRow, pageReasons, removeBill, setPageDate, setPhotoKind, thousands, totals, waitText } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { ledgerChanged } from '../todo';
@@ -80,13 +81,8 @@ function List() {
   const pages = [...(data?.pages ?? [])].sort((a, b) => Number(b.draft > 0) - Number(a.draft > 0) || (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id);
   const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <span title={r.branch.name}>{r.branch.code}</span> };
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <div>
-        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-          Duyệt sổ thu
-        </Typography.Title>
-        <Typography.Text type="secondary">Những dòng phần mềm chưa chắc chắn. Chỉ dòng đã duyệt mới được tính tiền.</Typography.Text>
-      </div>
+    <Sheet>
+      <PageHead title="Duyệt sổ thu">Những dòng phần mềm chưa chắc chắn. Chỉ dòng đã duyệt mới được tính tiền.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       <Card size="small" title="Trang sổ thu" extra={<Typography.Text type="secondary">bấm để mở</Typography.Text>}>
         <Table<PageRow>
@@ -101,7 +97,7 @@ function List() {
           columns={[
             { title: 'Ngày', key: 'date', render: (_, p) => <a>{fmt(p.date)}</a> },
             ...(owner ? [branch] : []),
-            { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : <Tag color="success">✓ Đã chốt</Tag>) },
+            { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : <Tag>✓ Đã chốt</Tag>) },
             { title: 'Đã tính (nghìn)', key: 'ok', align: 'right', render: (_, p) => thousands(p.confirmedMoney) },
             { title: 'Chờ duyệt (nghìn)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? thousands(p.draftMoney) : '–') },
           ]}
@@ -134,7 +130,7 @@ function List() {
           />
         </Card>
       )}
-    </Space>
+    </Sheet>
   );
 }
 
@@ -145,7 +141,6 @@ function Detail({ id }: { id: number }) {
   const [page, setPage] = useState<Page | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(
@@ -154,8 +149,9 @@ function Detail({ id }: { id: number }) {
         .then((p) => {
           setPage(p);
           setErr(null);
+          return p;
         })
-        .catch((e: Error) => setErr(e.message)),
+        .catch((e: Error) => void setErr(e.message)),
     [id],
   );
   useEffect(() => void load(), [load]);
@@ -172,13 +168,17 @@ function Detail({ id }: { id: number }) {
         <Alert type="error" showIcon title={`Không mở được trang sổ: ${err}`} />
       </Space>
     );
-  if (!page) return <Card loading />;
+  if (!page) return <Loading />;
 
   const after = async () => {
-    setOpen(null);
-    setPicked([]);
     ledgerChanged();
-    await load();
+    const p = await load();
+    setOpen((was) => {
+      if (was === null || !p) return null;
+      const lines = linesToShow(p);
+      if (lines.some((l) => l.id === was && l.status === 'draft')) return was; // opened again, or only the day changed
+      return lines.find((l) => l.status === 'draft' && !isClear(l))?.id ?? null; // settled: on to the next one that needs a look
+    });
   };
   async function run(work: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -193,17 +193,25 @@ function Detail({ id }: { id: number }) {
     }
   }
 
-  const draft = page.lines.filter((l) => l.status === 'draft');
-  const easy = onlyDate(page.lines);
-  const chosen = draft.filter((l) => picked.includes(l.id));
-  const warnings = pageReasons(page.lines);
+  const lines = linesToShow(page);
+  const clear = lines.filter(isClear);
+  const noPhoto = clear.filter((l) => l.reasons.includes('no_bill')).length;
+  const wrong = totals(page).filter((t) => !t.same);
+  const warnings = pageReasons(lines);
   const approve = () =>
     modal.confirm({
-      title: `Duyệt ${chosen.length} dòng đã chọn?`,
-      content: `${thousands(chosen.reduce((t, l) => t + moneyOf(l), 0))} nghìn đồng sẽ được tính vào ngày ${fmt(page.date)}, đúng như phần mềm đã đọc.`,
+      title: `Duyệt ${clear.length} dòng đọc rõ?`,
+      content: (
+        <>
+          <div>
+            <b>{thousands(clear.reduce((t, l) => t + moneyOf(l), 0))}</b> nghìn đồng sẽ được tính vào ngày <b>{fmt(page.date)}</b>. Hãy xem ngày này có đúng với sổ không.
+          </div>
+          {noPhoto > 0 && <div style={{ marginTop: 8 }}>{noPhoto} dòng chưa có ảnh hóa đơn. Tiền vẫn tính theo sổ thu.</div>}
+        </>
+      ),
       okText: 'Duyệt',
       cancelText: 'Xem lại',
-      onOk: () => run(() => confirmLines(chosen.map((l) => l.id)), `Đã duyệt ${chosen.length} dòng.`),
+      onOk: () => run(() => confirmLines(clear.map((l) => l.id)), `Đã duyệt ${clear.length} dòng.`),
     });
 
   const isBill = () =>
@@ -225,16 +233,17 @@ function Detail({ id }: { id: number }) {
     });
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <div>
-        {back}
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Sổ thu {page.branch.code}, {fmt(page.date)}
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          {page.branch.name} · ảnh gửi lúc {dayjs(page.uploadedAt).format('HH:mm DD/MM/YYYY')}
-        </Typography.Text>
-      </div>
+    <Sheet>
+      <PageHead
+        above={back}
+        title={
+          <>
+            Sổ thu {page.branch.code}, {fmt(page.date)}
+          </>
+        }
+      >
+        {page.branch.name}, ảnh gửi lúc {dayjs(page.uploadedAt).format('HH:mm DD/MM/YYYY')}
+      </PageHead>
       {warnings.length > 0 && <Alert type="warning" showIcon title={warnings.length === 1 ? warnings[0] : 'Trang này cần xem lại'} description={warnings.length > 1 && warnings.map((w) => <div key={w}>{w}</div>)} />}
 
       <Row gutter={[16, 16]}>
@@ -265,39 +274,36 @@ function Detail({ id }: { id: number }) {
                   }}
                 />
               </Space>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-                {totals(page).map((t) => (
-                  <div key={t.label}>
-                    <Typography.Text type="secondary">{t.label}</Typography.Text>
-                    <div style={{ color: t.same ? token.colorSuccessText : token.colorErrorText }}>
-                      {t.same ? `✓ ${thousands(t.sum)}` : `Cộng ${thousands(t.sum)}, sổ ghi ${thousands(t.written)}`}
+              {wrong.length === 0 ? (
+                <div style={{ color: 'var(--ink2)' }}>✓ Cộng khớp với sổ: {thousands(page.written.income)}</div>
+              ) : (
+                <div style={{ color: token.colorWarningText }}>
+                  {wrong.map((t) => (
+                    <div key={t.label}>
+                      {t.label}: cộng được {thousands(t.sum)}, sổ ghi {thousands(t.written)}
                     </div>
-                  </div>
-                ))}
-              </div>
-              {draft.length > 0 && (
-                <Space wrap>
-                  {easy.length > 0 && <Button onClick={() => setPicked(easy.map((l) => l.id))}>Chọn {easy.length} dòng chỉ vướng ngày</Button>}
-                  <Button type="primary" disabled={!chosen.length || !page.date} loading={busy} onClick={approve}>
-                    {chosen.length ? `Duyệt ${chosen.length} dòng đã chọn` : 'Duyệt các dòng đã chọn'}
-                  </Button>
-                </Space>
+                  ))}
+                </div>
+              )}
+              {clear.length > 0 && (
+                <Button type="primary" disabled={!page.date} loading={busy} onClick={approve}>
+                  Duyệt {clear.length} dòng đọc rõ
+                </Button>
               )}
               <Typography.Text type="secondary">Tiền tính bằng nghìn đồng, như trong sổ. Bấm vào dòng để sửa.</Typography.Text>
             </Space>
             <Table<Line>
               size="small"
               rowKey="id"
-              dataSource={page.lines}
+              dataSource={lines}
               pagination={false}
               style={{ marginTop: 8 }}
-              rowSelection={{ selectedRowKeys: picked, onChange: (k) => setPicked(k as number[]), getCheckboxProps: (l) => ({ disabled: l.status !== 'draft', 'aria-label': `Chọn dòng ${l.rowNo}` }) }}
               expandable={{
                 showExpandColumn: false,
                 expandRowByClick: true,
                 expandedRowKeys: open === null ? [] : [open],
                 onExpand: (yes, l) => setOpen(yes ? l.id : null),
-                expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} freeBills={page.freeBills} onDone={after} reload={load} />,
+                expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />,
               }}
               onRow={(l) => ({ style: { cursor: 'pointer', opacity: l.status === 'removed' ? 0.5 : 1 } })}
               columns={[
@@ -331,7 +337,7 @@ function Detail({ id }: { id: number }) {
           </Card>
         </Col>
       </Row>
-    </Space>
+    </Sheet>
   );
 }
 
@@ -343,9 +349,9 @@ function State({ l }: { l: Line }) {
     // Long words may break, or the table gets wider than a phone.
     <div style={{ overflowWrap: 'anywhere' }}>
       <div>{l.work ?? (l.isBill ? 'Bill' : '')}</div>
-      {l.status === 'confirmed' && <span style={{ color: token.colorSuccessText }}>✓ Đã tính</span>}
+      {l.status === 'confirmed' && <span style={{ color: 'var(--ink2)' }}>✓ Đã tính</span>}
       {l.status === 'removed' && <Typography.Text type="secondary">Đã bỏ</Typography.Text>}
-      {l.status === 'draft' && (why.length ? <span style={{ color: token.colorErrorText }}>{why.join('. ')}</span> : <span style={{ color: token.colorWarningText }}>{waitText(l)}</span>)}
+      {l.status === 'draft' && (why.length ? <span style={{ color: isClear(l) ? 'var(--ink2)' : token.colorWarningText }}>{why.join('. ')}</span> : <span style={{ color: token.colorWarningText }}>{waitText(l)}</span>)}
       {l.bill && l.bill.photoId !== null && (
         <div>
           <PhotoLink photoId={l.bill.photoId}>Xem ảnh hóa đơn</PhotoLink>

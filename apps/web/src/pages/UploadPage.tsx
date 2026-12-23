@@ -1,14 +1,16 @@
-// Nhập chấm công: the daily job of one person. Choose the file → look it over → done. One step on screen at a time.
+// Nhập chấm công: the daily job of one person. Choose the file → look it over → done, then answer what the app did not understand.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Collapse, Form, Select, Space, Steps, Table, Tag, Typography, Upload } from 'antd';
+import { Alert, Button, Card, Collapse, Form, Select, Space, Table, Tag, Typography, Upload } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import { CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
-import { api, ApiError, FIELD_LABEL, REASON_LABEL, type Field } from '../api';
+import { api, ApiError, FIELD_LABEL, type Field } from '../api';
 import { guessMapping } from '../guessMapping';
 import { showTime, showType } from '../plainText';
 import { dailyTask, loadDays, type ReceivedDay } from '../sources/sources';
 import { todoChanged } from '../todo';
+import { WaitingRows } from '../upload/WaitingRows';
 
 const FileDetailDrawer = lazy(() => import('../upload/FileDetailDrawer').then((m) => ({ default: m.FileDetailDrawer })));
 
@@ -20,7 +22,6 @@ type UploadResult = {
   errors: number; // without duplicates
   duplicates: number; // punches we already had; nothing to do
   otherStore: number; // rows of other stores in a store's own file
-  byReason: Record<string, number>;
   summary: { from: string; to: string } | { error: string } | null;
 };
 type FileRow = { id: number; method?: 'file' | 'api'; filename: string; uploadedAt: string; punches: number; errorsOpen: number };
@@ -32,10 +33,13 @@ const fmt = (d: string) => d.split('-').reverse().join('/');
 const num = (n: number) => n.toLocaleString('vi-VN');
 const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
-/** `#/upload?file=7` opens that file's detail (links from other pages). */
-function fileFromHash(): number | null {
-  const id = Number(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('file'));
-  return Number.isInteger(id) && id > 0 ? id : null;
+/** `#/upload?file=7` opens that file; `#/errors` and `#/errors?file=7` go to the rows waiting for an answer (links from other pages). */
+function readLink(): { to: 'file' | 'rows'; file?: number } | null {
+  const [path, query] = window.location.hash.replace(/^#\/?/, '').split('?');
+  const id = Number(new URLSearchParams(query ?? '').get('file'));
+  const file = Number.isInteger(id) && id > 0 ? id : undefined;
+  if (path === 'errors') return { to: 'rows', file };
+  return path === 'upload' && file ? { to: 'file', file } : null;
 }
 
 export function UploadPage() {
@@ -51,6 +55,9 @@ export function UploadPage() {
   const [days, setDays] = useState<ReceivedDay[] | null>(null);
   const [openFile, setOpenFile] = useState<number | null>(null);
   const [drawerUsed, setDrawerUsed] = useState(false);
+  const [rowsOf, setRowsOf] = useState<number | undefined>(); // the questions of one file only
+  const [jump, setJump] = useState(0);
+  const [version, setVersion] = useState(0); // new file in: ask again what waits
   const lastPick = useRef(0);
 
   const showFile = (id: number | null) => {
@@ -58,10 +65,20 @@ export function UploadPage() {
     setOpenFile(id);
   };
   useEffect(() => {
-    const id = fileFromHash();
-    if (id === null) return;
-    showFile(id);
-    history.replaceState(null, '', '#/upload');
+    const follow = () => {
+      const link = readLink();
+      if (!link) return;
+      if (link.to === 'file') showFile(link.file!);
+      else {
+        setOpenFile(null);
+        setRowsOf(link.file);
+        setJump((n) => n + 1);
+      }
+      history.replaceState(null, '', '#/upload'); // used once: a reload shows everything again
+    };
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
   }, []);
 
   const load = useCallback(() => {
@@ -81,6 +98,8 @@ export function UploadPage() {
     setResult(null);
     setProblem(null);
     setReading(false);
+    setRowsOf(undefined);
+    setJump(0);
   }
 
   /** The API reads the file (nothing is saved), so what is shown always matches the real import. */
@@ -119,7 +138,11 @@ export function UploadPage() {
     form.append('file', file);
     form.append('mapping', JSON.stringify(mapping));
     try {
-      setResult(await api<UploadResult>('/uploads', { method: 'POST', body: form }));
+      const done = await api<UploadResult>('/uploads', { method: 'POST', body: form });
+      setResult(done);
+      setRowsOf(done.errors > 0 ? done.fileId : undefined);
+      setVersion((n) => n + 1);
+      setJump(0); // stay at the result
       load();
       todoChanged();
     } catch (e) {
@@ -138,15 +161,11 @@ export function UploadPage() {
   const task = days && step === 0 ? dailyTask(days, vnToday()) : null;
 
   return (
-    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Nhập chấm công
-      </Typography.Title>
+    <Page>
+      <PageHead title="Nhập chấm công" />
       {task && <Alert type={task.done ? 'success' : 'warning'} showIcon title={task.lines.map((l) => <div key={l}>{l}</div>)} />}
 
       <Card>
-        <Steps current={step} responsive={false} size="small" style={{ marginBottom: 24 }} items={[{ title: 'Chọn file' }, { title: 'Xem lại' }, { title: 'Xong' }]} />
-
         {problem && (
           <Alert
             type={problem.type}
@@ -192,56 +211,60 @@ export function UploadPage() {
         {step === 2 && result && <Done result={result} onAgain={restart} onDetail={() => showFile(result.fileId)} />}
       </Card>
 
-      <Card size="small" title="Các file đã nhập" extra={<Typography.Text type="secondary">bấm để xem</Typography.Text>}>
-        <Table<FileRow>
-          size="small"
-          rowKey="id"
-          dataSource={files}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Chưa nhập file nào' }}
-          onRow={(f) => ({ onClick: () => showFile(f.id), style: { cursor: 'pointer' } })}
-          pagination={{ defaultPageSize: 5, hideOnSinglePage: true, showSizeChanger: false }}
-          columns={[
-            { title: 'Lúc nhập', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
-            {
-              title: 'File',
-              dataIndex: 'filename',
-              render: (v: string, f) => (
-                <>
-                  <a>{v}</a>
-                  {f.method === 'api' && <Tag color="blue" style={{ marginInlineStart: 8 }}>Máy tự gửi</Tag>}
-                </>
-              ),
-            },
-            { title: 'Lượt chấm đã nhận', dataIndex: 'punches', align: 'right', render: num },
-            {
-              title: 'Cần xử lý',
-              dataIndex: 'errorsOpen',
-              align: 'right',
-              render: (n: number, f) =>
-                n ? (
-                  <a
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      go('errors', `file=${f.id}`);
-                    }}
-                  >
-                    <Tag color="red" style={{ cursor: 'pointer', marginInlineEnd: 0 }}>{num(n)} ›</Tag>
-                  </a>
-                ) : (
-                  <Typography.Text type="success">✓ Không còn</Typography.Text>
+      {step !== 1 && <WaitingRows key={version} fileId={rowsOf} onAllFiles={() => setRowsOf(undefined)} jump={jump} onChanged={load} />}
+
+      {step !== 1 && (
+        <Card size="small" title="Các file đã nhập" extra={<Typography.Text type="secondary">bấm để xem</Typography.Text>}>
+          <Table<FileRow>
+            size="small"
+            rowKey="id"
+            dataSource={files}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: 'Chưa nhập file nào' }}
+            onRow={(f) => ({ onClick: () => showFile(f.id), style: { cursor: 'pointer' } })}
+            pagination={{ defaultPageSize: 5, hideOnSinglePage: true, showSizeChanger: false }}
+            columns={[
+              { title: 'Lúc nhập', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
+              {
+                title: 'File',
+                dataIndex: 'filename',
+                render: (v: string, f) => (
+                  <>
+                    <a>{v}</a>
+                    {f.method === 'api' && <Tag style={{ marginInlineStart: 8 }}>Máy tự gửi</Tag>}
+                  </>
                 ),
-            },
-          ]}
-        />
-      </Card>
+              },
+              { title: 'Lượt chấm đã nhận', dataIndex: 'punches', align: 'right', render: num },
+              {
+                title: 'Cần xử lý',
+                dataIndex: 'errorsOpen',
+                align: 'right',
+                render: (n: number, f) =>
+                  n ? (
+                    <a
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        go('errors', `file=${f.id}`);
+                      }}
+                    >
+                      <Tag color="warning" style={{ cursor: 'pointer', marginInlineEnd: 0 }}>{num(n)} ›</Tag>
+                    </a>
+                  ) : (
+                    <Typography.Text type="success">✓ Không còn</Typography.Text>
+                  ),
+              },
+            ]}
+          />
+        </Card>
+      )}
 
       {drawerUsed && (
         <Suspense fallback={null}>
           <FileDetailDrawer fileId={openFile} onClose={() => setOpenFile(null)} />
         </Suspense>
       )}
-    </Space>
+    </Page>
   );
 }
 
@@ -322,7 +345,7 @@ function Review({ filename, preview, mapping, ask, busy, onMap, onSend, onBack }
 
 /** What happened, and the one thing to do next. */
 function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: () => void; onDetail: () => void }) {
-  const { inserted, errors, duplicates, otherStore, byReason, summary } = result;
+  const { inserted, errors, duplicates, otherStore, summary } = result;
   const range = summary && 'to' in summary ? summary : null;
   const when = range ? (range.from === range.to ? ` ngày ${fmt(range.to)}` : ` từ ${fmt(range.from)} đến ${fmt(range.to)}`) : '';
   return (
@@ -331,7 +354,7 @@ function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: ()
         <Typography.Title level={4} style={{ margin: 0 }}>
           {inserted > 0 ? `✓ Đã nhận ${num(inserted)} lượt chấm${when}` : 'Không có lượt chấm mới'}
         </Typography.Title>
-        <Typography.Text type="secondary">{errors === 0 ? 'Không có dòng nào cần xử lý. Bạn đã làm xong.' : `Còn ${num(errors)} dòng hệ thống chưa hiểu, cần bạn xem lại:`}</Typography.Text>
+        <Typography.Text type="secondary">{errors === 0 ? 'Không có dòng nào cần xử lý. Bạn đã làm xong.' : `Còn ${num(errors)} dòng hệ thống chưa hiểu, bạn trả lời ở ngay bên dưới.`}</Typography.Text>
         {otherStore > 0 && (
           <div>
             <Typography.Text type="secondary">{num(otherStore)} dòng của cửa hàng khác nên không nhận.</Typography.Text>
@@ -342,25 +365,11 @@ function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: ()
             <Typography.Text type="secondary">{num(duplicates)} dòng đã có từ trước nên được bỏ qua, không cần làm gì.</Typography.Text>
           </div>
         )}
-        {errors > 0 && (
-          <div style={{ marginTop: 8 }}>
-            {Object.entries(byReason).map(([r, n]) => (
-              <Tag key={r}>
-                {REASON_LABEL[r] ?? r}: {num(n)}
-              </Tag>
-            ))}
-          </div>
-        )}
       </div>
       {summary && 'error' in summary && (
         <Alert type="error" showIcon title="Đã lưu lượt chấm, nhưng số liệu chưa được cập nhật. Hãy báo kỹ thuật viên." description={summary.error} />
       )}
       <Space wrap>
-        {errors > 0 && (
-          <Button type="primary" size="large" onClick={() => go('errors', `file=${result.fileId}`)}>
-            Xem lại {num(errors)} dòng ›
-          </Button>
-        )}
         {range && (
           <Button type={errors > 0 ? 'default' : 'primary'} size="large" onClick={() => go('attendance', `date=${range.to}`)}>
             Xem chấm công ngày {fmt(range.to)} ›

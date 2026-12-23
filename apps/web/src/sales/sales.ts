@@ -70,7 +70,7 @@ function random(seed: number) {
 const round = (n: number, step: number) => Math.round(n / step) * step;
 
 /**
- * The made-up monthly target for a 31-day month (what "Đưa về số gợi ý" goes back to), 250–570 tr per branch.
+ * The made-up monthly target until someone types one, 250–570 tr per branch.
  * packages/seed/src/sales.ts makes the sample revenue from the same first number, so the two stay near each other.
  */
 export function suggestedTarget(code: string): number {
@@ -80,31 +80,26 @@ export function suggestedTarget(code: string): number {
   return round(base * 31 * (0.95 + r() * 0.2), 10_000_000);
 }
 
-/** The target until someone sets one. It follows the days in `month` ("YYYY-MM"): February gets less. No month → 31 days. */
-
-export function defaultTarget(code: string, month?: string): number {
-  const base = suggestedTarget(code);
-  const days = month ? dayjs(`${month}-01`).daysInMonth() : 31;
-  return days === 31 ? base : round((base * days) / 31, 10_000_000);
-}
-
 /** The 1st of the month up to and including `date`. */
 export const daysUntil = (date: string): string[] => Array.from({ length: dayjs(date).date() }, (_, i) => `${date.slice(0, 8)}${String(i + 1).padStart(2, '0')}`);
 
 /** Where the month should be at the end of `date` if sales were even: day 19 of 31 → 0.61. */
 export const paceOn = (date: string) => dayjs(date).date() / dayjs(date).daysInMonth();
 
-/** First month with sales; the KPI defaults ("Mặc định") belong to it and never move. */
+/** First month with sales: no targets before it. */
 export const SALES_FIRST_MONTH = '2026-12';
 
-/** ahead: on or above pace · near: within 10% below pace · behind: further below. */
+/** Under this share of the pace a branch is "Chậm nhiều". A guess until the client says. */
+export const FAR_BEHIND = 0.9;
+
+/** ahead: on or above pace · near: at most 10% below pace · behind: further below. */
 export function paceStatus(reached: number, pace: number): PaceStatus {
   // Compared as shown (one decimal): 63,5% vs 63,5% is on pace, else "Hơi chậm" next to two equal numbers looks wrong.
   if (Math.round(reached * 1000) >= Math.round(pace * 1000)) return 'ahead';
-  return reached >= pace * 0.9 ? 'near' : 'behind';
+  return reached >= pace * FAR_BEHIND ? 'near' : 'behind';
 }
 
-/** `targets`: targets set on "Chỉ tiêu KPI" for this month, by branch code; others use the default. */
+/** `targets`: targets set on "Chỉ tiêu KPI" for this month, by branch code; others use the sample number. */
 export function branchMonth(
   branches: SalesBranch[],
   days: BranchDaySales[],
@@ -118,7 +113,7 @@ export function branchMonth(
     const day = mine.find((d) => d.date === date);
     const has = new Set(mine.map((d) => d.date));
     const revenueMonth = mine.reduce((a, d) => a + d.revenue, 0);
-    const target = targets[b.code] ?? defaultTarget(b.code, date.slice(0, 7));
+    const target = targets[b.code] ?? suggestedTarget(b.code);
     const reached = revenueMonth / target;
     return {
       ...b,
@@ -133,19 +128,6 @@ export function branchMonth(
       ...kpiOutlook(revenueMonth, target, date),
     };
   });
-}
-
-/** Company totals per day up to `date`, split by brand (for the chart). A day without any sổ thu is there too, as 0. */
-export function dailyByBrand(branches: SalesBranch[], days: BranchDaySales[], date: string) {
-  const brandOfCode = new Map(branches.map((b) => [b.code, b.brand]));
-  const byDate = new Map<string, Record<string, number>>(daysUntil(date).map((d) => [d, {}]));
-  for (const d of days) {
-    const row = byDate.get(d.date);
-    if (!row) continue;
-    const brand = brandOfCode.get(d.code) ?? '?';
-    row[brand] = (row[brand] ?? 0) + d.revenue;
-  }
-  return [...byDate.entries()].map(([date, v]) => ({ date, ...v })) as ({ date: string } & Record<string, number>)[];
 }
 
 /** The branches furthest behind KPI ("Chậm" only), worst first, at most `limit`: for "Cần chú ý" on Tổng quan. */
@@ -171,17 +153,13 @@ export function money(vnd: number): string {
   return `${(vnd / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`;
 }
 
+/** The same amount in two parts, the unit is written smaller. Always with its decimals, so a column of them lines up. */
+export function moneyParts(vnd: number): [amount: string, unit: 'tr' | 'tỷ'] {
+  const big = Math.abs(vnd) >= 999_950_000;
+  const digits = big ? 2 : 1;
+  return [(vnd / (big ? 1e9 : 1e6)).toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }), big ? 'tỷ' : 'tr'];
+}
+export const moneyColumn = (vnd: number) => moneyParts(vnd).join(' ');
+
 /** The exact amount, for hover text: "5.229.350.000 đ". */
 export const vndExact = (vnd: number) => `${Math.round(vnd).toLocaleString('vi-VN')} đ`;
-
-/** Revenue added up day by day for one branch, with the even-pace KPI line (target × day ÷ days in month). */
-export function cumulative(days: BranchDaySales[], code: string, date: string, target: number) {
-  const n = dayjs(date).daysInMonth();
-  const byDay = new Map(days.filter((d) => d.code === code).map((d) => [d.date, d.revenue]));
-  let run = 0;
-  return daysUntil(date).map((d, i) => {
-    const revenue = byDay.get(d) ?? 0;
-    run += revenue;
-    return { date: d, revenue, total: run, kpiLine: Math.round((target * (i + 1)) / n) };
-  });
-}

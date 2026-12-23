@@ -1,9 +1,11 @@
 // Duyệt sổ thu: the calls, the words for each reason, and small sums. Money is in đồng here and shown in thousands, as on the paper.
 import { api, apiUrl } from '../api';
+import { phoneText } from '../customers/customers';
 
 export type Status = 'draft' | 'confirmed' | 'removed';
 export type Bill = { id: number; photoId: number | null; serial: string | null; date: string | null; plate: string | null; phone: string | null; bike: string | null; customerName: string | null; total: number | null; notes: string | null; status: Status; reasons: string[]; items: { no: number; work: string | null; amount: number | null }[] };
-export type Line = { id: number; rowNo: number; plate: string | null; phone: string | null; bike: string | null; work: string | null; isBill: boolean; cash: number | null; transfer: number | null; status: Status; reasons: string[]; customerId: number | null; bill: Bill | null };
+/** `near`: with reason other_phone, the known customer with this plate and almost this phone. */
+export type Line = { id: number; rowNo: number; plate: string | null; phone: string | null; bike: string | null; work: string | null; isBill: boolean; cash: number | null; transfer: number | null; status: Status; reasons: string[]; customerId: number | null; bill: Bill | null; near?: { phone: string; bike: string | null } | null };
 type Branch = { code: string; name: string };
 export type PageRow = { id: number; branch: Branch; date: string | null; uploadedAt: string; draft: number; confirmed: number; draftMoney: number; confirmedMoney: number };
 export type LooseBill = Bill & { branch: Branch };
@@ -46,7 +48,7 @@ export const LINE_REASONS: Record<string, string> = {
   bill_total: 'Các món trên hóa đơn cộng lại không bằng tổng ghi trên đó',
   bill_edited: 'Giá trên hóa đơn đã sửa tay, hãy so với ảnh rồi duyệt',
   readings_differ: 'Phần mềm đọc hai lần ra khác nhau, hãy so với ảnh',
-  other_phone: 'Biển số này từng đi với số điện thoại khác',
+  other_phone: 'Số điện thoại gần giống số cũ của xe này, hãy so với ảnh',
   not_in_ledger: 'Không có trong sổ thu',
 };
 
@@ -55,11 +57,11 @@ export const moneyOf = (l: Pick<Line, 'cash' | 'transfer'>) => (l.cash ?? 0) + (
 export const thousands = (n: number | null) => (n === null ? '–' : (n / 1000).toLocaleString('vi-VN'));
 
 export const pageReasons = (lines: Line[]) => Object.keys(PAGE_REASONS).filter((r) => lines.some((l) => l.status === 'draft' && l.reasons.includes(r))).map((r) => PAGE_REASONS[r]);
-export const lineReasons = (l: Pick<Line, 'reasons' | 'bill'>) =>
+export const lineReasons = (l: Pick<Line, 'reasons' | 'bill' | 'near'>) =>
   l.reasons
     .filter((r) => !(r in PAGE_REASONS))
     .map((r) => {
-      const other = l.bill && onBill(r, l.bill);
+      const other = r === 'other_phone' ? l.near && ['số cũ ' + phoneText(l.near.phone), l.near.bike].filter(Boolean).join(', ') : l.bill && onBill(r, l.bill);
       return (LINE_REASONS[r] ?? r) + (other ? ` (${other})` : '');
     });
 /** What the hóa đơn says, so the two can be compared without opening it. */
@@ -78,8 +80,16 @@ export function waitText(l: Pick<Line, 'reasons'>): string {
   return 'Chờ duyệt';
 }
 
-/** Lines whose own content is fine: only the page's day held them back. A wrong total or a repeated page must be looked at line by line. */
-export const onlyDate = (lines: Line[]) => lines.filter((l) => l.status === 'draft' && l.reasons.length > 0 && l.reasons.every((r) => r === 'page_date'));
+/** Reasons that do not put the money in doubt: the person checks the day once for the page, and the money comes from the sổ thu, not from the hóa đơn. */
+const HARMLESS = ['page_date', 'no_bill'];
+/** Clearly read: may be approved together. A line someone opened again (no reasons left) is theirs to finish. */
+export const isClear = (l: Pick<Line, 'status' | 'reasons'>) => l.status === 'draft' && l.reasons.length > 0 && l.reasons.every((r) => HARMLESS.includes(r));
+/** The lines to show: those that need a look, then the clear ones, then the settled ones. A total that adds up by now (an amount was corrected) is not a reason any more. */
+export function linesToShow(p: Page): Line[] {
+  const adds = totals(p).every((t) => t.same);
+  const rank = (l: Line) => (l.status !== 'draft' ? 2 : isClear(l) ? 1 : 0);
+  return p.lines.map((l) => (adds ? { ...l, reasons: l.reasons.filter((r) => r !== 'page_total') } : l)).sort((a, b) => rank(a) - rank(b) || a.rowNo - b.rowNo);
+}
 
 /** What the lines add up to now, next to what the paper says. Removed lines are left out. */
 export function totals(p: Page) {

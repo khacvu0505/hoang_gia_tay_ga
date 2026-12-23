@@ -27,8 +27,8 @@ export class DashboardController {
   }
 
   @Get('dashboard/days')
-  days(@Store() store: number | undefined, @Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string) {
-    return this.dash.days(checkDate(from, 'from'), checkDate(to, 'to'), store ?? optId(branchId, 'branchId'));
+  days(@Store() store: number | undefined, @Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string, @Query('brand') brand?: string) {
+    return this.dash.days(checkDate(from, 'from'), checkDate(to, 'to'), store ?? optId(branchId, 'branchId'), typeof brand === 'string' ? brand : undefined);
   }
 
   @Get('dashboard/branches')
@@ -42,8 +42,8 @@ export class DashboardController {
   }
 
   @Get('dashboard/top-late')
-  topLate(@Store() store: number | undefined, @Query('from') from: string, @Query('to') to: string, @Query('limit') limit?: string) {
-    return this.dash.topLate(checkDate(from, 'from'), checkDate(to, 'to'), limit ? Number(limit) : 5, store);
+  topLate(@Store() store: number | undefined, @Query('from') from: string, @Query('to') to: string, @Query('limit') limit?: string, @Query('brand') brand?: string) {
+    return this.dash.topLate(checkDate(from, 'from'), checkDate(to, 'to'), limit ? Number(limit) : 5, store, typeof brand === 'string' ? brand : undefined);
   }
 
   @Get('search')

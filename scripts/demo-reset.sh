@@ -3,7 +3,7 @@
 #   - empties every table (uploads, punches, errors, rules, closures, staff, branches, summary, accounts), ids restart at 1
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
 #   - loads a sample sổ thu with customers, from the 1st of the month to yesterday (CN01 and CN02 without yesterday:
-#     docs/demo-papers.md)
+#     docs/demo-papers.md), and one total per branch and day before that, from 1 January of last year
 #   - makes two demo accounts: admin / demo1234 (chủ công ty) and cn01 / demo1234 (trưởng cửa hàng CN01)
 #   - uploads the 2-week file through the API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded: it is uploaded live during the demo.
@@ -57,6 +57,7 @@ if [ "$DRY" = 1 ]; then
   echo "$WIPE_SQL" | sed 's/^/    /'
   echo "3/4 (dry run) would load $OUT/seed.sql (22 branches, 152 staff, rule 07:30)"
   echo "    (dry run) would load $OUT/sales.sql (sample sổ thu up to yesterday; CN01 and CN02 without yesterday)"
+  echo "    (dry run) would load $OUT/sales-history.sql (one total per branch and day for the older months)"
   echo "    (dry run) would make the accounts admin and cn01"
   echo "4/4 (dry run) would POST $MAIN_CSV to $API_URL/uploads"
   echo "Dry run: nothing was changed."
@@ -87,6 +88,7 @@ echo "3/4 Load branches, staff, default rule"
 psql_run < "$OUT/seed.sql"
 echo "    sample sổ thu, hóa đơn and customers"
 psql_run < "$OUT/sales.sql" > /dev/null
+psql_run < "$OUT/sales-history.sql" > /dev/null
 (cd "$ROOT/apps/api" && node "$CREATE_USER" --login admin --name "Chủ công ty" --password "$DEMO_PASSWORD" | sed 's/^/    /'
  node "$CREATE_USER" --login cn01 --name "Trưởng cửa hàng CN01" --branch CN01 --password "$DEMO_PASSWORD" | sed 's/^/    /')
 

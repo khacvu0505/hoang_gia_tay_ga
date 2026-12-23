@@ -58,12 +58,13 @@ export class DashboardService {
   }
 
   /**
-   * One row per work day: totals over all branches (or one branch). Branches that have not sent that day are left out of the
+   * One row per work day: totals over all branches (or one branch, or one brand = the name before " · "). Branches that have not sent that day are left out of the
    * numbers and counted in branchesMissing: nobody knows yet who came to work there.
    */
-  async days(from: string, to: string, branchId?: number): Promise<DayRow[]> {
+  async days(from: string, to: string, branchId?: number, brand?: string): Promise<DayRow[]> {
     checkRange(from, to);
     const b = branchId ?? null;
+    const own = brand ? Prisma.sql`AND branch_id IN (SELECT id FROM core.branch WHERE split_part(name, ' · ', 1) = ${brand})` : Prisma.empty;
     return this.prisma.$queryRaw<DayRow[]>`
       WITH br AS (
         SELECT date,
@@ -72,13 +73,13 @@ export class DashboardService {
                count(*) FILTER (WHERE source_status = 'missing' AND staff_total > 0)::int AS "branchesMissing",
                count(*) FILTER (WHERE source_status = 'closed')::int AS "branchesClosed"
         FROM mart.daily_branch
-        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
+        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int) ${own}
         GROUP BY date
       ),
       lm AS (
         SELECT date, round(avg(late_min) FILTER (WHERE status = 'late'), 1)::float AS "avgLateMin"
         FROM mart.daily_attendance
-        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int)
+        WHERE date BETWEEN ${from}::date AND ${to}::date AND (${b}::int IS NULL OR branch_id = ${b}::int) ${own}
         GROUP BY date
       )
       SELECT to_char(br.date, 'YYYY-MM-DD') AS date, br."staffTotal", br.present, br.late, br.absent, br.early,
@@ -150,8 +151,8 @@ export class DashboardService {
       ORDER BY CASE a.status WHEN 'late' THEN 0 WHEN 'absent' THEN 1 ELSE 2 END, a.late_min DESC, s.code`;
   }
 
-  /** Staff late most often in the range. Ties: more late minutes first. */
-  async topLate(from: string, to: string, limit = 5, store?: number) {
+  /** Staff late most often in the range, of one store or one brand (cut to `limit` after that, so a small brand keeps its own people). Ties: more late minutes first. */
+  async topLate(from: string, to: string, limit = 5, store?: number, brand?: string) {
     checkRange(from, to);
     const n = Math.min(Math.max(Math.trunc(limit) || 5, 1), 50);
     return this.prisma.$queryRaw<
@@ -164,6 +165,7 @@ export class DashboardService {
       JOIN core.branch b ON b.id = a.branch_id
       WHERE a.status = 'late' AND a.date BETWEEN ${from}::date AND ${to}::date
         AND (${store ?? null}::int IS NULL OR a.branch_id = ${store ?? null}::int)
+        ${brand ? Prisma.sql`AND split_part(b.name, ' · ', 1) = ${brand}` : Prisma.empty}
       GROUP BY a.staff_id, s.code, s.name, b.code, b.name
       ORDER BY "lateDays" DESC, "lateMin" DESC, s.code
       LIMIT ${n}`;

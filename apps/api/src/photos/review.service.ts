@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { LedgerLine, Prisma, RepairBill } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { isPhone } from './check.js';
+import { almostSame, isPhone } from './check.js';
 import { Drive, DriveError } from './drive.js';
 import { BILL_EDITED, dayOf, keepCustomer } from './ledger.service.js';
 
@@ -127,6 +127,7 @@ export class ReviewService {
     if (!p) throw new NotFoundException(NOT_FOUND);
     // Hóa đơn of this store that no line has yet: the person can pick the right one.
     const free = await this.prisma.repairBill.findMany({ where: { branchId: p.branchId, lineId: null, status: 'draft', ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 100, include: { items: { orderBy: { no: 'asc' } } } });
+    const alike = await this.alike(p.lines);
     return {
       id: p.id,
       branch: p.branch,
@@ -134,9 +135,27 @@ export class ReviewService {
       date: ymd(p.date),
       uploadedAt: p.photo!.uploadedAt,
       written: { cash: p.writtenCash, transfer: p.writtenTransfer, income: p.writtenIncome, expense: p.writtenExpense },
-      lines: p.lines.map(({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill }) => ({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill: bill && billView(bill) })),
+      lines: p.lines.map(({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill }) => {
+        const near = alike.get(id) ?? null;
+        // Asked about when the photo was read, but no known phone is close to it now: nothing to compare.
+        return { id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons: near ? reasons : reasons.filter((r) => r !== 'other_phone'), near, customerId, bill: bill && billView(bill) };
+      }),
       freeBills: free.map(billView),
     };
+  }
+
+  /** For lines asked about because of the phone: the known customer with that plate and almost that phone, by line. */
+  private async alike(lines: LedgerLine[]): Promise<Map<number, { phone: string; bike: string | null }>> {
+    const asked = lines.filter((l) => l.status === 'draft' && l.plate && l.phone && l.reasons.includes('other_phone'));
+    const out = new Map<number, { phone: string; bike: string | null }>();
+    if (!asked.length) return out;
+    const known = await this.prisma.vehicle.findMany({ where: { plate: { in: asked.map((l) => l.plate!) } }, orderBy: { id: 'desc' }, select: { plate: true, bike: true, customer: { select: { phone: true } } } });
+    for (const l of asked) {
+      const same = known.filter((v) => v.plate === l.plate);
+      const near = same.some((v) => v.customer.phone === l.phone) ? undefined : same.find((v) => almostSame(v.customer.phone, l.phone!));
+      if (near) out.set(l.id, { phone: near.customer.phone, bike: near.bike });
+    }
+    return out;
   }
 
   async image(photoId: number, store?: number): Promise<{ data: Buffer; type: string }> {

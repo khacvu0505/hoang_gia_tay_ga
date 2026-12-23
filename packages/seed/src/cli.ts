@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generate, toCsv, toSeedSql, type Options } from './generate.ts';
-import { generateSales, toSalesSql } from './sales.ts';
+import { generateHistory, generateSales, toHistorySql, toSalesSql } from './sales.ts';
 
 const { values } = parseArgs({
   options: {
@@ -42,9 +42,11 @@ const next = generate({ ...base, seed: base.seed + 1, from: nextFrom, days: 1 })
 const nextName = `attendance_${nextFrom}.csv`;
 
 const sales = generateSales(values['sales-to']);
+const history = generateHistory(values['sales-to']);
 
 const files: Record<string, string> = {
   'sales.sql': toSalesSql(sales),
+  'sales-history.sql': toHistorySql(history),
   'seed.sql': toSeedSql(main.branches, main.staff, '2026-01-01'),
   [mainName]: toCsv(main.rows),
   [nextName]: toCsv(next.rows),
@@ -74,3 +76,4 @@ console.log(
 console.log(`${nextName}: ${next.rows.length} rows, ${next.errors.length} bad`);
 const lines = sales.flatMap((p) => p.lines);
 console.log(`sales.sql: sổ thu to ${values['sales-to']}, ${sales.length} pages, ${lines.length} lines, ${new Set(lines.map((l) => l.phone)).size} customers, ${lines.filter((l) => l.bill).length} hóa đơn`);
+console.log(`sales-history.sql: ${history.length} day totals, ${history[0].date} to ${history.at(-1)!.date}`);

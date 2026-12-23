@@ -38,7 +38,7 @@ export function OtherCodes({ kind, targetId, codes, onChanged }: { kind: CodeKin
           <Popconfirm
             key={c.id}
             title={`Bỏ mã ${c.code}?`}
-            description="Lượt chấm đã nhận vẫn giữ. Dữ liệu mới có mã này sẽ vào mục Cần xử lý."
+            description="Lượt chấm đã nhận vẫn giữ. Dữ liệu mới có mã này sẽ được hỏi lại ở trang Nhập chấm công."
             okText="Bỏ mã"
             cancelText="Huỷ"
             onConfirm={() => run(async () => (await deleteOtherCode(c.id), `Đã bỏ mã ${c.code}.`))}

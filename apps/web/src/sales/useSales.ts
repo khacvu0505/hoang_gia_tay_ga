@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { type BranchDaySales, brandOf, type SalesBranch } from './sales';
 
-/** `lastDate`: the newest day that is over and has approved money; null = nothing approved yet. `waiting`: every line not approved yet. */
-type Answer = { lastDate: string | null; days: BranchDaySales[]; waiting: { lines: number; money: number } };
-const NOTHING: Answer = { lastDate: null, days: [], waiting: { lines: 0, money: 0 } };
+/** `lastDate`: the newest day that is over and has approved money; null = nothing approved yet. `earlier`: the 28 days before that month. `waiting`: every line not approved yet. */
+type Answer = { lastDate: string | null; days: BranchDaySales[]; earlier: BranchDaySales[]; waiting: { lines: number; money: number } };
+const NOTHING: Answer = { lastDate: null, days: [], earlier: [], waiting: { lines: 0, money: 0 } };
 
 export function useSales() {
   const [data, setData] = useState<(Answer & { branches: SalesBranch[] }) | null>(null);
