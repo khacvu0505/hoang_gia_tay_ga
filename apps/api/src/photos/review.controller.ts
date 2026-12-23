@@ -1,0 +1,73 @@
+import { Body, Controller, Get, Header, HttpCode, Param, ParseIntPipe, Post, Put, StreamableFile } from '@nestjs/common';
+import { AlsoManager, CurrentUser, Store } from '../auth/auth.guard.js';
+import type { Me } from '../auth/auth.service.js';
+import { parseDate, parseIds, parseLine, ReviewService } from './review.service.js';
+
+/** Duyệt sổ thu. A trưởng cửa hàng sees and settles only their own store. */
+@AlsoManager()
+@Controller('ledger')
+export class ReviewController {
+  constructor(private readonly review: ReviewService) {}
+
+  @Get('count')
+  count(@Store() store: number | undefined) {
+    return this.review.count(store);
+  }
+
+  @Get('pages')
+  list(@Store() store: number | undefined) {
+    return this.review.list(store);
+  }
+
+  @Get('pages/:id')
+  page(@Param('id', ParseIntPipe) id: number, @Store() store: number | undefined) {
+    return this.review.page(id, store);
+  }
+
+  /** The photo, through us: nobody needs to be let into the Drive folder. The browser keeps it for 10 minutes. */
+  @Get('photos/:id')
+  @Header('Cache-Control', 'private, max-age=600')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async photo(@Param('id', ParseIntPipe) id: number, @Store() store: number | undefined) {
+    const { data, type } = await this.review.image(id, store);
+    return new StreamableFile(data, { type, disposition: 'inline', length: data.length });
+  }
+
+  /** Body { date: "YYYY-MM-DD" }. */
+  @Put('pages/:id/date')
+  setDate(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.setDate(id, parseDate(body), { userId: me.id, store });
+  }
+
+  /** Body { ids }: lines of one page, approved as they were read. */
+  @Post('lines/confirm')
+  @HttpCode(200)
+  confirmMany(@Body() body: unknown, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.confirmMany(parseIds(body), { userId: me.id, store });
+  }
+
+  /** Body { plate, phone, bike, work, cash, transfer, billId }, money in đồng. */
+  @Post('lines/:id/confirm')
+  @HttpCode(200)
+  confirm(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.confirm(id, parseLine(body), { userId: me.id, store });
+  }
+
+  @Post('lines/:id/remove')
+  @HttpCode(200)
+  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.remove(id, { userId: me.id, store });
+  }
+
+  @Post('lines/:id/reopen')
+  @HttpCode(200)
+  reopen(@Param('id', ParseIntPipe) id: number, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.reopen(id, { userId: me.id, store });
+  }
+
+  @Post('bills/:id/remove')
+  @HttpCode(200)
+  removeBill(@Param('id', ParseIntPipe) id: number, @CurrentUser() me: Me, @Store() store: number | undefined) {
+    return this.review.removeBill(id, { userId: me.id, store });
+  }
+}

@@ -1,6 +1,6 @@
 // Loads the real branch list, then builds the SAMPLE sales numbers from the 1st of this month up to the real today.
 // Today is a partial day (share of opening hours passed), refreshed every 5 minutes. Sales do not follow the
-// attendance date: KiotViet would be pulled during the day, and shops open on Sunday.
+// attendance date. Real sales (sổ thu photos) will arrive after the day ends, so "today so far" is sample-only.
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { api } from '../api';

@@ -1,6 +1,6 @@
 // The attendance message for the chủ công ty, as plain text for Zalo. Sent at the hours set on Thông báo. Same rules as "Cần chú ý" on the web
 // (apps/web/src/dashboard/attendanceDay.ts); shorter, because it is read on a phone.
-// No sales: those numbers are still samples until KiotViet is connected.
+// No sales: those numbers are still samples until sổ thu is read.
 
 export const LATE_DAYS = 3; // late this many times in 7 days → named
 const MAX_PEOPLE = 3;

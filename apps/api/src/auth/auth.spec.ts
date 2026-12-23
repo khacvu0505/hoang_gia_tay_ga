@@ -160,9 +160,10 @@ it('the routes open to others than the owner are exactly these', () => {
   expect(open.public.sort()).toEqual(['GET /', 'POST /auth/login', 'POST /auth/logout', 'POST /ingest/attendance', 'POST /zalo/webhook']);
   expect(open.manager.sort()).toEqual([
     'GET /auth/me', 'GET /branches', 'GET /catalog/branches', 'GET /catalog/staff', 'GET /closures', 'GET /dashboard/branches', 'GET /dashboard/days',
-    'GET /dashboard/meta', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /search',
+    'GET /dashboard/meta', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /search',
     'GET /sources/attendance/days', 'GET /staff/:id/days', 'GET /uploads', 'GET /uploads/:id', 'GET /uploads/:id/rows', 'PATCH /errors/:id', 'POST /auth/password',
-    'POST /catalog/aliases', 'POST /catalog/staff', 'POST /errors/:id/fix', 'POST /errors/ignore', 'POST /errors/words', 'POST /uploads', 'POST /uploads/preview',
+    'POST /catalog/aliases', 'POST /catalog/staff', 'POST /errors/:id/fix', 'POST /errors/ignore', 'POST /errors/words', 'POST /ledger/bills/:id/remove', 'POST /ledger/lines/:id/confirm', 'POST /ledger/lines/:id/remove', 'POST /ledger/lines/:id/reopen',
+    'POST /ledger/lines/confirm', 'POST /uploads', 'POST /uploads/preview', 'PUT /ledger/pages/:id/date',
   ]);
 });
 

@@ -134,7 +134,7 @@ export function OverviewPage() {
                   </>
                 }
               />
-              <SourceRow name="Bán hàng (KiotViet)" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
+              <SourceRow name="Sổ thu, hóa đơn" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
               <SourceRow name="Báo cáo chi nhánh" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
             </Rows>
           </Card>
@@ -194,7 +194,7 @@ function SourceRow({ name, status, detail }: { name: string; status: ReactNode; 
   );
 }
 
-/** Kinh doanh on the company page: SAMPLE numbers (dashed border + "chưa nối KiotViet"), same source as the sales page. */
+/** Kinh doanh on the company page: SAMPLE numbers (dashed border + "số liệu giả"), same source as the sales page. */
 function SalesSketchBlock({
   month,
   lastDate,
@@ -234,7 +234,7 @@ function SalesSketchBlock({
         <Space>
           <ShopOutlined /> Kinh doanh
           <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            chưa nối KiotViet
+            số liệu giả
           </Typography.Text>
         </Space>
       }

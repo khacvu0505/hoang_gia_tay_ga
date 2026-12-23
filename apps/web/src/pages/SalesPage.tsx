@@ -1,5 +1,5 @@
-// Kinh doanh — SKETCH with sample numbers (not KiotViet). Layout follows the design doc: revenue by day and branch,
-// KPI progress, highest and lowest branches. When KiotViet is connected, only the data source changes.
+// Kinh doanh — SKETCH with sample numbers. Layout follows the design doc: revenue by day and branch,
+// KPI progress, highest and lowest branches. Real numbers will come from the branches' sổ thu.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Card, Col, DatePicker, Empty, Grid, Progress, Row, Space, Spin, Switch, Table, Tag, theme, Tooltip, Typography } from 'antd';
 import { CheckCircleOutlined, ExclamationCircleOutlined, WarningOutlined } from '@ant-design/icons';
@@ -36,7 +36,7 @@ export function SketchBanner() {
       showIcon
       title={
         <span>
-          <b>Chưa nối KiotViet</b> — số liệu giả để xem bố cục; khi nối, chỉ thay nguồn số.
+          <b>Số liệu giả</b> để xem bố cục; sau này lấy số thật từ sổ thu của chi nhánh.
         </span>
       }
     />
