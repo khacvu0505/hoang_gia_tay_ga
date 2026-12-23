@@ -19,7 +19,7 @@ export type Said = { role: 'user'; text: string } | ({ role: 'assistant'; failed
 export const QUESTIONS = [
   { icon: 'day', ask: 'Tóm tắt tình hình hôm nay', short: 'Tóm tắt', about: 'Doanh thu, chấm công và phần còn thiếu' },
   { icon: 'people', ask: 'Ai đi trễ, ai vắng?', short: 'Trễ, vắng', about: 'Theo ngày chấm công mới nhất' },
-  { icon: 'drop', ask: 'Chi nhánh nào giảm nhiều nhất?', short: 'Giảm nhiều', about: 'Doanh thu so với kỳ trước' },
+  { icon: 'drop', ask: 'Chi nhánh nào giảm nhiều nhất?', short: 'Giảm nhiều', about: 'Doanh thu so với trước đó' },
   { icon: 'book', ask: 'Chi nhánh nào chưa có sổ thu?', short: 'Thiếu sổ thu', about: 'Để nhắc chi nhánh gửi ảnh' },
 ] as const;
 /** Small buttons once the chat has started: all but the one just asked. */

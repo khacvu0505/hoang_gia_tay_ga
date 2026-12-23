@@ -12,9 +12,15 @@ const DAY = 86_400_000;
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const add = (date: string, n: number) => ymd(Date.parse(date) + n * DAY);
 /** The 1st of the month `n` months from the month of `date`. */
-const monthStart = (date: string, n = 0) => ymd(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + n, 1));
+export const monthStart = (date: string, n = 0) => ymd(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + n, 1));
 
 export const isDay = (s: unknown): s is string => typeof s === 'string' && /^20\d\d-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) && add(s, 0) === s;
+
+/** null: 29/02 has no such day. */
+export const sameDayLastYear = (date: string): string | null => {
+  const same = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
+  return isDay(same) ? same : null;
+};
 
 /** The periods that end on `date`, that day included. Each is compared with as many days, so 01–22/12 stands next to 01–22/11. */
 export function periodsTo(date: string): Period[] {
@@ -38,10 +44,7 @@ export function periodsTo(date: string): Period[] {
     { key: 'quarter', pairs: sinceStart(quarter, monthStart(quarter, -3)) },
     {
       key: 'year',
-      pairs: from(`${date.slice(0, 4)}-01-01`, (d) => {
-        const same = `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
-        return isDay(same) ? same : null;
-      }),
+      pairs: from(`${date.slice(0, 4)}-01-01`, sameDayLastYear),
     },
   ];
 }

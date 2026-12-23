@@ -2,7 +2,8 @@
 import { api } from '../api';
 import type { Bill } from '../ledger/ledger';
 
-export type CustomerRow = { id: number; phone: string; name: string | null; plates: string[]; visits: number; paid: number; lastVisit: string | null };
+/** `bikes`: the type of each bike, in the same order as `plates`. */
+export type CustomerRow = { id: number; phone: string; name: string | null; plates: string[]; bikes: (string | null)[]; visits: number; paid: number; lastVisit: string | null };
 export type Visit = { id: number; date: string | null; branch: { code: string; name: string }; plate: string | null; bike: string | null; work: string | null; paid: number; photoId: number | null; bill: Bill | null };
 /** `alsoAt`: other customers with a bike of the same plate digits; maybe the same bike, maybe not. */
 export type Bike = { id: number; plate: string; bike: string | null; alsoAt: { id: number; phone: string; name: string | null; bike: string | null }[] };

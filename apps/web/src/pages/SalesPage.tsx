@@ -1,13 +1,13 @@
 // Kinh doanh, from the approved sổ thu lines: how much this month, in time for the KPI or not, which branch to call.
 // It shows the newest day that is over, not "today so far": the photos come at the end of the day.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, DatePicker, Empty } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
 import { dayPresets } from '../dashboard/datePresets';
 import { BrandFilter, Loading, Page, PageHead } from '../look/Look';
 import { still } from '../look/motion';
-import { BranchSalesDrawer } from '../sales/BranchSalesDrawer';
+import { branchQuery, readBranchLink } from '../sales/branch';
 import { BranchTable } from '../sales/BranchTable';
 import { useCompare } from '../sales/compare';
 import { CompareBlock } from '../sales/CompareBlock';
@@ -17,30 +17,49 @@ import { MonthPanel } from '../sales/MonthPanel';
 import { branchMonth, money } from '../sales/sales';
 import { useSales } from '../sales/useSales';
 import { monthView, weekdayIn } from '../sales/view';
+import { BranchSalesPage } from './BranchSalesPage';
 
-/** `#/sales?branch=CN10` (from Tổng quan and Trợ lý AI) opens that branch. Then the URL is cleaned. */
-const branchFromHash = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('branch');
-
+/** All branches, or one of them (`#/sales?branch=CN10&month=2026-11`). What was loaded, chosen and scrolled to is still there on the way back. */
 export function SalesPage() {
-  const { branches, lastDate, days, earlier, brands, waiting, sample, err } = useSales();
+  const sales = useSales();
   const [picked, setPicked] = useState<string | null>(null);
   const [brand, setBrand] = useState<string | null>(null);
-  const [openCode, setOpenCode] = useState<string | null>(branchFromHash);
+  const [link, setLink] = useState(() => readBranchLink(window.location.hash));
+  const scrolled = useRef(0);
+  const compare = useCompare(picked ?? sales.lastDate);
+  useEffect(() => {
+    // Trợ lý AI can also ask for a branch while this page is open. Links to other pages are not touched.
+    const read = () => /^#\/?sales(\?|$)/.test(window.location.hash) && setLink(readBranchLink(window.location.hash));
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const open = (code: string) => {
+    scrolled.current = window.scrollY;
+    go('sales', branchQuery(code));
+  };
+  if (link && sales.branches) return <BranchSalesPage key={link.code} code={link.code} month={link.month} branches={sales.branches} brands={sales.brands} />;
+  return <AllBranches sales={sales} compare={compare} picked={picked} setPicked={setPicked} brand={brand} setBrand={setBrand} onOpen={open} scrollTo={scrolled.current} />;
+}
+
+type AllProps = {
+  sales: ReturnType<typeof useSales>;
+  compare: ReturnType<typeof useCompare>;
+  picked: string | null;
+  setPicked: (d: string) => void;
+  brand: string | null;
+  setBrand: (b: string | null) => void;
+  onOpen: (code: string) => void;
+  scrollTo: number;
+};
+function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, onOpen, scrollTo }: AllProps) {
+  const { branches, lastDate, days, earlier, brands, waiting, sample, err } = sales;
   const [lit, setLit] = useState<string | null>(null);
   const table = useRef<HTMLHeadingElement>(null);
   const targets = useDataMonthTargets(branches, lastDate);
   const date = picked ?? lastDate;
-  const compare = useCompare(date);
-  useEffect(() => {
-    // Trợ lý AI can also ask for a branch while this page is open. Links to other pages are not touched.
-    const read = () => {
-      if (!window.location.hash.startsWith('#/sales?')) return;
-      setOpenCode(branchFromHash());
-      history.replaceState(null, '', '#/sales');
-    };
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
+  // Back from a branch: to the row that was clicked. Once, when the page comes back.
+  useLayoutEffect(() => {
+    if (scrollTo) window.scrollTo({ top: scrollTo, behavior: 'instant' });
   }, []);
 
   const month = useMemo(() => (branches && date ? branchMonth(branches, days, date, targets) : []), [branches, days, date, targets]);
@@ -102,11 +121,10 @@ export function SalesPage() {
           action={<Button onClick={() => go('ledger')}>Duyệt sổ thu</Button>}
         />
       )}
-      <MonthPanel view={view} codes={shops.map((s) => s.code)} date={date} brand={brand} onSlow={toTable} />
+      <MonthPanel view={view} compare={compare} codes={shops.map((s) => s.code)} date={date} brand={brand} onSlow={toTable} />
       <DayCards view={view} shops={shops} date={date} onSlow={toTable} />
-      <CompareBlock data={compare} shops={shops} onOpen={setOpenCode} onPoint={setLit} />
-      <BranchTable shops={shops} dates={view.dates} known={view.known} date={date} brand={brand} brands={brands} lit={lit} onOpen={setOpenCode} head={table} />
-      <BranchSalesDrawer branch={month.find((m) => m.code === openCode) ?? null} rows={rows} compare={compare} date={date} brands={brands} onClose={() => setOpenCode(null)} />
+      <CompareBlock data={compare} shops={shops} onOpen={onOpen} onPoint={setLit} />
+      <BranchTable shops={shops} known={view.known} date={date} brand={brand} brands={brands} lit={lit} onOpen={onOpen} head={table} />
     </Page>
   );
 }

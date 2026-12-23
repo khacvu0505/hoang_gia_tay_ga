@@ -13,6 +13,8 @@ import { vndExact } from '../sales/sales';
 /** `#/customers?id=5` opens that customer. */
 const readId = () => Number(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) || null;
 const DEBOUNCE_MS = 250;
+/** One bike per line, so a plate and its type stand next to each other. */
+const perBike = (all: (string | null)[]) => (all.length ? all.map((x, i) => <div key={i}>{x ?? '–'}</div>) : '–');
 
 export function CustomersPage() {
   const [id, setId] = useState(readId);
@@ -75,13 +77,13 @@ export function CustomersPage() {
                 <b>{c.name ?? phoneText(c.phone)}</b>
                 <span className="hg-n">{vndExact(c.paid)}</span>
                 <span className="hg-lb">
-                  {[c.name && phoneText(c.phone), c.plates.join(', ')].filter(Boolean).join(', ') || 'chưa có biển số'}
+                  {[c.name && phoneText(c.phone), c.plates.map((p, i) => [p, c.bikes[i]].filter(Boolean).join(' ')).join(', ')].filter(Boolean).join(', ') || 'chưa có biển số'}
                 </span>
                 <span className="hg-lb">{c.visits ? `${c.visits} lần, ${dayjs(c.lastVisit).format('DD/MM')}` : 'chưa ghé'}</span>
               </button>
             ))}
             {data?.customers.length === 0 && <p className="hg-lb" style={{ padding: 16 }}>{nobody}</p>}
-            <Pagination {...paging} style={{ padding: 12 }} />
+            <Pagination {...paging} showLessItems size="small" style={{ padding: 12 }} />
           </div>
         )
       ) : (
@@ -97,7 +99,8 @@ export function CustomersPage() {
         columns={[
           { title: 'Điện thoại', key: 'phone', render: (_, c) => <a>{phoneText(c.phone)}</a> },
           { title: 'Tên', key: 'name', render: (_, c) => c.name ?? <Typography.Text type="secondary">chưa có tên</Typography.Text> },
-          { title: 'Biển số xe', key: 'plates', render: (_, c) => c.plates.join(', ') || '–' },
+          { title: 'Biển số xe', key: 'plates', render: (_, c) => perBike(c.plates) },
+          { title: 'Loại xe', key: 'bikes', render: (_, c) => perBike(c.bikes) },
           { title: 'Lần gần nhất', key: 'last', render: (_, c) => (c.lastVisit ? dayjs(c.lastVisit).format('DD/MM/YYYY') : 'chưa ghé') },
           { title: 'Số lần', dataIndex: 'visits', align: 'right' },
           { title: 'Đã trả', key: 'paid', align: 'right', render: (_, c) => vndExact(c.paid) },

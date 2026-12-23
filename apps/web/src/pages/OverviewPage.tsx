@@ -12,6 +12,8 @@ import { dayStory, dayTotals } from '../dashboard/DayPanel';
 import { AttendanceNoteLine, AttentionList, greeting } from '../dashboard/parts';
 import { Loading, Page, PageHead, TickBar } from '../look/Look';
 import { useCountUp } from '../look/motion';
+import { useCompare } from '../sales/compare';
+import { MonthBefore } from '../sales/MonthBefore';
 import { Money, Story } from '../sales/MonthPanel';
 import { behindBranches, branchMonth, money, paceOn, pct1, vndExact } from '../sales/sales';
 import { useDataMonthTargets } from '../sales/kpiTargets';
@@ -25,6 +27,7 @@ export function OverviewPage() {
   const [day, setDay] = useState<AttendanceDay | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const sales = useSales();
+  const compare = useCompare(sales.lastDate);
   const targets = useDataMonthTargets(sales.branches, sales.lastDate);
   const month = useMemo(() => (sales.branches && sales.lastDate ? branchMonth(sales.branches, sales.days, sales.lastDate, targets) : null), [sales.branches, sales.days, sales.lastDate, targets]);
   const view = useMemo(() => (month && sales.lastDate ? monthView(month, [...sales.earlier, ...sales.days], sales.lastDate) : null), [month, sales.earlier, sales.days, sales.lastDate]);
@@ -78,7 +81,7 @@ export function OverviewPage() {
       {failed}
 
       {view && sales.lastDate ? (
-        <SalesPanel view={view} date={sales.lastDate} sample={sales.sample} />
+        <SalesPanel view={view} compare={compare} codes={month!.map((m) => m.code)} date={sales.lastDate} sample={sales.sample} />
       ) : (
         <section className="hg-panel" style={{ paddingBottom: 20 }}>
           <Empty description={sales.err ? `Không tải được doanh thu: ${sales.err}` : 'Chưa có dòng sổ thu nào được duyệt.'}>{!sales.err && <a onClick={() => go(sales.waiting.lines ? 'ledger' : 'sources')}>{sales.waiting.lines ? 'Duyệt sổ thu' : 'Kết nối thư mục ảnh'}</a>}</Empty>
@@ -124,7 +127,7 @@ export function OverviewPage() {
 /** Today in Vietnam, whatever the computer is set to. */
 const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
-function SalesPanel({ view, date, sample }: { view: NonNullable<ReturnType<typeof monthView>>; date: string; sample: boolean }) {
+function SalesPanel({ view, compare, codes, date, sample }: { view: NonNullable<ReturnType<typeof monthView>>; compare: ReturnType<typeof useCompare>; codes: string[]; date: string; sample: boolean }) {
   const month = dayjs(date).month() + 1;
   const k = useCountUp();
   const share = view.revenue / (view.target || 1);
@@ -144,6 +147,7 @@ function SalesPanel({ view, date, sample }: { view: NonNullable<ReturnType<typeo
             <TickBar share={share} />
             {pct1(share)} của KPI {money(view.target)}
           </p>
+          <MonthBefore data={compare} codes={codes} />
         </div>
         <p className="hg-say">
           <Story view={view} who={`Tháng ${month}`} date={date} />{' '}

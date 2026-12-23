@@ -1,4 +1,4 @@
-// "So với kỳ trước": five periods to choose from with their change in sight, the columns of the chosen one, and the branches that moved most.
+// Doanh thu now against before: five periods to choose from with their change in sight, the columns of the chosen one, and the branches that moved most.
 import { useState } from 'react';
 import { Alert } from 'antd';
 import { PairBars } from '../charts/PairBars';
@@ -48,9 +48,9 @@ export function CompareBlock({ data, shops, onOpen, onPoint }: { data: ReturnTyp
   return (
     <section className="hg-duo">
       <div className="hg-card">
-        <h2 className="hg-h">So với kỳ trước</h2>
+        <h2 className="hg-h">{name.title}</h2>
         <p className="hg-lb">
-          Cùng số ngày, chỉ tính ngày chi nhánh có sổ thu ở cả hai kỳ
+          Cùng số ngày, chỉ tính ngày chi nhánh có sổ thu ở cả hai bên
           {line.change !== null && line.matched < line.days && ` (${line.matched.toLocaleString('vi-VN')}/${line.days.toLocaleString('vi-VN')} ngày sổ)`}.
         </p>
         <div className="hg-tabs" role="group" aria-label="Chọn kỳ">
@@ -92,7 +92,7 @@ export function CompareBlock({ data, shops, onOpen, onPoint }: { data: ReturnTyp
         </div>
         {line.change === null ? (
           <p className="hg-say" style={{ padding: '24px 0' }}>
-            {line.days ? 'Chưa đủ sổ thu của kỳ trước để so sánh.' : 'Kỳ này chưa có sổ thu.'}
+            {line.days ? `Chưa đủ sổ thu của ${name.before.toLowerCase()} để so sánh.` : `${name.now} chưa có sổ thu.`}
           </p>
         ) : (
           <PairBars pairs={bars} name={(i, w) => barName(key, bars[i], period.to, w)} tip={(i) => <BarTip b={bars[i]} year={period.to.slice(0, 4)} />} label={`${name.now} và ${name.before.toLowerCase()}. Dùng phím mũi tên để xem từng cột.`} />

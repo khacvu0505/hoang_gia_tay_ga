@@ -1,6 +1,6 @@
 # Kinh doanh: this period against the one before
 
-Status: **done (approved and built 23/12), not committed yet.** The older sample days are not in the user's database until they load them (step 3).
+Status: **done (approved and built 23/12), committed.** The older sample days are not in the user's database until they load them (step 3).
 
 ## Goal (client, told by the user 23/12)
 
@@ -42,6 +42,10 @@ No migration.
 - Real use: a real month comparison needs about 2 months of sổ thu, a quarter about 6, a year about 2 years, unless the client gives old numbers.
 - 3 days against 3 days mixes weekdays and weekends, which sell more. 7 against 7 does not have this problem.
 - Tết falls on other dates each year, so the year row is less fair around January and February.
+
+## Added 23/12 (user): the month in sight at once
+
+The month row is also shown under the month's revenue on Kinh doanh and Tổng quan (`MonthBefore.tsx`), same numbers. Status: done, committed on `feat/new-feature`.
 
 ## Old revenue
 

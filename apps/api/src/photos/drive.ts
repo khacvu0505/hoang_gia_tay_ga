@@ -23,7 +23,10 @@ export class Drive {
     return (await this.key()).client_email;
   }
 
-  folders(parentId: string): Promise<DriveFile[]> {
+  /** The folders inside. Asks for the folder itself first: listing one that is not shared gives an empty list, not an error. */
+  async folders(parentId: string): Promise<DriveFile[]> {
+    if (!/^[\w-]+$/.test(parentId)) throw new DriveError('Mã thư mục Drive không đúng.');
+    await this.get(`https://www.googleapis.com/drive/v3/files/${parentId}?fields=id&supportsAllDrives=true`);
     return this.list(parentId, `mimeType = '${FOLDER}'`);
   }
 
@@ -71,7 +74,7 @@ export class Drive {
     const authorization = `Bearer ${await this.login()}`;
     const res = await this.ask(url, { headers: { authorization } });
     if (res.ok) return (await res.json()) as Record<string, unknown>;
-    if (res.status === 404) throw new DriveError('Không thấy thư mục trên Drive, hoặc thư mục chưa được chia sẻ cho phần mềm.');
+    if (res.status === 404) throw new DriveError('Link chưa được chia sẻ. Hãy chia sẻ thư mục cho email của phần mềm, quyền Người xem.');
     if (res.status === 401) this.token = null;
     throw new DriveError(`Google Drive báo lỗi ${res.status}.`);
   }
