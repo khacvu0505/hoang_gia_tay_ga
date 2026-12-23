@@ -7,8 +7,7 @@ Cần có sẵn: **Docker Desktop** (đang mở), **Node 24 trở lên**, **Git*
 ## 1. Cài đặt (một lần)
 
 ```bash
-# Code mới đang ở nhánh feat/new_func. Khi đã gộp vào master thì bỏ "-b feat/new_func".
-git clone -b feat/new_func git@github.com:khacvu0505/hoang_gia_tay_ga.git
+git clone git@github.com:khacvu0505/hoang_gia_tay_ga.git
 cd hoang_gia_tay_ga
 corepack enable && pnpm install
 cp apps/api/.env.example apps/api/.env     # giá trị có sẵn đã khớp với Docker
