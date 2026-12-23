@@ -46,7 +46,7 @@ Before that (2026-12-21, Lịch nghỉ chi nhánh, DB up + migrated, demo data n
 15 skipped (the new closure SQL tests ran and passed), `pnpm -r lint` clean, web build OK. Not yet seen in a browser with data.
 **Git (22/12):** everything up to the Zalo report is commit `ce3eae4` on branch **`feat/new_func`**, pushed; `master` is still `99819bc` (not merged).
 The user commits and pushes; Claude never does.
-**Git (23/12, evening):** last commit `a26013f`, pushed (sổ thu into Kinh doanh, Khách hàng, one photo folder, Sửa hóa đơn). **Everything after it is only on the user's machine, about 120 files**, see "Việc tiếp theo".
+**Git (23/12, evening):** all work of 23/12 is commit `8ff5150`, pushed, and **merged into `master`** (PR #1, `f0f171a`). Other machines: `git switch master && git pull`.
 
 ## Steps to start (new machine)
 
@@ -247,12 +247,7 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
 
 **START HERE (updated 23/12 evening, after Trợ lý AI and its charts).** In this order:
 
-1. **User: commit and push.** Nothing after `a26013f` is saved anywhere else, so another machine cannot go on without it:
-   ```bash
-   git add apps packages docs plans scripts pnpm-lock.yaml
-   git commit -m "feat(app): new look, period compare and AI assistant"
-   git push
-   ```
+1. ~~Commit and push~~ **Done 23/12**: everything is in `master`.
    On the other machine after pulling: `pnpm install`, `pnpm --filter api db:migrate`, `PORT=3100` and the keys in `apps/api/.env` (`docs/setup.md`).
 2. **User: try Trợ lý AI in the real app** (reload first): the 4 ready questions, then "CN10 dạo này bán thế nào?" for the columns. Compare with Kinh doanh and Chấm công. Wrong answer → give Claude the question **and** the answer, the app does not keep the text.
    This DB has one real sổ thu page (10/10/2026: 1 line approved, 16 waiting), so its totals can go to OpenAI; `pnpm demo:reset` removes it. The older sample days are not loaded here, so month, quarter and year cannot be compared before a reset.
@@ -270,7 +265,7 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
   3. **Lương:** payroll 11/2026 of the **same** branches as part 2, all job types, plus the formula (base, commission, bonus, late fines, leave). Names may be hidden, staff codes kept.
   - Left out of the message by the user, so **still to ask before real photos go into a linked folder:** may they go to an AI company abroad (they show phones and plates)? The app sends them to OpenAI by itself at 00:30 and 7:00.
   - When it arrives: photos → the matching trial (0c below); attendance file → check columns, staff codes and in/out words; payroll → a plan for tính lương (nothing built).
-- **Trợ lý AI is built (user, 23/12: "ok làm luôn"), with charts, not committed.** Plans `plans/2026-12-23-ai-assistant.md`, `plans/2026-12-23-ai-assistant-charts.md`. Migrated on the user's machine 23/12.
+- **Trợ lý AI is built (user, 23/12: "ok làm luôn"), with charts, committed (`8ff5150`).** Plans `plans/2026-12-23-ai-assistant.md`, `plans/2026-12-23-ai-assistant-charts.md`. Migrated on the user's machine 23/12.
   - **Trials with the real AI, sample data:** 26 questions, no wrong number; the chart was right in 24, the other 2 fixed and tried again (7 of 7). The whole list was **not** run again after that last change. Spent about $0.90 of the $1 the user allowed: **ask before another trial.** Script: `.dev-tools/assistant/trial.mjs gpt-6.2-sol <run> [question numbers]` (not in git).
   - Chat ideas not built: customers and repair history (needs the client's OK), trưởng cửa hàng, saved chats.
   - **KPI in the chat** ("13/23 chưa đạt chỉ tiêu", as the competitor shows) is not possible yet: targets are sample numbers in the browser. Real targets in the DB first; the bar list is ready for them.
@@ -290,7 +285,7 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
   - The normal Drive scan does not fit as it is: a page dated more than 7 days before its upload gets the reason `page_date` (`LATE_DAYS`, `check.ts`), so every old page would wait for a person, and all the hóa đơn would be read too, against the monthly limit (`PHOTO_READ_LIMIT_USD`, $10 if not set).
   - Totals per day would sit in the same tables as the sample days (`sales-history.sql`, one line per day). Take the sample days out before real numbers go in, and make sure a day is never counted twice (a total and its lines).
   - Ask the client: from which month are the old pages or photos kept, for all 22 branches, already photographed or still in the books, and how far back is it worth it?
-- **Not committed yet:** the menu, KPI, daily-work, same-plate, compare, new-look and Trợ lý AI changes of 23/12, and `docs/he-thong.html`. Everything before (`a26013f`) is committed and pushed. One migration: `20261226000000_assistant`.
+- **Committed 23/12 (`8ff5150`):** the menu, KPI, daily-work, same-plate, compare, new-look and Trợ lý AI changes of 23/12, and `docs/he-thong.html`. Everything before (`a26013f`) is committed and pushed. One migration: `20261226000000_assistant`.
   (One Drive folder, Khách hàng, demo 2 steps and Sửa hóa đơn are **in** `a26013f`.)
   To ask the client: are KPI targets wanted at all (today made-up numbers in Kinh doanh and Tổng quan), which reports, the salary formula.
 - **One Drive folder per branch, the app sorts the photos itself (user, 23/12):** plan `plans/2026-12-23-one-photo-folder.md`, **built 23/12, committed (`a26013f`)**. Needs migration `20261225000000_one_photo_folder` (`pnpm --filter api db:migrate`, the user runs it);
