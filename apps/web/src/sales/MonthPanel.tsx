@@ -4,6 +4,8 @@ import dayjs from 'dayjs';
 import { MonthWave } from '../charts/MonthWave';
 import { Change, TickBar } from '../look/Look';
 import { useCountUp, useTween } from '../look/motion';
+import type { useCompare } from './compare';
+import { MonthBefore } from './MonthBefore';
 import { money, moneyParts, paceOn, paceStatus, pct1, vndExact } from './sales';
 import { againstLastWeek, dm, story, weekday, WEEKDAY_SHORT, type MonthView } from './view';
 
@@ -25,7 +27,7 @@ export function Story({ view, who, date }: { view: MonthView; who: string; date:
   return <>{story(view, who, inTime).map((p, i) => (p.strong ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</>;
 }
 
-export function MonthPanel({ view, codes, date, brand, onSlow }: { view: MonthView; codes: string[]; date: string; brand: string | null; onSlow: () => void }) {
+export function MonthPanel({ view, compare, codes, date, brand, onSlow }: { view: MonthView; compare: ReturnType<typeof useCompare>; codes: string[]; date: string; brand: string | null; onSlow: () => void }) {
   const month = dayjs(date).month() + 1;
   const n = useTween({ v: [view.revenue, view.target, view.need ?? view.lack] });
   const k = useCountUp();
@@ -85,6 +87,7 @@ export function MonthPanel({ view, codes, date, brand, onSlow }: { view: MonthVi
             <TickBar share={revenue / (target || 1)} />
             {pct1(revenue / (target || 1))} của KPI {money(target)}
           </p>
+          <MonthBefore data={compare} codes={codes} />
         </div>
         <p className="hg-say">
           <Story view={view} who={brand ?? `Tháng ${month}`} date={date} />{' '}

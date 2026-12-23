@@ -1,4 +1,4 @@
-// Duyệt sổ thu: the calls, the words for each reason, and small sums. Money is in đồng here and shown in thousands, as on the paper.
+// Duyệt sổ thu: the calls, the words for each reason, and small sums. Money is in đồng, also on screen (user, 23/12); the paper writes thousands.
 import { api, apiUrl } from '../api';
 import { phoneText } from '../customers/customers';
 
@@ -53,8 +53,13 @@ export const LINE_REASONS: Record<string, string> = {
 };
 
 export const moneyOf = (l: Pick<Line, 'cash' | 'transfer'>) => (l.cash ?? 0) + (l.transfer ?? 0);
-/** 3600000 → "3.600" (thousands, as written on the paper). */
-export const thousands = (n: number | null) => (n === null ? '–' : (n / 1000).toLocaleString('vi-VN'));
+/** 3600000 → "3.600.000". */
+export const dong = (n: number | null) => (n === null ? '–' : n.toLocaleString('vi-VN'));
+/**
+ * What a person typed → đồng. The paper says 3229 for 3.229.000, and people copy it like that. Nothing costs under 10.000 đ,
+ * and amounts are whole thousands, so anything else is the short way. Only 10000, 11000 … can be read both ways: those stay as typed.
+ */
+export const fullDong = (n: number | null) => (n !== null && (n < 10_000 || n % 1000 !== 0) ? n * 1000 : n);
 
 export const pageReasons = (lines: Line[]) => Object.keys(PAGE_REASONS).filter((r) => lines.some((l) => l.status === 'draft' && l.reasons.includes(r))).map((r) => PAGE_REASONS[r]);
 export const lineReasons = (l: Pick<Line, 'reasons' | 'bill' | 'near'>) =>
@@ -68,7 +73,7 @@ export const lineReasons = (l: Pick<Line, 'reasons' | 'bill' | 'near'>) =>
 function onBill(reason: string, b: Bill): string | null {
   if (reason === 'bill_plate') return b.plate;
   if (reason === 'bill_phone') return b.phone;
-  if (reason === 'bill_amount') return b.total === null ? null : thousands(b.total);
+  if (reason === 'bill_amount') return b.total === null ? null : dong(b.total);
   if (reason === 'bill_date') return b.date && b.date.split('-').reverse().join('/');
   return null;
 }
@@ -103,4 +108,4 @@ export function totals(p: Page) {
   ].map((t) => ({ ...t, same: t.sum === (t.written ?? 0) }));
 }
 
-export const billLabel = (b: Bill) => [`Số ${b.serial ?? '?'}`, b.plate ?? 'không rõ biển', b.phone, `${thousands(b.total)}`].filter(Boolean).join(' · ');
+export const billLabel = (b: Bill) => [`Số ${b.serial ?? '?'}`, b.plate ?? 'không rõ biển', b.phone, `${dong(b.total)}`].filter(Boolean).join(' · ');

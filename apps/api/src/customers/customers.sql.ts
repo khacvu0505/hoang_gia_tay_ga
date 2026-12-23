@@ -12,7 +12,8 @@ export const TABLES: Sources = {
   page: Prisma.sql`core.ledger_page`,
 };
 
-export type CustomerRow = { id: number; phone: string; name: string | null; plates: string[]; visits: number; paid: number; lastVisit: string | null; total: number };
+/** `bikes`: the type of each bike, in the same order as `plates`. */
+export type CustomerRow = { id: number; phone: string; name: string | null; plates: string[]; bikes: (string | null)[]; visits: number; paid: number; lastVisit: string | null; total: number };
 
 /** Search text → what to look for. A name matches without accents; digits match any part of a phone or a plate, spaces and dots ignored. */
 export function needles(q: string): { name: string; digits: string } | null {
@@ -36,6 +37,7 @@ export function customerListSql(q: string, page: number, src: Sources = TABLES):
   return Prisma.sql`
     SELECT c.id, c.phone, c.name,
            ARRAY(SELECT v.plate FROM ${src.vehicle} v WHERE v.customer_id = c.id ORDER BY v.id) AS plates,
+           ARRAY(SELECT v.bike FROM ${src.vehicle} v WHERE v.customer_id = c.id ORDER BY v.id) AS bikes,
            count(l.id)::int AS visits,
            COALESCE(sum(COALESCE(l.cash, 0) + COALESCE(l.transfer, 0)), 0)::float8 AS paid,
            to_char(max(p.date), 'YYYY-MM-DD') AS "lastVisit",

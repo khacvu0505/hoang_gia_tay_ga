@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest';
-import { type Bill, type Line, isClear, lineReasons, linesToShow, type Page, pageReasons, thousands, totals, waitText } from './ledger';
+import { type Bill, dong, fullDong, type Line, isClear, lineReasons, linesToShow, type Page, pageReasons, totals, waitText } from './ledger';
 
 const line = (id: number, o: Partial<Line> = {}): Line => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, bill: null, ...o });
 const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
 
-it('thousands, as on the paper', () => expect([thousands(3_600_000), thousands(0), thousands(null)]).toEqual(['3.600', '0', '–']));
+it('money in full đồng', () => expect([dong(3_229_000), dong(0), dong(null)]).toEqual(['3.229.000', '0', '–']));
+it('typed as on the paper or in full, it is the same amount', () => {
+  expect([3229, 3_229_000, 30, 30_000, 5000, 11_299, 0, null].map(fullDong)).toEqual([3_229_000, 3_229_000, 30_000, 30_000, 5_000_000, 11_299_000, 0, null]);
+});
 
 it('totals leave out removed lines; an empty written total equals nothing in that column', () => {
   const t = totals(page([line(1), line(2), line(3, { status: 'removed', cash: 999_000 })]));
@@ -39,7 +42,7 @@ it('a wrong total holds every line back until the page adds up', () => {
 
 it('a difference with the hóa đơn shows what the hóa đơn says', () => {
   const bill: Bill = { id: 1, photoId: 1, serial: '001', date: '2026-12-18', plate: '10002', phone: null, bike: null, customerName: null, total: 3_600_000, notes: null, status: 'draft', reasons: [], items: [] };
-  expect(lineReasons(line(1, { bill, reasons: ['bill_amount', 'bill_date', 'bill_plate', 'bill_phone'] }))).toEqual(['Khác số tiền trên hóa đơn (3.600)', 'Khác ngày trên hóa đơn (18/12/2026)', 'Khác biển số trên hóa đơn (10002)', 'Khác số điện thoại trên hóa đơn']);
+  expect(lineReasons(line(1, { bill, reasons: ['bill_amount', 'bill_date', 'bill_plate', 'bill_phone'] }))).toEqual(['Khác số tiền trên hóa đơn (3.600.000)', 'Khác ngày trên hóa đơn (18/12/2026)', 'Khác biển số trên hóa đơn (10002)', 'Khác số điện thoại trên hóa đơn']);
 });
 
 it('almost the same phone: says the old number and bike', () => {

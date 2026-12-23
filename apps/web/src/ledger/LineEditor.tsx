@@ -1,22 +1,28 @@
 // One line of the sổ thu, opened: correct what was read, join the right hóa đơn, then approve or leave it out.
 import { useState } from 'react';
-import { App, Button, Col, Form, Input, InputNumber, Row, Select, Space, Typography } from 'antd';
+import { App, Button, Col, Form, Input, InputNumber, type InputNumberProps, Row, Select, Space, Typography } from 'antd';
 import { foldSearch } from '../text';
-import { type Bill, billLabel, confirmLine, type Line, type LineBody, removeLine, reopenLine, saveBill, thousands } from './ledger';
+import { type Bill, billLabel, confirmLine, dong, fullDong, type Line, type LineBody, removeLine, reopenLine, saveBill } from './ledger';
 import { BillPhoto } from './Photo';
 
 type Values = Omit<LineBody, 'cash' | 'transfer'> & { cash: number | null; transfer: number | null };
 
 const money = {
   min: 0,
-  max: 500_000,
+  max: 500_000_000,
   precision: 0,
   controls: false,
-  suffix: 'nghìn',
+  suffix: 'đ',
   style: { width: '100%' },
+  styles: { input: { textAlign: 'right' as const, fontVariantNumeric: 'tabular-nums' } }, // digits under digits
   formatter: (v: number | string | undefined) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.'),
   parser: (v: string | undefined) => (v ? Number(v.replace(/\D/g, '')) : null) as number,
 };
+
+/** Amounts in đồng. "3229", as on the paper, becomes 3.229.000 when leaving the box. */
+function MoneyInput({ value = null, onChange, ...rest }: Omit<InputNumberProps<number>, 'value' | 'onChange'> & { value?: number | null; onChange?: (v: number | null) => void }) {
+  return <InputNumber<number> {...money} {...rest} value={value} onChange={onChange} onBlur={() => fullDong(value) !== value && onChange?.(fullDong(value))} />;
+}
 
 /** `reload` shows new data but keeps this line open, with what was typed. */
 export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; freeBills: Bill[]; onDone: () => Promise<void>; reload: () => Promise<void> }) {
@@ -52,9 +58,9 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
 
   const save = (v: Values) => {
     const clean = (s: string | null) => s?.trim() || null;
-    const dong = (n: number | null) => (n ? n * 1000 : null);
+    const amount = (n: number | null) => fullDong(n) || null; // Enter approves without leaving the box
     return run(
-      () => confirmLine(line.id, { plate: clean(v.plate), phone: clean(v.phone), bike: clean(v.bike), work: clean(v.work), cash: dong(v.cash), transfer: dong(v.transfer), billId: v.billId ?? null }),
+      () => confirmLine(line.id, { plate: clean(v.plate), phone: clean(v.phone), bike: clean(v.bike), work: clean(v.work), cash: amount(v.cash), transfer: amount(v.transfer), billId: v.billId ?? null }),
       `Đã duyệt dòng ${line.rowNo}.`,
     );
   };
@@ -66,7 +72,7 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
       layout="vertical"
       size="middle"
       disabled={busy}
-      initialValues={{ ...line, cash: line.cash === null ? null : line.cash / 1000, transfer: line.transfer === null ? null : line.transfer / 1000, billId: line.bill?.id ?? null }}
+      initialValues={{ ...line, billId: line.bill?.id ?? null }}
       onFinish={(v) => void save(v)}
     >
       <Row gutter={12}>
@@ -87,12 +93,12 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
         </Col>
         <Col xs={12} sm={8}>
           <Form.Item name="cash" label="Tiền mặt">
-            <InputNumber {...money} />
+            <MoneyInput />
           </Form.Item>
         </Col>
         <Col xs={12} sm={8}>
           <Form.Item name="transfer" label="Chuyển khoản">
-            <InputNumber {...money} />
+            <MoneyInput />
           </Form.Item>
         </Col>
         <Col xs={24} sm={8}>
@@ -133,8 +139,8 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
   );
 }
 
-/** The photo beside what was read from it, to compare. Amounts in thousands as on the paper, unless told otherwise. `onSaved` = it may be corrected here. */
-export function BillView({ bill, amount = thousands, onSaved }: { bill: Bill; amount?: (n: number) => string; onSaved?: () => Promise<void> }) {
+/** The photo beside what was read from it, to compare. Amounts in đồng. `onSaved` = it may be corrected here. */
+export function BillView({ bill, amount = dong, onSaved }: { bill: Bill; amount?: (n: number) => string; onSaved?: () => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const facts = [bill.date?.split('-').reverse().join('/'), bill.plate, bill.phone, bill.bike, bill.customerName].filter(Boolean).join(' · ');
   return (
@@ -147,15 +153,20 @@ export function BillView({ bill, amount = thousands, onSaved }: { bill: Bill; am
           <BillForm bill={bill} onClose={() => setEditing(false)} onSaved={onSaved} />
         ) : (
           <>
-            <ul style={{ margin: '4px 0', paddingInlineStart: 18 }}>
-              {bill.items.map((i) => (
-                <li key={i.no}>
-                  {i.work ?? <Typography.Text type="secondary">(không đọc được)</Typography.Text>}
-                  {i.amount !== null && `: ${i.amount === 0 ? 'miễn phí' : amount(i.amount)}`}
-                </li>
-              ))}
-            </ul>
-            <div>Tổng: {bill.total === null ? '–' : amount(bill.total)}</div>
+            <table className="hg-am">
+              <tbody>
+                {bill.items.map((i) => (
+                  <tr key={i.no}>
+                    <td>{i.work ?? <Typography.Text type="secondary">(không đọc được)</Typography.Text>}</td>
+                    <td>{i.amount === null ? '–' : i.amount === 0 ? 'miễn phí' : amount(i.amount)}</td>
+                  </tr>
+                ))}
+                <tr className="sum">
+                  <td>Tổng</td>
+                  <td>{bill.total === null ? '–' : amount(bill.total)}</td>
+                </tr>
+              </tbody>
+            </table>
             {bill.notes && <Typography.Text type="secondary">Ghi chú: {bill.notes}</Typography.Text>}
             {onSaved && (
               <div>
@@ -169,10 +180,10 @@ export function BillView({ bill, amount = thousands, onSaved }: { bill: Bill; am
   );
 }
 
-/** Not a form element: it can sit inside the form of its line, and Enter must not approve that line. Prices in thousands, as on the paper. */
+/** Not a form element: it can sit inside the form of its line, and Enter must not approve that line. Prices in đồng. */
 function BillForm({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void; onSaved: () => Promise<void> }) {
   const { message } = App.useApp();
-  const [items, setItems] = useState(() => bill.items.map((i) => ({ no: i.no, work: i.work ?? '', price: i.amount === null ? null : i.amount / 1000 })));
+  const [items, setItems] = useState(() => bill.items.map((i) => ({ no: i.no, work: i.work ?? '', price: i.amount })));
   const [notes, setNotes] = useState(bill.notes ?? '');
   const [busy, setBusy] = useState(false);
   const change = (no: number, to: { work?: string; price?: number | null }) => setItems((all) => all.map((i) => (i.no === no ? { ...i, ...to } : i)));
@@ -180,7 +191,7 @@ function BillForm({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void;
   async function save() {
     setBusy(true);
     try {
-      await saveBill(bill.id, { items: items.map((i) => ({ no: i.no, work: i.work.trim() || null, amount: i.price === null ? null : i.price * 1000 })), notes: notes.trim() || null });
+      await saveBill(bill.id, { items: items.map((i) => ({ no: i.no, work: i.work.trim() || null, amount: fullDong(i.price) })), notes: notes.trim() || null });
       message.success('Đã lưu hóa đơn.');
       onClose();
       await onSaved();
@@ -197,14 +208,17 @@ function BillForm({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void;
       {items.map((i, n) => (
         <div key={i.no} style={{ display: 'flex', gap: 8 }}>
           <Input.TextArea aria-label={`Món ${n + 1}`} autoSize maxLength={1000} disabled={busy} placeholder="Chưa đọc được, xem ảnh và gõ lại" value={i.work} onPressEnter={noEnter} onChange={(e) => change(i.no, { work: e.target.value })} />
-          <InputNumber {...money} suffix={undefined} style={{ width: 88, flexShrink: 0 }} aria-label={`Giá món ${n + 1}`} disabled={busy} placeholder="Giá" value={i.price} onPressEnter={noEnter} onChange={(v) => change(i.no, { price: v })} />
+          <MoneyInput suffix={undefined} style={{ width: 116, flexShrink: 0 }} aria-label={`Giá món ${n + 1}`} disabled={busy} placeholder="Giá" value={i.price} onPressEnter={noEnter} onChange={(v) => change(i.no, { price: v })} />
         </div>
       ))}
+      {items.some((i) => i.price !== null) && (
+        <b style={{ display: 'flex', justifyContent: 'space-between', padding: '0 12px', fontVariantNumeric: 'tabular-nums' }}>
+          <span>Tổng</span>
+          <span>{dong(items.reduce((t, i) => t + (fullDong(i.price) ?? 0), 0))}</span>
+        </b>
+      )}
       <Input.TextArea aria-label="Ghi chú" autoSize maxLength={1000} disabled={busy} placeholder="Ghi chú" value={notes} onPressEnter={noEnter} onChange={(e) => setNotes(e.target.value)} />
-      <div>
-        {items.some((i) => i.price !== null) && <b>Tổng: {thousands(items.reduce((t, i) => t + (i.price ?? 0), 0) * 1000)}. </b>}
-        <Typography.Text type="secondary">Giá tính bằng nghìn đồng, 0 = miễn phí.</Typography.Text>
-      </div>
+      <Typography.Text type="secondary">Giá tính bằng đồng, 0 = miễn phí.</Typography.Text>
       <Space>
         <Button loading={busy} onClick={() => void save()}>
           Lưu hóa đơn

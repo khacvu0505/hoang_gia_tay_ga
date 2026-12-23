@@ -92,12 +92,12 @@ describe.skipIf(!prisma)('the list (read-only)', () => {
   afterAll(() => prisma?.$disconnect());
   const src: Sources = {
     customer: Prisma.sql`(VALUES (1, '0900000001', 'Nguyễn Văn Đức', '2026-12-01'::timestamptz), (2, '0911222333', NULL, '2026-12-01'::timestamptz), (3, '0988000111', 'Chị Hoa', '2026-12-22T18:00:00Z'::timestamptz)) AS`,
-    vehicle: Prisma.sql`(VALUES (1, 1, '28413'), (2, 1, '7083'), (3, 2, '10002')) AS`,
+    vehicle: Prisma.sql`(VALUES (1, 1, '28413', NULL), (2, 1, '7083', 'Vision'), (3, 2, '10002', 'AB')) AS`,
     line: Prisma.sql`(VALUES (1, 1, 1, 'confirmed', 180000, NULL::int), (2, 1, 2, 'confirmed', NULL, 500000), (3, 1, 2, 'draft', 999000, NULL), (4, 2, 2, 'confirmed', 100000, 20000)) AS`,
     page: Prisma.sql`(VALUES (1, '2026-12-10'::date), (2, '2026-12-20'::date)) AS`,
   };
   // A VALUES list needs its column names after the alias, so the aliases of the real query are wrapped here.
-  const cols = { customer: 'id, phone, name, created_at', vehicle: 'id, customer_id, plate', line: 'id, customer_id, page_id, status, cash, transfer', page: 'id, date' };
+  const cols = { customer: 'id, phone, name, created_at', vehicle: 'id, customer_id, plate, bike', line: 'id, customer_id, page_id, status, cash, transfer', page: 'id, date' };
   const rows = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, Prisma.sql`(SELECT * FROM ${v} x(${Prisma.raw(cols[k as keyof Sources])}))`])) as Sources;
   const find = (q: string, page = 1) => prisma!.$queryRaw<CustomerRow[]>(customerListSql(q, page, rows));
   const ids = async (q: string) => (await find(q)).map((c) => c.id);
@@ -105,8 +105,8 @@ describe.skipIf(!prisma)('the list (read-only)', () => {
   it('counts confirmed lines only; newest first, one added by hand from the day it was added (Vietnam time)', async () => {
     const list = await find('');
     expect(list.map((c) => c.id)).toEqual([3, 2, 1]);
-    expect(list[0]).toEqual({ id: 3, phone: '0988000111', name: 'Chị Hoa', plates: [], visits: 0, paid: 0, lastVisit: null, total: 3 });
-    expect(list[2]).toEqual({ id: 1, phone: '0900000001', name: 'Nguyễn Văn Đức', plates: ['28413', '7083'], visits: 2, paid: 680_000, lastVisit: '2026-12-20', total: 3 });
+    expect(list[0]).toEqual({ id: 3, phone: '0988000111', name: 'Chị Hoa', plates: [], bikes: [], visits: 0, paid: 0, lastVisit: null, total: 3 });
+    expect(list[2]).toEqual({ id: 1, phone: '0900000001', name: 'Nguyễn Văn Đức', plates: ['28413', '7083'], bikes: [null, 'Vision'], visits: 2, paid: 680_000, lastVisit: '2026-12-20', total: 3 });
   });
   it('finds by part of a phone, a plate, or a name without accents', async () => {
     expect(await ids('0911 222')).toEqual([2]);

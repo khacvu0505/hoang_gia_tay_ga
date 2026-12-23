@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BranchPeriod, compareBars, compareLines, movers, type Period, range } from './compare';
+import { type BranchPeriod, compareBars, compareLines, gapWords, movers, type Period, range } from './compare';
 
 const branch = (code: string, o: Partial<BranchPeriod> = {}): BranchPeriod => ({ code, total: 300, days: 3, now: 300, before: 200, matched: 3, bars: [[100, 50], [200, 150]], ...o });
 const period = (...branches: BranchPeriod[]): Period => ({ key: 'days3', from: '2026-12-20', to: '2026-12-22', beforeFrom: '2026-12-17', beforeTo: '2026-12-19', bars: [{ from: '2026-12-20', to: '2026-12-20', beforeFrom: '2026-12-17', beforeTo: '2026-12-17' }, { from: '2026-12-21', to: '2026-12-22', beforeFrom: '2026-12-18', beforeTo: '2026-12-19' }], branches });
@@ -14,13 +14,18 @@ describe('so với kỳ trước', () => {
   });
   it('adds the branches up, over the matching days only', () => {
     const p = [period(branch('CN01'), branch('CN02', { total: 500, now: 100, before: 200, matched: 2 }))];
-    expect(compareLines(p)[0]).toMatchObject({ name: '3 ngày này', dates: '20–22/12', datesBefore: '17–19/12', now: 400, before: 400, change: 0, days: 6, matched: 5 });
+    expect(compareLines(p)[0]).toMatchObject({ name: '3 ngày gần nhất', dates: '20–22/12', datesBefore: '17–19/12', now: 400, before: 400, change: 0, days: 6, matched: 5 });
     expect(compareLines(p, new Set(['CN02']))[0]).toMatchObject({ now: 100, before: 200, change: -0.5, matched: 2 });
   });
   it('too few matching days: no percentage, and the whole amount of this period', () => {
     expect(compareLines([period(branch('CN01', { now: 100, before: 50, matched: 1 }))])[0]).toMatchObject({ now: 300, before: null, change: null });
     expect(compareLines([period(branch('CN01', { before: 0 }))])[0]).toMatchObject({ change: null });
     expect(compareLines([period()])[0]).toMatchObject({ now: null, before: null, change: null, days: 0 });
+  });
+  it('the month before in words', () => {
+    expect(gapWords(6_206_050_000, 6_306_490_000)).toBe('tháng này ít hơn 100,4 tr');
+    expect(gapWords(300_000_000, 250_000_000)).toBe('tháng này nhiều hơn 50 tr');
+    expect(gapWords(300_010_000, 300_000_000)).toBe('hai tháng bằng nhau');
   });
   it('the columns add up to the totals, for all branches and for one brand', () => {
     const p = period(branch('CN01'), branch('CN02', { bars: [[30, 40], [0, 0]] }));

@@ -1,7 +1,8 @@
-// "So với kỳ trước": the last 3 days, 7 days, month, quarter and year, each against the one before (GET /sales/compare). Money in đồng.
+// The comparing card on Kinh doanh: the last 3 days, 7 days, month, quarter and year, each against the one before (GET /sales/compare). Money in đồng.
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { api } from '../api';
+import { money } from './sales';
 
 export type PeriodKey = 'days3' | 'days7' | 'month' | 'quarter' | 'year';
 /** `total` = every day; `now` and `before` = only the days this branch has a sổ thu for in both periods. */
@@ -12,12 +13,13 @@ export type Period = { key: PeriodKey; from: string; to: string; beforeFrom: str
 /** `change`: 0.05 = 5% more; null = too little to compare, then `now` is the whole period. */
 export type CompareLine = { key: PeriodKey; name: string; dates: string; datesBefore: string; now: number | null; before: number | null; change: number | null; days: number; matched: number };
 
-export const PERIOD_NAME: Record<PeriodKey, { tab: string; now: string; before: string }> = {
-  days3: { tab: '3 ngày', now: '3 ngày này', before: '3 ngày trước' },
-  days7: { tab: '7 ngày', now: '7 ngày này', before: '7 ngày trước' },
-  month: { tab: 'Tháng', now: 'Tháng này', before: 'Tháng trước' },
-  quarter: { tab: 'Quý', now: 'Quý này', before: 'Quý trước' },
-  year: { tab: 'Năm', now: 'Năm nay', before: 'Năm trước' },
+/** `title` says what stands next to what: "kỳ trước" alone was read as "last month" (user, 23/12). */
+export const PERIOD_NAME: Record<PeriodKey, { tab: string; now: string; before: string; title: string }> = {
+  days3: { tab: '3 ngày', now: '3 ngày gần nhất', before: '3 ngày trước đó', title: '3 ngày gần nhất so với 3 ngày trước đó' },
+  days7: { tab: '7 ngày', now: '7 ngày gần nhất', before: '7 ngày trước đó', title: '7 ngày gần nhất so với 7 ngày trước đó' },
+  month: { tab: 'Tháng', now: 'Tháng này', before: 'Tháng trước', title: 'Tháng này so với cùng kỳ tháng trước' },
+  quarter: { tab: 'Quý', now: 'Quý này', before: 'Quý trước', title: 'Quý này so với cùng kỳ quý trước' },
+  year: { tab: 'Năm', now: 'Năm nay', before: 'Năm trước', title: 'Năm nay so với cùng kỳ năm trước' },
 };
 /** Below this share of matching days a percentage says more about missing pages than about sales. A guess, for the client to decide. */
 const ENOUGH = 0.5;
@@ -50,6 +52,13 @@ export function compareLines(periods: Period[], keep?: Set<string>): CompareLine
       matched,
     };
   });
+}
+
+/** The difference in words: "tháng này ít hơn 100,4 tr". */
+export function gapWords(now: number, before: number): string {
+  const gap = now - before;
+  if (Math.abs(gap) < 50_000) return 'hai tháng bằng nhau'; // less than 0,1 tr
+  return `tháng này ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} ${money(Math.abs(gap))}`;
 }
 
 /** The columns of one period, for the same branches as the totals. */

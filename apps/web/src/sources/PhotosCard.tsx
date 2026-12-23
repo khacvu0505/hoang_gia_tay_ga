@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { api } from '../api';
 import { type PhotoKind, setPhotoKind } from '../ledger/ledger';
 import { BillPhoto } from '../ledger/Photo';
+import { ledgerChanged } from '../todo';
 
 type Problem = { branch: string; file: string | null; why: string };
 type Scan = { added: number; problems: Problem[] };
@@ -41,6 +42,11 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
     const timer = setInterval(() => void load(), 5_000);
     return () => clearInterval(timer);
   }, [running, load]);
+  // Every photo read can add lines to approve: the menu shows Duyệt sổ thu, and its number, without a reload.
+  const readSoFar = data?.reading.on ? data.reading.read : 0;
+  useEffect(() => {
+    if (readSoFar) ledgerChanged();
+  }, [readSoFar, running]);
 
   if (err) return card(null, `Không tải được: ${err}`);
   if (!data) return card(null, null);
@@ -103,7 +109,11 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
     setScanning(true);
     try {
       const r = await api<Scan>('/photos/scan', { method: 'POST' });
-      message.success(r.added ? `Nhận thêm ${r.added} ảnh mới.` : 'Không có ảnh mới.');
+      // "Không có ảnh mới" next to a folder that could not be read would hide the real reason.
+      if (r.added) message.success(`Nhận thêm ${r.added} ảnh mới.`);
+      else if (r.problems.length === 1) message.warning(`${r.problems[0].branch}: ${r.problems[0].why}`);
+      else if (r.problems.length) message.warning(`Không nhận được ảnh mới, có ${r.problems.length} chỗ cần xem lại.`);
+      else message.success('Không có ảnh mới.');
       await reload();
     } catch (e) {
       message.error((e as Error).message);

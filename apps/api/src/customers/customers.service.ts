@@ -48,7 +48,7 @@ export class CustomersService {
 
   async list(q: string, page: number) {
     const rows = await this.prisma.$queryRaw<CustomerRow[]>(customerListSql(q, page));
-    return { total: rows[0]?.total ?? 0, customers: rows.map(({ id, phone, name, plates, visits, paid, lastVisit }) => ({ id, phone, name, plates, visits, paid, lastVisit })) };
+    return { total: rows[0]?.total ?? 0, customers: rows.map(({ id, phone, name, plates, bikes, visits, paid, lastVisit }) => ({ id, phone, name, plates, bikes, visits, paid, lastVisit })) };
   }
 
   async one(id: number) {

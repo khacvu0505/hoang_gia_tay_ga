@@ -12,7 +12,7 @@ export const GROUPS: { status: PaceStatus; name: string }[] = [
 const tick = (x: number, h: number) => `M${x - 1.75} 17l${h * 0.16} ${-h}h3.5l${-h * 0.16} ${h}z`;
 const LOOK = [[17, 'ink'], [12, 'ink2'], [7, 'old']] as const;
 
-export function BranchTable({ shops, dates, known, date, brand, brands, lit, onOpen, head }: { shops: BranchMonth[]; dates: string[]; known: Known; date: string; brand: string | null; brands: string[]; lit: string | null; onOpen: (code: string) => void; head: RefObject<HTMLHeadingElement | null> }) {
+export function BranchTable({ shops, known, date, brand, brands, lit, onOpen, head }: { shops: BranchMonth[]; known: Known; date: string; brand: string | null; brands: string[]; lit: string | null; onOpen: (code: string) => void; head: RefObject<HTMLHeadingElement | null> }) {
   const slowFirst = [...shops].sort((a, b) => a.reached - b.reached);
   return (
     <section className="hg-tb">
@@ -29,7 +29,6 @@ export function BranchTable({ shops, dates, known, date, brand, brands, lit, onO
             <th>Chi nhánh</th>
             <th className="r">Doanh thu</th>
             <th className="r">Đạt KPI</th>
-            <th className="sp">Từng ngày</th>
             <th className="r">Còn thiếu</th>
             <th className="r">Cần mỗi ngày</th>
             <th>
@@ -43,7 +42,7 @@ export function BranchTable({ shops, dates, known, date, brand, brands, lit, onO
             if (rows.length === 0) return null;
             return [
               <tr key={g.status} className={`gr g${i}`}>
-                <td colSpan={7}>
+                <td colSpan={6}>
                   <svg className="hg-gt" aria-hidden>
                     {[0, 1, 2].map((n) => (
                       <path key={n} d={tick(3 + n * 7, LOOK[i][0])} fill={`var(--${LOOK[i][1]})`} />
@@ -69,9 +68,6 @@ export function BranchTable({ shops, dates, known, date, brand, brands, lit, onO
                   </td>
                   <td className="hg-n r up">{moneyColumn(s.revenueMonth)}</td>
                   <td className="hg-n r">{pct1(s.reached)}</td>
-                  <td className="sp">
-                    <Spark values={dates.map((d) => known(s.code, d))} />
-                  </td>
                   <td className="hg-n r dn">
                     {s.remaining > 0 ? (
                       <>
@@ -95,21 +91,5 @@ export function BranchTable({ shops, dates, known, date, brand, brands, lit, onO
         </tbody>
       </table>
     </section>
-  );
-}
-
-function Spark({ values }: { values: (number | null)[] }) {
-  const have = values.filter((v): v is number => v !== null);
-  if (have.length === 0) return null;
-  const [lo, hi] = [Math.min(...have), Math.max(...have)];
-  const x = (i: number) => 3 + (142 * i) / Math.max(1, values.length - 1);
-  const y = (v: number) => 22 - (17 * (v - lo)) / (hi - lo || 1);
-  const last = values.findLastIndex((v) => v !== null);
-  const d = values.map((v, i) => (v === null ? '' : `${i === 0 || values[i - 1] === null ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join('');
-  return (
-    <svg className="spark" viewBox="0 0 150 26" preserveAspectRatio="none" aria-hidden>
-      <path className="dw" pathLength="1" d={d} fill="none" stroke="var(--old)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <path className="late" d={`M${x(last)} ${y(values[last]!)}h.01`} stroke="var(--col)" strokeWidth="5.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
   );
 }

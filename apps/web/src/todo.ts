@@ -31,10 +31,18 @@ export function useLedgerCount(): { todo: number; any: boolean } {
     const load = () =>
       api<{ todo: number; any: boolean }>('/ledger/count')
         .then((x) => setC({ todo: x.todo ?? 0, any: x.any === true }))
-        .catch(() => setC({ todo: 0, any: false }));
+        .catch(() => {}); // keep the last answer: the menu item must not come and go with the network
     void load();
+    // Photos are read in the background on the server, also at night: ask again on every page change and on coming back to the tab.
+    const back = () => document.visibilityState === 'visible' && void load();
     window.addEventListener(LEDGER_EVENT, load);
-    return () => window.removeEventListener(LEDGER_EVENT, load);
+    window.addEventListener('hashchange', load);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener(LEDGER_EVENT, load);
+      window.removeEventListener('hashchange', load);
+      document.removeEventListener('visibilitychange', back);
+    };
   }, []);
   return c;
 }

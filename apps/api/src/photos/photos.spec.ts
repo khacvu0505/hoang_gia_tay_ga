@@ -160,8 +160,15 @@ describe('Drive', () => {
     expect(urls[1]).toContain('pageToken=p2');
   });
   it('says so when the folder is not shared', async () => {
-    google(new Response('{}', { status: 404 }));
-    await expect(new Drive().folders('folder')).rejects.toThrow('chưa được chia sẻ');
+    // Google lists a folder that is not shared as empty; only asking for the folder itself gives a 404.
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.includes('/token') ? Response.json({ access_token: 't', expires_in: 3600 }) : url.includes('/files/folder?') ? new Response('{}', { status: 404 }) : Response.json({ files: [] }),
+    );
+    await expect(new Drive().folders('folder')).rejects.toThrow('Link chưa được chia sẻ');
+  });
+  it('a shared folder without folders inside is fine', async () => {
+    google(Response.json({ id: 'folder' }), Response.json({ files: [] }));
+    await expect(new Drive().folders('folder')).resolves.toEqual([]);
   });
   it('refuses an id that could change the query, and a missing key', async () => {
     const urls = google();

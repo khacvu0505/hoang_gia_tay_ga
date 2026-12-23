@@ -6,7 +6,7 @@ import { ArrowLeftOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
 import { mayOpen, useMe } from '../auth/auth';
-import { confirmLines, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, type Page, type PageRow, pageReasons, removeBill, setPageDate, setPhotoKind, thousands, totals, waitText } from '../ledger/ledger';
+import { confirmLines, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, type Page, type PageRow, pageReasons, removeBill, setPageDate, setPhotoKind, dong, totals, waitText } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { ledgerChanged } from '../todo';
@@ -98,8 +98,8 @@ function List() {
             { title: 'Ngày', key: 'date', render: (_, p) => <a>{fmt(p.date)}</a> },
             ...(owner ? [branch] : []),
             { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : <Tag>✓ Đã chốt</Tag>) },
-            { title: 'Đã tính (nghìn)', key: 'ok', align: 'right', render: (_, p) => thousands(p.confirmedMoney) },
-            { title: 'Chờ duyệt (nghìn)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? thousands(p.draftMoney) : '–') },
+            { title: 'Đã tính (đ)', key: 'ok', align: 'right', render: (_, p) => dong(p.confirmedMoney) },
+            { title: 'Chờ duyệt (đ)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? dong(p.draftMoney) : '–') },
           ]}
         />
       </Card>
@@ -119,7 +119,7 @@ function List() {
               ...(owner ? [branch] : []),
               { title: 'Biển số', key: 'plate', render: (_, b) => b.plate ?? '–' },
               { title: 'Điện thoại', key: 'phone', render: (_, b) => b.phone ?? '–' },
-              { title: 'Tổng (nghìn)', key: 'total', align: 'right', render: (_, b) => thousands(b.total) },
+              { title: 'Tổng (đ)', key: 'total', align: 'right', render: (_, b) => dong(b.total) },
               { title: '', key: 'act', align: 'right', render: (_, b) => (
                 <Space size={12} onClick={(e) => e.stopPropagation()}>
                   {owner && b.photoId !== null && <a onClick={() => isPage(b)}>Đây là sổ thu</a>}
@@ -204,7 +204,7 @@ function Detail({ id }: { id: number }) {
       content: (
         <>
           <div>
-            <b>{thousands(clear.reduce((t, l) => t + moneyOf(l), 0))}</b> nghìn đồng sẽ được tính vào ngày <b>{fmt(page.date)}</b>. Hãy xem ngày này có đúng với sổ không.
+            <b>{dong(clear.reduce((t, l) => t + moneyOf(l), 0))}</b> đồng sẽ được tính vào ngày <b>{fmt(page.date)}</b>. Hãy xem ngày này có đúng với sổ không.
           </div>
           {noPhoto > 0 && <div style={{ marginTop: 8 }}>{noPhoto} dòng chưa có ảnh hóa đơn. Tiền vẫn tính theo sổ thu.</div>}
         </>
@@ -275,22 +275,35 @@ function Detail({ id }: { id: number }) {
                 />
               </Space>
               {wrong.length === 0 ? (
-                <div style={{ color: 'var(--ink2)' }}>✓ Cộng khớp với sổ: {thousands(page.written.income)}</div>
+                <div style={{ color: 'var(--ink2)' }}>✓ Cộng khớp với sổ: {dong(page.written.income)}</div>
               ) : (
-                <div style={{ color: token.colorWarningText }}>
-                  {wrong.map((t) => (
-                    <div key={t.label}>
-                      {t.label}: cộng được {thousands(t.sum)}, sổ ghi {thousands(t.written)}
-                    </div>
-                  ))}
-                </div>
+                <table className="hg-am" style={{ color: token.colorWarningText }}>
+                  <thead>
+                    <tr>
+                      <th>Cộng không khớp</th>
+                      <th>Cộng được</th>
+                      <th>Sổ ghi</th>
+                      <th>Lệch</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {wrong.map((t) => (
+                      <tr key={t.label}>
+                        <td>{t.label}</td>
+                        <td>{dong(t.sum)}</td>
+                        <td>{dong(t.written)}</td>
+                        <td>{t.written === null ? '–' : dong(Math.abs(t.sum - t.written))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               )}
               {clear.length > 0 && (
                 <Button type="primary" disabled={!page.date} loading={busy} onClick={approve}>
                   Duyệt {clear.length} dòng đọc rõ
                 </Button>
               )}
-              <Typography.Text type="secondary">Tiền tính bằng nghìn đồng, như trong sổ. Bấm vào dòng để sửa.</Typography.Text>
+              <Typography.Text type="secondary">Tiền đã đổi ra đồng: sổ ghi 3.229 thì ở đây là 3.229.000. Bấm vào dòng để sửa.</Typography.Text>
             </Space>
             <Table<Line>
               size="small"
@@ -325,8 +338,8 @@ function Detail({ id }: { id: number }) {
                   align: 'right',
                   render: (_, l) => (
                     <span style={{ whiteSpace: 'nowrap' }}>
-                      {l.cash !== null && <div>TM {thousands(l.cash)}</div>}
-                      {l.transfer !== null && <div>CK {thousands(l.transfer)}</div>}
+                      {l.cash !== null && <div>TM <br className="hg-only-phone" />{dong(l.cash)}</div>}
+                      {l.transfer !== null && <div>CK <br className="hg-only-phone" />{dong(l.transfer)}</div>}
                       {l.cash === null && l.transfer === null && '–'}
                     </span>
                   ),
