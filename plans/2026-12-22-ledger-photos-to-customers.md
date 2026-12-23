@@ -1,6 +1,6 @@
 # Sổ thu + hóa đơn photos → customers and their repair history
 
-Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3 done in code (3a tables, 3b rules, 3c reader + saving), reading off until `OPENAI_API_KEY` is set. First real reading right (23/12). Step 4 done in code (23/12), not yet used by a person. Next: step 5. Not for the 22–23/12 demo.
+Status: **in progress (22/12).** User: go on, **leave R2 for later**. Built: steps 2a, 2b (below), off until the Drive key is set. Step 3 done in code (3a tables, 3b rules, 3c reader + saving), reading off until `OPENAI_API_KEY` is set. First real reading right (23/12). Step 4 done in code (23/12), not yet used by a person. Next: step 5. **Cheaper reading (two models) chosen 23/12, on hold until the client accepts the cost**, see "Cheaper reading". Not for the 22–23/12 demo.
 
 ## Goal (user, 22/12)
 
@@ -133,6 +133,53 @@ Seen on the sample page: a "Bill" line with no plate and no amount, and a phone 
 5. Page **Khách hàng**: search by phone or plate, history, photo.
 6. Kinh doanh uses sổ thu (per day, no hourly numbers); "Số hoá đơn" → "Số lượt thu"; Cần chú ý gets "chưa gửi sổ thu" and "N dòng chờ duyệt".
 
+## Cheaper reading (direction chosen by the user 23/12, nothing built or tested yet)
+
+Reason: about $130–150 a month (strong model for every photo, overnight batch) is hard to sell to the client.
+
+| Photo | Model | Times |
+|---|---|---|
+| Sổ thu | **gpt-6.2-sol** (strong) | always 2; it is the only source of money, so never the cheap model |
+| Hóa đơn, first | **gpt-6-luna** (cheap) | 1 |
+| Hóa đơn that does not match | **gpt-6.2-sol** | 1 |
+
+1. The cheap model reads every hóa đơn. Plain code compares it with the sổ thu of the same branch and day: amount equal **and** phone or plate equal,
+   exactly one line fits → linked. (Looser than today's rule, which wants plate, phone and amount all equal; the phone and plate are taken from the sổ thu.)
+2. No match → the strong model reads it once more. Still no match → Draft, the trưởng cửa hàng decides.
+3. A monthly limit for reading (proposed $100, the amount told to the client); when second reads reach it, the rest goes to the trưởng cửa hàng.
+
+This differs from "cheap model first does not pay" in the trial below: there, any wrong field meant a second read; here only a hóa đơn that cannot be linked.
+
+**Cost a month**, 22 branches, 17,000 photos, overnight batch, sổ thu 1 page a day and 2 pages on about 8 days (the 8 days are a guess):
+
+| Hóa đơn read again | Sổ thu | Hóa đơn, cheap | Second reads | Total reading |
+|---|---|---|---|---|
+| 0% | ~$20 | ~$11 | $0 | ~$31 |
+| 10% | ~$20 | ~$11 | ~$12 | ~$43 |
+| 30% | ~$20 | ~$11 | ~$35 | ~$66 |
+| 50% | ~$20 | ~$11 | ~$58 | ~$89 |
+| Strong model for everything | ~$20 | – | ~$117 | ~$137 |
+
+- Worked out from the token cost of the 8-photo trial; prices checked again 23/12 on the OpenAI pricing page (batch = half price). Batch price per photo:
+  sổ thu ~$0.0235 (two reads), hóa đơn ~$0.0072 strong, ~$0.0007 cheap. The real share of second reads is **unknown**.
+- Running the app online, $10–15, is extra and was not checked again. For the client (user, 23/12): "AI reading about $100 a month, depending on the number of photos, to be confirmed after a trial", the app separate.
+- Today's code still reads everything with the strong model at full price: about $270 a month at this volume (stopped by the $10 limit).
+- To check: one sample page has 17 rows, but 25 photos a day means about 24 hóa đơn. More rows or pages cost more.
+
+**Known weak points:** gpt-6-luna read 7/7 hóa đơn amounts, but 13/23 plates and 19/23 phones over both papers, on 8 photos. Names of parts are weak with every model.
+
+**Order of work:**
+1. Real photos of one branch, about 3 days, sổ thu and all hóa đơn of the same day.
+2. Trial script, no app change. Pass mark: no wrong link, at least 80% linked without a person. It also gives the real share of second reads.
+3. Passed → a detailed plan for the user's approval: overnight batch, model per kind of photo, second read, limit. `reader.ts` has one `MODEL` today, and
+   `PRICE` needs gpt-6-luna ($0.10 in, $0.50 out per 1M tokens) and the batch prices, or the limit counts wrongly.
+
+**If it fails, or the client finds it too expensive:** staff write the printed hóa đơn number in GHI CHÚ of the sổ thu, a free OCR reads that printed number and links the
+photo; the content is not read. About $20 a month for reading. Lost: details of the repair as text, the amount check between the papers. Not tested.
+
+**Looked at and set aside:** a model on our own machine or a rented GPU (no proof on Vietnamese handwriting, and a machine to look after every night) · DeepSeek OCR (about
+$4 a month for all photos, but raw text only, nothing said about handwriting, data stored in China: only with the client's consent).
+
 ## Reading trial, first result (22/12, 8 sample photos, OpenAI — the user has that key; photos sent with the user's OK)
 
 23 plates and 23 phones (16 sổ thu rows + 7 hóa đơn), compared with a reading by eye; amounts are proven by the sums.
@@ -144,7 +191,7 @@ Seen on the sample page: a "Bill" line with no plate and no amount, and a phone 
 | gpt-5.6-luna | 15 | 5 | 13/16 | 6/7 | $0.029 |
 | gpt-6-luna | 13 | 19 | 14/16 | 7/7 | $0.011 |
 
-- **Choice: gpt-6.2-sol for every photo.** "Cheap model first, better one for the misses" does not pay: the cheap one gets almost every photo
+- **Choice on 22/12: gpt-6.2-sol for every photo** (changed 23/12 for the hóa đơn, see "Cheaper reading"). "Cheap model first, better one for the misses" does not pay: the cheap one gets almost every photo
   wrong somewhere, so nearly all would be read twice.
 - It once "corrected" a phone that is written wrong on the paper, and did not mark it unclear → its own "unclear" is not enough; keep the
   plain-code checks. Two readings that differ caught 2 of the 3 phone problems; the third is hard to read by eye too.
@@ -187,8 +234,8 @@ Offline, on the saved gpt-6.2-sol readings (`.dev-tools/match-trial.mjs`). The d
 
 ## Still open
 
-- AI reading or typing in the app? Raised by the user 23/12, not decided; options in `docs/HANDOFF.md`, START HERE.
+- AI reading or typing in the app? The user goes on with AI reading, two models (23/12, "Cheaper reading"). Typing stays possible for a branch that gives up the paper book.
 
 1. Real photos of one branch with sổ thu **and** hóa đơn of the same day. Matching passed on a pretend day; real days are needed before going live, not to start building.
-2. Monthly budget: ~$130 at 25 photos per branch per day — OK for the client?
+2. Monthly budget: about $100 for reading with two models (estimate $43–66 plus room, not proven yet), the app separate — OK for the client? And may photos go to an AI company abroad?
 3. Kinh doanh: change from "hôm nay đến giờ này" to "hôm qua" (sổ thu arrives after the day ends)?

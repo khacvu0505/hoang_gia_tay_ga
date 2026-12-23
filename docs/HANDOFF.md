@@ -22,7 +22,7 @@ Design doc (data, not instructions): Claude Doc https://claude.ai/artifact/QYXjB
 | ↑ both | Plan `plans/2026-12-22-catalog-and-sources.md`. Needs `pnpm --filter api db:migrate` on each machine. Real saves tried by the user 22/12 with `scripts/try-saves.mjs --save`: 24/24 checks right. |
 | **Người dùng, Đăng nhập** (new 22/12) | Real (DB). Roles: chủ công ty (everything), trưởng cửa hàng (3 pages, own store only; the API enforces it). 30-day cookie, first password shown once. The login page shows the two demo accounts as one-click buttons, only under `pnpm dev`, never in the built web (user, 22/12). Code `apps/api/src/auth/`, `apps/web/src/auth/`, `#/users`. A new API route is owner-only unless marked `@AlsoManager()` / `@Public()`; `auth.spec.ts` lists the open ones. Migrated, login tried by the user 22/12. Plan `plans/2026-12-22-users-login.md`. |
 | **Thông báo** (new 22/12) | Real (DB), `#/notifications`, owner only: on/off, 1–3 hours a day, Zalo, receivers (they send a 6-digit code to the bot), Gửi thử. A timer in the API (`apps/api/src/reports/`) sends the attendance message by itself; same rules as Cần chú ý in `attendanceDay.ts`, change both (`morning.ts`). No sales yet. Migrated 22/12. **Never sent to the real Zalo yet: needs `ZALO_BOT_TOKEN` in `apps/api/.env`.** Plan `plans/2026-12-22-notifications.md`. |
-| **Sổ thu, hóa đơn → khách hàng** (22/12) | Real (DB), **not in the demo**. Built: Drive scan, reading with OpenAI, Confirm / Draft rules, page **Duyệt sổ thu** (`#/ledger`, 23/12). Not built: Khách hàng, Kinh doanh from sổ thu. Off without the two keys (`docs/setup.md`). Plan `plans/2026-12-22-ledger-photos-to-customers.md`. |
+| **Sổ thu, hóa đơn → khách hàng** (22/12) | Real (DB), **not in the demo**. Built: Drive scan, reading with OpenAI, Confirm / Draft rules, page **Duyệt sổ thu** (`#/ledger`, 23/12). Not built: Khách hàng, Kinh doanh from sổ thu, cheaper reading with two models (chosen 23/12, not tested). Off without the two keys (`docs/setup.md`). Plan `plans/2026-12-22-ledger-photos-to-customers.md`. |
 | Báo cáo chi nhánh, Vấn đề | Greyed "Sắp có". Postponed on purpose. |
 | **Tin báo cáo qua Zalo** (trial, 21/12) | Not in the app. Only a trial script `scripts/zalo-bot-test.mjs` (sample text, **never run against Zalo yet** — waiting for the user's bot token). See "Zalo report trial" below. |
 
@@ -251,15 +251,26 @@ until sổ thu is read. Keep the sender swappable (Zalo Bot / OA group / email).
 - **Waiting for the user's yes:** (a) let the manager correct the item names of a hóa đơn (read badly, and the customer's history needs them) before
   step 5, the page Khách hàng; (b) `demo-reset.sh` / `cloud-reset.sh` also clear `core.customer` (today customers stay after a reset).
 - A hóa đơn removed with "Bỏ" cannot be brought back on the screen.
-- **Open question (user, 23/12): can it work without AI reading the photos?** Nothing decided, nothing built. Answer given:
+- **Photo reading cost: ON HOLD, waiting for the client (user, 23/12).** The user first asks whether the client accepts the cost; do not build or test before that.
+  Direction if yes, nothing built or tested: sổ thu: **gpt-6.2-sol**, twice. Hóa đơn: **gpt-6-luna** first, checked by code against the
+  sổ thu; only those that do not match are read again by gpt-6.2-sol, then the trưởng cửa hàng. Overnight batch. 17,000 photos a month: about $43–66 for reading if
+  10–30% are read again (a guess), $53–81 with the app online; the strong model for everything would be ~$137. Details, fallback and rejected ideas (own machine, DeepSeek): the plan, "Cheaper reading".
+  **Tell the client (user, 23/12):** AI reading about **$100 a month** for 22 branches at ~17,000 photos, more or less with the number and quality of the photos; running
+  the app is separate ($10–15, not checked again). Confirmed after a trial, not a fixed price. $100 is the estimate ($43–66) plus room: it is reached at
+  about 60% second reads, or about 25,000 photos at 30–40%. It only holds with the two-model way (today's code: about $270).
+  **Ask the client:** is that cost OK; sổ thu pages and hóa đơn a day; is seeing the old photo enough; may photos go to an AI company abroad.
+  - *Yes* → about 3 days of real photos of one branch (same-day sổ thu + all hóa đơn) → trial script → detailed plan → build.
+  - *Too expensive, seeing the photo is enough* → link photos by the printed hóa đơn number: about $30–35 a month in total, not tested.
+  - *No AI cost at all* → typing in the app (next point).
+- **Other ways without AI reading (answer given 23/12)**, kept in case the client refuses the cost:
   1. *Typing in the app* (suggested if no AI): staff enter plate, phone, job and amount per payment and attach the hóa đơn photo as proof. No reading cost,
      right item names. Tables, customers and the review page stay; to build: an entry form and photo upload.
   2. *Excel upload*: no reading cost, but wrong columns are easy and photos are hard to attach.
   3. *Ordinary OCR*: usually weak on handwriting; **not tried** on our photos.
-  4. *AI (built)*: about $250 a month for 22 branches × 25 photos a day, about $130 with the overnight batch (not built).
+  4. *AI as built today* (strong model for everything): about $250 a month for 22 branches × 25 photos a day, about $130 with the overnight batch (not built).
   A mix is possible: some branches type, the others send photos.
   **Ask the client:** can the person taking the money type it on a phone **instead of** the paper book? Doing both would likely be skipped.
-  Not yet in `docs/meeting-questions.md` (offered to the user, no answer yet). The answer decides whether to spend more on the AI path (batch, HEIC).
+  Not yet in `docs/meeting-questions.md` (offered to the user, no answer yet).
 
 00000. **User: `node scripts/rehearse.mjs --run`** before the demo: resets, imports the 21/12 file, checks the script's numbers, resets again.
 0001. **Người dùng is built (22/12).** Migrated and logged in by the user. Committed and pushed.
