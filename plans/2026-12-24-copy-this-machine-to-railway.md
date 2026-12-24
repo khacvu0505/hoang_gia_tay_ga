@@ -1,6 +1,6 @@
 # The link shows the same data as this machine
 
-Status: **code built 24/12, not committed. The user pushes and runs it.** Tried against a stand-in for the hosted database only, never against a real one.
+Status: **committed (`f2e74f2`), live, and run by the user 24/12.** Checked from outside: login required, old demo passwords refused, database closed. Checked after a login: the same waiting lines, hóa đơn and pictures as on this machine.
 
 ## Goal (user, 24/12)
 
