@@ -1,6 +1,6 @@
 # Demo link without a login
 
-Status: **code built 24/12, not committed.** The user asked for the quickest version. Tests, lint, build and Chrome with faked answers pass. Not tried on Railway.
+Status: **done, live on Railway 24/12.** The user asked for the quickest version. Checked on the live link: straight in, 14 pages without an error, `?dev=true` shows the login page.
 
 ## Goal (user, 24/12)
 

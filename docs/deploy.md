@@ -45,7 +45,7 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
    | Scale → Region | Southeast Asia (Singapore), **1 replica**. Đổi cả ở service `Postgres` cho cùng chỗ |
 
 5. 🔴 **Deploy** các thay đổi đang chờ. Đổi biến xong Railway không tự deploy, phải bấm.
-6. 🔴 Service `app` → **Settings → Networking → Generate Domain**, cổng `3100`. Đây là **link gửi khách**.
+6. 🔴 Service `app` → **Settings → Networking → Generate Domain**, cổng `3100`. Đây là **link gửi khách**. Đổi tên cho dễ nhớ ở cùng chỗ (link cũ ngừng chạy ngay). Bản demo đang dùng: `https://hoang-gia-admin.up.railway.app`.
 7. 🟢 Mở link: phải thấy trang đăng nhập. Log build phải ghi Node 24; nếu là bản khác thì báo dev *(chưa rõ Railway có đọc `engines` không)*.
 
 ## 3. Nạp dữ liệu mẫu

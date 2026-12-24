@@ -1,6 +1,6 @@
 # One link the client can open any time
 
-Status: **done and online since 24/12: https://api-production-11a3e968.up.railway.app. Sample data loaded, numbers as expected.** Login with both accounts not confirmed yet.
+Status: **done and online since 24/12: https://hoang-gia-admin.up.railway.app. Sample data loaded, numbers as expected.** Login with both accounts not confirmed yet.
 
 ## Goal
 
