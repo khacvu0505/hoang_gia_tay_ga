@@ -49,7 +49,7 @@ function reset() {
   const r = spawnSync(RESET, ['--yes'], { stdio: 'inherit', env: { ...process.env, API_URL: API } });
   if (r.status !== 0) throw new Error('demo-reset.sh không chạy xong.');
 }
-const waiting = async () => (await get('/errors/counts')).attendance ?? 0;
+const waiting = async () => (await get('/errors/counts')).rows ?? 0;
 
 try {
   if (!process.argv.includes('--run')) await login();

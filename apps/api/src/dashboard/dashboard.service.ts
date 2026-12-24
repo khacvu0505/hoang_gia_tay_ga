@@ -38,6 +38,23 @@ export type DayRow = {
   avgLateMin: number | null;
 };
 
+export type StaffDayRow = { date: string; status: string; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
+const MART = { attendance: Prisma.sql`mart.daily_attendance`, branch: Prisma.sql`mart.daily_branch` };
+/**
+ * The days of one person, newest first. No punch while the branch has not sent its file = "no_data": nobody knows if they came.
+ * People and totals of a day leave such a branch out for the same reason. A punch made at another branch still counts. `src`: fixed rows in the tests.
+ */
+export const staffDaysSql = (staffId: number, from: string, to: string, src = MART) => Prisma.sql`
+  SELECT to_char(a.date, 'YYYY-MM-DD') AS date,
+         CASE WHEN a.status::text = 'absent' AND d.source_status = 'missing' THEN 'no_data' ELSE a.status::text END AS status,
+         to_char(a.first_in AT TIME ZONE ${TZ}, 'HH24:MI') AS "firstIn",
+         to_char(a.last_out AT TIME ZONE ${TZ}, 'HH24:MI') AS "lastOut",
+         a.late_min AS "lateMin", a.early_min AS "earlyMin", a.missing_out AS "missingOut"
+  FROM ${src.attendance} a
+  LEFT JOIN ${src.branch} d ON d.date = a.date AND d.branch_id = a.branch_id
+  WHERE a.staff_id = ${staffId} AND a.date BETWEEN ${from}::date AND ${to}::date
+  ORDER BY a.date DESC`;
+
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
@@ -199,16 +216,6 @@ export class DashboardService {
     if (!found) throw new BadRequestException(`No staff with id ${staffId}.`);
     const { now, next } = branchOn(found, localDate(new Date()));
     const staff = { id: found.id, code: found.code, name: found.name, branch: now, next };
-    const days = await this.prisma.$queryRaw<
-      { date: string; status: string; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean }[]
-    >`
-      SELECT to_char(date, 'YYYY-MM-DD') AS date, status::text AS status,
-             to_char(first_in AT TIME ZONE ${TZ}, 'HH24:MI') AS "firstIn",
-             to_char(last_out AT TIME ZONE ${TZ}, 'HH24:MI') AS "lastOut",
-             late_min AS "lateMin", early_min AS "earlyMin", missing_out AS "missingOut"
-      FROM mart.daily_attendance
-      WHERE staff_id = ${staffId} AND date BETWEEN ${from}::date AND ${to}::date
-      ORDER BY date DESC`;
-    return { staff, days };
+    return { staff, days: await this.prisma.$queryRaw<StaffDayRow[]>(staffDaysSql(staffId, from, to)) };
   }
 }

@@ -4,7 +4,7 @@ import { DashboardService } from '../dashboard/dashboard.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { LogService } from '../log/log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { DayRow } from '../sales/sales.sql.js';
+import { type DayRow, onlyWaits } from '../sales/sales.sql.js';
 import { SalesService } from '../sales/sales.service.js';
 import { type MorningInput, morningText } from './morning.js';
 import { DEFAULTS, dueTimes, vnDay, type Settings } from './schedule.js';
@@ -187,9 +187,9 @@ export class ReportsService {
   /** The same comparison as "Tháng" on Kinh doanh, up to the newest day that is over. */
   private async monthOf(lastDate: string, days: DayRow[], all: { code: string; name: string }[]): Promise<MorningInput['sales']> {
     const month = (await this.sales.compare(lastDate)).find((p) => p.key === 'month')!;
-    // A page whose lines all still wait is not known yet, the same as no page.
-    const known = new Set(days.filter((r) => r.date === lastDate && (r.visits > 0 || r.waiting === 0)).map((r) => r.code));
+    const rows = new Map(days.filter((r) => r.date === lastDate).map((r) => [r.code, r]));
+    const waits = (code: string) => rows.has(code) && onlyWaits(rows.get(code)!);
     const names = new Map(all.map((b) => [b.code, b.name]));
-    return { ...month, noPage: all.filter((b) => !known.has(b.code)).length, branches: month.branches.map((b) => ({ ...b, name: names.get(b.code) ?? b.code })) };
+    return { ...month, noBook: all.filter((b) => !rows.has(b.code)).map((b) => b.name), waits: all.filter((b) => waits(b.code)).map((b) => b.name), branches: month.branches.map((b) => ({ ...b, name: names.get(b.code) ?? b.code })) };
   }
 }

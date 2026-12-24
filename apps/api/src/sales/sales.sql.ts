@@ -6,17 +6,27 @@ import { barsOf, type Period, type PeriodKey } from './periods.js';
 export type Sources = { page: Prisma.Sql; line: Prisma.Sql; branch: Prisma.Sql };
 export const TABLES: Sources = { page: Prisma.sql`core.ledger_page`, line: Prisma.sql`core.ledger_line`, branch: Prisma.sql`core.branch` };
 
-/** One row = this branch has a sổ thu page for this day. No row = "Chưa có sổ thu". */
+/** One row = this branch has a sổ thu page for this day. No row = "Chưa có sổ thu", also when every line of its pages was removed (`hasBook`). */
 export type DayRow = {
   date: string;
   code: string;
   revenue: number; // confirmed lines
   visits: number;
   waiting: number; // money on lines that still wait in Duyệt sổ thu
+  drafts: number; // those lines; also the ones without an amount that could be read
   sample: boolean; // at least one page without a photo: loaded as sample data
 };
 
+/** Every line still waits: there is a sổ thu, but no revenue to speak of yet. */
+export const onlyWaits = (r: Pick<DayRow, 'visits' | 'drafts'>) => r.visits === 0 && r.drafts > 0;
+
 const money = Prisma.sql`COALESCE(l.cash, 0) + COALESCE(l.transfer, 0)`;
+
+/**
+ * For HAVING, over pages left-joined to their lines. A page whose lines were ALL removed was a mistake (sent twice, wrong day), so it says nothing about the day.
+ * A page without any line stays: nobody came that day.
+ */
+export const hasBook = Prisma.sql`bool_or(l.status::text IS DISTINCT FROM 'removed')`;
 
 /**
  * The newest day that is over and has counted money: photos come at the end of the day, so today is never complete.
@@ -41,12 +51,14 @@ const rowsSql = (when: Prisma.Sql, src: Sources) => Prisma.sql`
          COALESCE(sum(${money}) FILTER (WHERE l.status::text = 'confirmed'), 0)::float8 AS revenue,
          (count(l.id) FILTER (WHERE l.status::text = 'confirmed'))::int AS visits,
          COALESCE(sum(${money}) FILTER (WHERE l.status::text = 'draft'), 0)::float8 AS waiting,
+         (count(l.id) FILTER (WHERE l.status::text = 'draft'))::int AS drafts,
          bool_or(p.photo_id IS NULL) AS sample
   FROM ${src.page} p
   JOIN ${src.branch} b ON b.id = p.branch_id
   LEFT JOIN ${src.line} l ON l.page_id = p.id
   WHERE ${when}
   GROUP BY p.date, b.code
+  HAVING ${hasBook}
   ORDER BY p.date, b.code`;
 
 /** Everything that waits, whatever its day: a page whose day could not be read belongs to no day at all. */
@@ -81,7 +93,7 @@ export const compareSql = (periods: Period[], src: Sources = TABLES) => {
     FROM ${src.page} p LEFT JOIN ${src.line} l ON l.page_id = p.id
     WHERE p.date BETWEEN ${all[0]}::date AND ${all.at(-1)}::date
     GROUP BY p.branch_id, p.date
-    HAVING count(*) FILTER (WHERE l.status::text = 'confirmed') > 0 OR count(*) FILTER (WHERE l.status::text = 'draft') = 0
+    HAVING count(*) FILTER (WHERE l.status::text = 'confirmed') > 0 OR (count(*) FILTER (WHERE l.status::text = 'draft') = 0 AND ${hasBook})
   ), pair AS (
     SELECT s.key, s.bar, s.no, d.branch_id, max(d.money) FILTER (WHERE s.now) AS now, max(d.money) FILTER (WHERE NOT s.now) AS before
     FROM side s JOIN day d ON d.date = s.date

@@ -54,9 +54,9 @@ describe.skipIf(!prisma)('one branch (read-only)', () => {
   };
   it('its days only; a day total is marked, waiting money is not revenue', async () => {
     expect(await prisma!.$queryRaw<BranchDayRow[]>(branchDaysSql(1, '2026-11-01', '2026-12-22', src))).toEqual([
-      { date: '2026-11-30', code: 'CN01', revenue: 100, visits: 1, waiting: 0, sample: true, whole: true },
-      { date: '2026-12-01', code: 'CN01', revenue: 70, visits: 1, waiting: 0, sample: false, whole: false },
-      { date: '2026-12-02', code: 'CN01', revenue: 0, visits: 0, waiting: 70, sample: false, whole: false },
+      { date: '2026-11-30', code: 'CN01', revenue: 100, visits: 1, waiting: 0, drafts: 0, sample: true, whole: true },
+      { date: '2026-12-01', code: 'CN01', revenue: 70, visits: 1, waiting: 0, drafts: 0, sample: false, whole: false },
+      { date: '2026-12-02', code: 'CN01', revenue: 0, visits: 0, waiting: 70, drafts: 1, sample: false, whole: false },
     ]);
   });
   it('its months, up to the newest day that is over', async () => {

@@ -20,7 +20,7 @@ import { Money, Story } from '../sales/MonthPanel';
 import { behindBranches, branchMonth, money, paceOn, pct1, vndExact } from '../sales/sales';
 import { useDataMonthTargets } from '../sales/kpiTargets';
 import { useSales } from '../sales/useSales';
-import { dm, monthView, weekday, weekdayIn } from '../sales/view';
+import { bookGaps, dm, gapsShort, monthView, weekday, weekdayIn } from '../sales/view';
 
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
 
@@ -56,13 +56,13 @@ export function OverviewPage() {
   const failed = err && <Alert type="error" showIcon title={`Không tải được chấm công: ${err}`} />;
   if (!salesReady || !dayReady) return <Loading />;
 
-  const noBook = view?.noBook ?? [];
+  const { noBook, waits } = view ?? { noBook: [], waits: [] };
+  const names = (a: typeof noBook, b: typeof noBook) => (sales.lastDate ? bookGaps(a.map((m) => m.name), b.map((m) => m.name), sales.lastDate) : []);
   // Sales items go after the attendance ones. First what is missing: without a sổ thu a branch only looks slow.
   const attention: Attention[] = [
     ...(day ? buildAttention(day) : []),
-    ...(noBook.length
-      ? [{ key: 'sales-no-book', tag: 'Thiếu sổ thu', text: `${noBook.length} chi nhánh chưa có sổ thu ngày ${dm(sales.lastDate!)}: ${noBook.map((m) => m.code).join(', ')}`, open: () => go('sales') }]
-      : []),
+    ...names(noBook, []).map((text) => ({ key: 'sales-no-book', tag: 'Thiếu sổ thu', text, open: () => go('sales') })),
+    ...names([], waits).map((text) => ({ key: 'sales-waits', tag: 'Chờ duyệt', text, open: () => go('ledger') })),
     ...(month && sales.lastDate ? behindBranches(month) : []).map((m) => ({
       key: `sales-${m.code}`,
       tag: 'Chậm KPI',
@@ -117,7 +117,7 @@ export function OverviewPage() {
             {meta && `Ngày mới nhất ${fmt(meta.lastDate)}${closed > 0 ? `, ${closed} chi nhánh nghỉ` : ''}${day?.lastUpload ? `, nhập lúc ${dayjs(day.lastUpload).format('HH:mm DD/MM')}` : ''}. `}
             <a onClick={() => go('upload')}>Nhập chấm công</a>
           </Source>
-          <Source name="Sổ thu" ok={month !== null && noBook.length === 0} state={!month ? 'chưa có' : noBook.length === 0 ? `đủ ${month.length} chi nhánh` : `thiếu ${noBook.length}/${month.length} chi nhánh`}>
+          <Source name="Sổ thu" ok={month !== null && noBook.length + waits.length === 0} state={!month ? 'chưa có' : (gapsShort(noBook.length, waits.length) ?? `đủ ${month.length} chi nhánh`)}>
             {sales.lastDate && `Ngày mới nhất ${fmt(sales.lastDate)}${sales.sample ? ', có số liệu mẫu' : ''}. `}
             {sales.waiting.lines > 0 && <a onClick={() => go('ledger')}>{sales.waiting.lines} dòng chờ duyệt</a>}
           </Source>
@@ -134,6 +134,7 @@ function SalesPanel({ view, compare, codes, date, sample }: { view: NonNullable<
   const month = dayjs(date).month() + 1;
   const k = useCountUp();
   const share = view.revenue / (view.target || 1);
+  const lacking = view.noBook.length + view.waits.length;
   const phone = window.innerWidth < 768;
   return (
     <section className="hg-panel">
@@ -163,7 +164,7 @@ function SalesPanel({ view, compare, codes, date, sample }: { view: NonNullable<
             {weekday(date)} {dm(date)}
           </p>
           <span className="hg-n">{view.perDay.at(-1) == null ? '–' : <Money v={view.perDay.at(-1)!} />}</span>
-          {view.noBook.length > 0 && <p className="hg-lb">mới có {codes.length - view.noBook.length}/{codes.length} chi nhánh</p>}
+          {lacking > 0 && <p className="hg-lb">mới có {codes.length - lacking}/{codes.length} chi nhánh</p>}
         </div>
       </div>
       <MonthWave values={view.perDay} days={view.inMonth} month={month} need={view.lack ? view.need : null} size={phone ? { height: 150, top: 34 } : { height: 140, top: 28 }} label={`Doanh thu từng ngày trong tháng ${month}. Dùng phím mũi tên để xem từng ngày.`} />

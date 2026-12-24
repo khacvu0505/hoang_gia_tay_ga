@@ -74,13 +74,13 @@ Chưa ghi gì. Thêm --save để chạy.`);
 
 // ---------- the saves ----------
 await part('1. Mã chưa nhận ra: NV900 là của NV001', async () => {
-  const before = (await get('/errors/counts')).attendance;
+  const before = (await get('/errors/counts')).rows;
   const { retry } = await ok('POST', '/catalog/aliases', { kind: 'staff', code: 'NV900', targetId: nv001.id });
   console.log(`    nhận ${retry.fixed}, trùng ${retry.duplicates}, còn lỗi khác ${retry.stillBad}`);
   check(`đã xét đủ ${nv900.rows} dòng đang chờ`, retry.fixed + retry.duplicates + retry.stillBad === nv900.rows, retry);
   check('có dòng được nhận', retry.fixed > 0, retry);
   check('đã tính lại chấm công', Boolean(retry.summary) && !('error' in retry.summary), retry.summary);
-  const after = (await get('/errors/counts')).attendance;
+  const after = (await get('/errors/counts')).rows;
   const left = before - retry.fixed - retry.duplicates; // a punch we already have is set aside by itself
   check(`số lỗi giảm đúng: ${before} → ${left}`, after === left, after);
   check('NV900 không còn trong danh sách mã lạ', !(await get('/errors/questions')).codes.some((u) => u.code === 'NV900'));

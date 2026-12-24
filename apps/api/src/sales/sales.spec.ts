@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { branchDaysSql } from './branch.sql.js';
 import { barsOf, isDay, periodsTo } from './periods.js';
 import { byBranch, SalesService, vnToday } from './sales.service.js';
 import { type CompareRow, compareSql, type DayRow, daysSql, earlierSql, lastDaySql, type Sources, waitingSql } from './sales.sql.js';
@@ -71,9 +72,9 @@ describe.skipIf(!prisma)('doanh thu per day (read-only)', () => {
   });
   it('one row per branch and day with a page: confirmed is revenue, draft waits, removed is nothing', async () => {
     expect(await prisma!.$queryRaw<DayRow[]>(daysSql('2026-12-22', src))).toEqual([
-      { date: '2026-12-20', code: 'CN02', revenue: 0, visits: 0, waiting: 0, sample: false },
-      { date: '2026-12-21', code: 'CN01', revenue: 170_000, visits: 2, waiting: 30_000, sample: true },
-      { date: '2026-12-22', code: 'CN02', revenue: 0, visits: 0, waiting: 400_000, sample: false },
+      { date: '2026-12-20', code: 'CN02', revenue: 0, visits: 0, waiting: 0, drafts: 0, sample: false },
+      { date: '2026-12-21', code: 'CN01', revenue: 170_000, visits: 2, waiting: 30_000, drafts: 1, sample: true },
+      { date: '2026-12-22', code: 'CN02', revenue: 0, visits: 0, waiting: 400_000, drafts: 1, sample: false },
     ]);
   });
   it('the four weeks before the month come apart from it', async () => {
@@ -99,6 +100,20 @@ describe.skipIf(!prisma)('doanh thu per day (read-only)', () => {
       { code: 'CN01', total: 620, days: 2, now: 120, before: 80, matched: 1, bars: [[120, 80], [0, 0], [0, 0]] },
       { code: 'CN02', total: 40, days: 1, now: 0, before: 0, matched: 0, bars: [[0, 0], [0, 0], [0, 0]] },
     ]);
+  });
+  it('a page whose lines were all removed is no sổ thu: no day of 0 đ, and nothing to compare with', async () => {
+    // CN01: the 22nd only has a removed page, the 21st a removed page next to a good one, the 19th is a normal day.
+    const own: Sources = {
+      branch: src.branch,
+      page: Prisma.sql`(SELECT * FROM (VALUES (1, 1, '2026-12-22'::date, 11), (2, 1, '2026-12-21', 12), (3, 1, '2026-12-21', 13), (4, 1, '2026-12-19', 14)) x(id, branch_id, date, photo_id))`,
+      line: Prisma.sql`(SELECT * FROM (VALUES (1, 1, 'removed', 900, NULL::int, NULL::text), (2, 1, 'removed', 50, NULL, NULL), (3, 2, 'removed', 700, NULL, NULL), (4, 3, 'confirmed', 700, NULL, NULL), (5, 4, 'confirmed', 80, NULL, NULL)) x(id, page_id, status, cash, transfer, work))`,
+    };
+    const seen = (rows: { date: string; revenue: number }[]) => rows.map((d) => [d.date, d.revenue]);
+    const days = [['2026-12-19', 80], ['2026-12-21', 700]];
+    expect(seen(await prisma!.$queryRaw<DayRow[]>(daysSql('2026-12-22', own)))).toEqual(days);
+    expect(seen(await prisma!.$queryRaw<DayRow[]>(branchDaysSql(1, '2026-12-01', '2026-12-22', own)))).toEqual(days);
+    const [cn01] = byBranch((await prisma!.$queryRaw<CompareRow[]>(compareSql(periodsTo('2026-12-22'), own))).filter((r) => r.key === 'days3'), 3);
+    expect(cn01).toMatchObject({ total: 700, days: 1, now: 0, before: 0, matched: 0 }); // the 22nd is not 0 against the 80 of the 19th
   });
   it('the real tables answer', async () => {
     const periods = await new SalesService(prisma!).compare('2026-12-22');

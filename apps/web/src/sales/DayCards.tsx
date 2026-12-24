@@ -4,10 +4,9 @@ import { Change } from '../look/Look';
 import { useTween, useWidth } from '../look/motion';
 import { Money } from './MonthPanel';
 import { vndExact, type BranchMonth } from './sales';
-import { dm, weekdayIn, type MonthView } from './view';
+import { bookGaps, dm, weekdayIn, type MonthView } from './view';
 
 const vn = (n: number) => Math.round(n).toLocaleString('vi-VN');
-const names = (l: BranchMonth[]) => (l.length <= 3 ? l.map((s) => s.code).join(', ') : `${l.length} chi nhánh`);
 /** Today in Vietnam, whatever the computer is set to. */
 const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
@@ -17,6 +16,7 @@ export function DayCards({ view, shops, date, onSlow }: { view: MonthView; shops
   const n = useTween({ v: [day ?? 0, visits ?? 0, view.behind + view.near] });
   const known = view.visits.filter((v): v is number => v !== null);
   const isYesterday = dayjs(date).add(1, 'day').format('YYYY-MM-DD') === vnToday();
+  const gaps = bookGaps(view.noBook.map((s) => s.name), view.waits.map((s) => s.name), date);
   const waiting = shops.reduce((a, s) => a + s.waitingDay, 0);
   return (
     <div className="hg-cards">
@@ -36,13 +36,13 @@ export function DayCards({ view, shops, date, onSlow }: { view: MonthView; shops
                 <br />
               </>
             )}
-            {view.noBook.length ? `${names(view.noBook)} chưa có sổ thu.` : 'Đã đủ sổ thu.'}
-            {waiting > 0 && (
+            {!gaps.length && (
               <>
+                Đã đủ sổ thu.
                 <br />
-                Chờ duyệt thêm {(waiting / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr.
               </>
             )}
+            {waiting > 0 && <>Chờ duyệt thêm {(waiting / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr.</>}
           </p>
         </div>
         <div>
@@ -51,6 +51,16 @@ export function DayCards({ view, shops, date, onSlow }: { view: MonthView; shops
           </p>
           <FiveWeeks weeks={view.weeks} />
         </div>
+        {gaps.length > 0 && (
+          // Over the whole width: beside the columns the names would squeeze them.
+          <p className="hg-lb" style={{ gridColumn: '1 / -1' }}>
+            {gaps.map((g) => (
+              <span key={g} style={{ display: 'block' }}>
+                {g}.
+              </span>
+            ))}
+          </p>
+        )}
       </div>
       <div className="hg-card">
         <p className="hg-lb">Số lượt khách {isYesterday ? 'hôm qua' : dm(date)}</p>
@@ -73,6 +83,7 @@ export function DayCards({ view, shops, date, onSlow }: { view: MonthView; shops
   );
 }
 
+const weekValue = (w: MonthView['weeks'][number]) => (w.value !== null ? vndExact(w.value) : w.waits ? 'chờ duyệt' : 'chưa có sổ thu');
 /** Five columns, the last one is the day itself. */
 function FiveWeeks({ weeks }: { weeks: MonthView['weeks'] }) {
   const [ref, W] = useWidth<HTMLDivElement>();
@@ -83,14 +94,14 @@ function FiveWeeks({ weeks }: { weeks: MonthView['weeks'] }) {
   return (
     <div ref={ref} className="hg-plot" style={{ height: 88 }}>
       {W > 0 && (
-        <svg height="88" role="img" aria-label={weeks.map((w) => `${dm(w.date)}: ${w.value === null ? 'chưa có sổ thu' : vndExact(w.value)}`).join(', ')}>
+        <svg height="88" role="img" aria-label={weeks.map((w) => `${dm(w.date)}: ${weekValue(w)}`).join(', ')}>
           {weeks.map((w, i) => {
             const h = (58 * t.v[i]!) / top;
             const x = s * (i + 0.5);
             const last = i === weeks.length - 1;
             return (
               <g key={i}>
-                <title>{`${dm(w.date)}: ${w.value === null ? 'chưa có sổ thu' : vndExact(w.value)}`}</title>
+                <title>{`${dm(w.date)}: ${weekValue(w)}`}</title>
                 <rect className="gw" style={{ '--i': i * 2 } as React.CSSProperties} rx="2" x={x - bw / 2} width={bw} y={66 - h} height={h} fill={`var(--${last ? 'col' : 'old'})`} />
                 <text className={last ? 'hot late' : 'late'} x={x} y="83" textAnchor="middle">
                   {w.value === null ? '–' : dm(w.date)}

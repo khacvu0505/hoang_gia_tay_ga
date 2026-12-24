@@ -57,7 +57,7 @@ Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm c
 | --- | --- |
 | Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; nhóm **Xem** (Tổng quan, Chấm công, Kinh doanh, Khách hàng), nhóm **Làm mỗi ngày** (Nhập chấm công có số **38** = số câu cần trả lời, Duyệt sổ thu), và **Thiết lập** đóng sẵn, bấm mới mở (Người dùng, Chi nhánh, nhân sự, Kết nối phần mềm, Quy tắc chấm công, Lịch nghỉ chi nhánh, Chỉ tiêu KPI, Thông báo; kế toán chỉ thấy Chi nhánh, nhân sự và Lịch nghỉ chi nhánh); Kinh doanh, Khách hàng và Chỉ tiêu KPI có trang (số mẫu, ghi rõ trong trang); ô **Tìm kiếm** nằm trên cùng, tên tài khoản và nút sáng/tối nằm dưới cùng; thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**) |
 | **Số liệu đã về đủ chưa** (cạnh Cần chú ý) | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Sổ thu, hóa đơn: **⚠ Thiếu 1/22 chi nhánh** (CN01; chưa đọc bộ A thì là 2/22), "có số liệu mẫu" |
-| Cần chú ý | 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý; chi nhánh chưa có sổ thu hôm qua; chi nhánh chậm KPI (CN10) |
+| Cần chú ý | 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý; chi nhánh chưa có sổ thu hôm qua, chi nhánh có sổ nhưng còn chờ duyệt (ghi rõ tên); chi nhánh chậm KPI (CN10) |
 | Khối **Đi làm** | **146 / 152 người**, mỗi vạch là một người: 6 vắng, 10 trễ, 136 đúng giờ. Bấm vào chữ là ra danh sách |
 | Khối **Doanh thu tháng** (trên cùng) | Doanh thu tháng, % KPI, đường doanh thu từng ngày; nét đứt là mức cần đạt mỗi ngày còn lại; ghi "có số liệu mẫu" |
 

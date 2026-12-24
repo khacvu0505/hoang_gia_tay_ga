@@ -62,7 +62,7 @@ function setup(o: { enabled?: boolean; people?: string[]; fail?: Record<string, 
         : [],
   };
   const sales = {
-    days: async () => ({ lastDate: '2026-12-21', days: [{ date: '2026-12-21', code: 'CN01', visits: 3, waiting: 0 }, { date: '2026-12-21', code: 'CN02', visits: 0, waiting: 5e6 }], earlier: [], waiting: { lines: 0, money: 0 } }),
+    days: async () => ({ lastDate: '2026-12-21', days: [{ date: '2026-12-21', code: 'CN01', visits: 3, waiting: 0, drafts: 0 }, { date: '2026-12-21', code: 'CN02', visits: 0, waiting: 0, drafts: 2 }], earlier: [], waiting: { lines: 0, money: 0 } }),
     compare: async () => ['days7', 'month'].map((key) => ({ key, from: '2026-12-01', to: '2026-12-21', beforeFrom: '2026-11-01', beforeTo: '2026-11-21', bars: [], branches: [{ code: 'CN01', total: key === 'month' ? data.money : 1, days: 21, now: data.money, before: 80e6, matched: 21, bars: [] }] })),
   };
   const zalo = {
@@ -112,7 +112,7 @@ CHI NHÁNH CHƯA GỬI CHẤM CÔNG (1)
 KINH DOANH 01–21/12
 Thu 100 tr
 Tăng 25,0% so với 01–21/11 (80 tr)
-1 chi nhánh chưa có sổ thu ngày 21/12`);
+1 chi nhánh chờ duyệt sổ thu ngày 21/12: 2 Lê Lợi`);
     expect((await service.compose(at('11:59')))!.text).toContain('Sáng 22/12');
     expect((await service.compose(at('12:00')))!.text).toContain('Ngày 22/12');
   });

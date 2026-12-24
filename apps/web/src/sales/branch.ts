@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import { api } from '../api';
 import type { Bill } from '../ledger/ledger';
 import type { Bar, Period } from './compare';
-import { type BranchDaySales, daysUntil } from './sales';
+import { type BranchDaySales, daysUntil, onlyWaits } from './sales';
 
 /** `whole`: sample data with only a total for the day, so `visits` is not a number of customers. */
 export type BranchDay = BranchDaySales & { whole: boolean };
@@ -52,7 +52,7 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
 
 /** null money = not known: "no-book" there is no sổ thu, "waits" its lines are not approved yet. */
 export type DayLine = { date: string; state: 'ok' | 'no-book' | 'waits'; revenue: number | null; visits: number | null; waiting: number; before: number | null };
-const known = (d: BranchDay | undefined) => (!d || (d.visits === 0 && d.waiting > 0) ? null : d.revenue);
+const known = (d: BranchDay | undefined) => (!d || onlyWaits(d) ? null : d.revenue);
 
 /** Every day of the month up to `to`, the newest first, also those without a sổ thu. `before` = the same day number a month earlier. */
 export function dayLines(data: Pick<BranchMonthData, 'days' | 'before'>, to: string): DayLine[] {

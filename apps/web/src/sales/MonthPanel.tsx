@@ -7,7 +7,7 @@ import { useCountUp, useTween } from '../look/motion';
 import type { useCompare } from './compare';
 import { MonthBefore } from './MonthBefore';
 import { money, moneyParts, paceOn, paceStatus, pct1, vndExact } from './sales';
-import { againstLastWeek, dm, story, weekday, WEEKDAY_SHORT, type MonthView } from './view';
+import { againstLastWeek, dm, gapsShort, story, weekday, WEEKDAY_SHORT, type MonthView } from './view';
 
 /** Big number with a small unit. */
 export function Money({ v, unitOf }: { v: number; unitOf?: number }) {
@@ -48,21 +48,22 @@ export function MonthPanel({ view, compare, codes, date, brand, onSlow }: { view
       );
     }
     const v = view.perDay[i];
-    const missing = codes.filter((c) => view.known(c, day) === null).length;
+    const { noBook, waits } = view.gapsOn(day);
+    const gaps = gapsShort(noBook, waits);
     const week = againstLastWeek(codes, view.known, day);
     return (
       <>
         <div className="r">
           <b>
             {name}
-            {missing > 0 && !phone && `, thiếu ${missing} sổ thu`}
+            {gaps && !phone && `, ${gaps}`}
           </b>
           {week && <Change share={week.change} />}
         </div>
         <div className="r">
           <span>
             <i className="k" />
-            <b>{v === null ? 'chưa có sổ thu' : money(v)}</b>
+            <b>{v === null ? (waits ? 'chờ duyệt' : 'chưa có sổ thu') : money(v)}</b>
           </span>
           {week && (
             <span>
@@ -125,7 +126,7 @@ export function MonthPanel({ view, compare, codes, date, brand, onSlow }: { view
         month={month}
         need={view.lack ? view.need : null}
         size={phone ? { height: 206, top: 76 } : { height: 174, top: 38 }}
-        note={view.noBook.length ? `thiếu ${view.noBook.length} sổ thu` : undefined}
+        note={gapsShort(view.noBook.length, view.waits.length) ?? undefined}
         tip={tip}
         label={`Doanh thu từng ngày trong tháng ${month}. Dùng phím mũi tên để xem từng ngày.`}
       />

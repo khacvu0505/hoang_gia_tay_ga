@@ -1,6 +1,6 @@
 // The daily message for the chủ công ty, as plain text for Zalo: who is late and who is absent today, then the month so far next to the same days
 // of the month before. Read on a phone, so shops go by their address, the way the client calls them.
-import { address, change, money } from '../assistant/words.js';
+import { address, bookGaps, change, money } from '../assistant/words.js';
 import { addSides, changeOf, type Side } from '../sales/change.js';
 
 /** Zalo takes 2,000 characters. */
@@ -21,8 +21,8 @@ export type MorningInput = {
     absent: Person[]; // no punch so far; people of a shop that has not sent are not in here
     notSent: string[]; // shops
   } | null;
-  /** The month up to the newest day that is over. null: no sổ thu yet. */
-  sales: { from: string; to: string; beforeFrom: string; beforeTo: string; noPage: number; branches: (Side & { name: string })[] } | null;
+  /** The month up to the newest day that is over. null: no sổ thu yet. `noBook`, `waits`: shops without a sổ thu for that day, and those whose lines all wait. */
+  sales: { from: string; to: string; beforeFrom: string; beforeTo: string; noBook: string[]; waits: string[]; branches: (Side & { name: string })[] } | null;
   /** Address of the web, when it is online. */
   link?: string;
 };
@@ -51,7 +51,7 @@ function write({ today, morning, attendance: a, sales, link }: MorningInput, nam
 }
 
 /** Same numbers as the tab "Tháng" on Kinh doanh. */
-function salesText({ from, to, beforeFrom, beforeTo, noPage, branches }: NonNullable<MorningInput['sales']>): string {
+function salesText({ from, to, beforeFrom, beforeTo, noBook, waits, branches }: NonNullable<MorningInput['sales']>): string {
   const all = addSides(branches);
   const share = changeOf(all);
   const down = branches
@@ -69,7 +69,7 @@ function salesText({ from, to, beforeFrom, beforeTo, noPage, branches }: NonNull
           ...(all.matched < all.days ? [`So trên ${all.matched.toLocaleString('vi-VN')}/${all.days.toLocaleString('vi-VN')} ngày sổ có ở cả hai tháng`] : []),
           ...(down.length ? ['Giảm nhiều nhất:', ...down.map((b) => `• ${b.name}: ${change(b.share)}`)] : []),
         ]),
-    ...(noPage > 0 ? [`${noPage} chi nhánh chưa có sổ thu ngày ${dm(to)}`] : []),
+    ...bookGaps(noBook, waits, to),
   ].join('\n');
 }
 

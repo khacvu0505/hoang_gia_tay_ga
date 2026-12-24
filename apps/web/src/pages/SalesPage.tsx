@@ -125,7 +125,7 @@ function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, onOpe
       <MonthPanel view={view} compare={compare} codes={shops.map((s) => s.code)} date={date} brand={brand} onSlow={toTable} />
       <DayCards view={view} shops={shops} date={date} onSlow={toTable} />
       <CompareBlock data={compare} shops={shops} onOpen={onOpen} onPoint={setLit} />
-      <BranchTable shops={shops} known={view.known} date={date} brand={brand} brands={brands} lit={lit} onOpen={onOpen} head={table} />
+      <BranchTable shops={shops} date={date} brand={brand} brands={brands} lit={lit} onOpen={onOpen} head={table} />
     </Page>
   );
 }

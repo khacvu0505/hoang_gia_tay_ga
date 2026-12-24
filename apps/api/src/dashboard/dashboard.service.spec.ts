@@ -3,9 +3,10 @@
 // SEED_CHECK=1 also compares with packages/seed/out/expected.json (only valid on untouched seed data, rule 07:30).
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { branchOn, staffOn } from '../catalog/branch-on.js';
-import { DashboardService, fold } from './dashboard.service.js';
+import { DashboardService, fold, type StaffDayRow, staffDaysSql } from './dashboard.service.js';
 
 describe('fold', () => {
   it('drops Vietnamese accents and case', () => {
@@ -61,6 +62,14 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
     const [d] = await dash().days(day, day, undefined, brand);
     expect(d.present).toBe(all.filter((b) => b.name.split(' · ')[0] === brand && b.sourceStatus !== 'missing').reduce((a, b) => a + b.present, 0));
     expect(await dash().days(day, day, undefined, "x' OR 1=1")).toEqual([]);
+  });
+  it('one person: no punch while the branch has not sent its file is "no_data", not absent', async () => {
+    const attendance = Prisma.sql`(SELECT * FROM (VALUES (7, 1, '2026-12-18'::date, 'absent', NULL::timestamptz), (7, 1, '2026-12-19', 'absent', NULL), (7, 1, '2026-12-20', 'late', '2026-12-20 07:45+07')) x(staff_id, branch_id, date, status, first_in)
+      CROSS JOIN (SELECT NULL::timestamptz AS last_out, 0 AS late_min, 0 AS early_min, false AS missing_out) r)`;
+    // 18: the branch sent nothing · 19: it did, the person did not come · 20: only this person has a punch, made at another branch
+    const branch = Prisma.sql`(SELECT * FROM (VALUES (1, '2026-12-18'::date, 'missing'), (1, '2026-12-19', 'received'), (1, '2026-12-20', 'missing')) x(branch_id, date, source_status))`;
+    const rows = await prisma!.$queryRaw<StaffDayRow[]>(staffDaysSql(7, '2026-12-01', '2026-12-31', { attendance, branch }));
+    expect(rows.map((r) => [r.date, r.status, r.firstIn])).toEqual([['2026-12-20', 'late', '07:45'], ['2026-12-19', 'absent', null], ['2026-12-18', 'no_data', null]]);
   });
   it('every day: totals = sum of branches = people list', async () => {
     const days = await dash().days(meta!.firstDate, meta!.lastDate);

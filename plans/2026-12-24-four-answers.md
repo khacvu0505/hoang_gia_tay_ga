@@ -1,6 +1,6 @@
 # Four answers from the UX review: move ahead, take back a rule, name the other page, reopen a hóa đơn (24/12/2026)
 
-**Status:** approved by the user on 24/12 (answer A to all four questions of `2026-12-24-ux-review.md`). **Built 24/12, tests after each, not committed.** Results at the end.
+**Status:** approved by the user on 24/12 (answer A to all four questions of `2026-12-24-ux-review.md`). **Built 24/12, tests after each, committed (`120e575`).** Checked by reading 24/12 (`2026-12-24-correctness-check.md`); real saves tried by the user 24/12 on a copy of the DB (`scripts/try-saves-2.mjs`): right. Results at the end.
 
 No migration. How revenue and attendance are counted does not change.
 

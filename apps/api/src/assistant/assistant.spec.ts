@@ -15,7 +15,7 @@ const BRANCHES = [
   { id: 3, code: 'CN03', name: 'Nồi Tay Ga · 3 Đường C', staffCount: 2 },
 ];
 const DATE = '2026-12-22';
-const row = (code: string, revenue: number, visits = 5, waiting = 0) => ({ date: DATE, code, revenue, visits, waiting, sample: false });
+const row = (code: string, revenue: number, visits = 5, waiting = 0) => ({ date: DATE, code, revenue, visits, waiting, drafts: waiting ? 1 : 0, sample: false });
 /** `now` and `before` of the last day; the 7 days are given apart. */
 const week = (code: string, day: [number, number], w: { total: number; days: number; now: number; before: number; matched: number }) => ({ code, ...w, bars: [[0, 0], day] });
 const compared = [
@@ -45,9 +45,9 @@ const dashboard = {
 const facts = new Facts(sales, dashboard, { answers: async () => 7 } as unknown as ErrorsService);
 
 describe('facts', () => {
-  it('a day: against the same weekday, biggest drop first, a branch whose lines all wait counts as without sổ thu', async () => {
+  it('a day: against the same weekday, biggest drop first, a branch whose lines all wait is named apart, not as without sổ thu', async () => {
     const f = await facts.get('sales', { period: 'day', date: null, branch: null });
-    expect(f).toMatchObject({ period: 'thứ Ba 22/12/2026', revenue: '40 tr', visits: 10, comparison: { against: 'thứ Ba 15/12/2026', before: '40 tr', change: 'không đổi' }, branches_with_data: 2, branches_up: 1, branches_down: 1, no_ledger_on_last_day: { count: 1, branches: ['CN03'] } });
+    expect(f).toMatchObject({ period: 'thứ Ba 22/12/2026', revenue: '40 tr', visits: 10, comparison: { against: 'thứ Ba 15/12/2026', before: '40 tr', change: 'không đổi' }, branches_with_data: 2, branches_up: 1, branches_down: 1, no_ledger_on_last_day: { count: 0 }, ledger_waits_for_approval_on_last_day: { count: 1, branches: ['CN03'] } });
     expect(f.branches_from_biggest_drop_to_biggest_rise).toEqual([
       { code: 'CN01', name: BRANCHES[0].name, revenue: '10 tr', revenue_rank: 2, change: 'giảm 50,0%' },
       { code: 'CN02', name: BRANCHES[1].name, revenue: '30 tr', revenue_rank: 1, change: 'tăng 50,0%' },

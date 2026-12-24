@@ -4,7 +4,7 @@ import { type BranchBill, type BranchDay, branchQuery, dayLines, monthLines, typ
 import { branchSheets } from './branchFile';
 import { excelDay, toXlsx } from './xlsx';
 
-const day = (date: string, revenue: number, o: Partial<BranchDay> = {}): BranchDay => ({ date, code: 'CN01', revenue, visits: 2, waiting: 0, sample: false, whole: false, ...o });
+const day = (date: string, revenue: number, o: Partial<BranchDay> = {}): BranchDay => ({ date, code: 'CN01', revenue, visits: 2, waiting: 0, drafts: 0, sample: false, whole: false, ...o });
 const bar = { from: '2026-12-01', to: '2026-12-03', beforeFrom: '2025-12-01', beforeTo: '2025-12-03' };
 const row = (o: Partial<MonthRow> = {}): MonthRow => ({ month: '2026-12', bar, total: 300, days: 3, now: 300, before: 200, matched: 3, ...o });
 
@@ -16,7 +16,7 @@ describe('trang chi nhánh', () => {
     expect(readBranchLink('#/sales?branch=CN10&month=2026-13')).toEqual({ code: 'CN10', month: null });
   });
   it('every day is there, the newest first; a missing or waiting day is not a 0', () => {
-    const lines = dayLines({ days: [day('2026-03-29', 5, { whole: true, visits: 1 }), day('2026-03-30', 0, { visits: 0, waiting: 70 }), day('2026-03-31', 0, { visits: 0 })], before: [day('2026-02-28', 9), day('2026-02-03', 4)] }, '2026-03-31');
+    const lines = dayLines({ days: [day('2026-03-29', 5, { whole: true, visits: 1 }), day('2026-03-30', 0, { visits: 0, waiting: 70, drafts: 1 }), day('2026-03-31', 0, { visits: 0 })], before: [day('2026-02-28', 9), day('2026-02-03', 4)] }, '2026-03-31');
     expect(lines).toHaveLength(31);
     expect(lines.slice(0, 5).map((l) => [l.date.slice(8), l.state, l.revenue, l.visits, l.before])).toEqual([['31', 'ok', 0, 0, null], ['30', 'waits', null, null, null], ['29', 'ok', 5, null, null], ['28', 'no-book', null, null, 9], ['27', 'no-book', null, null, null]]);
     expect(lines.at(-3)!.before).toBe(4);

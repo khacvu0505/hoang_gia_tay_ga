@@ -3,7 +3,7 @@ import { MAX_TEXT, morningText, type MorningInput } from './morning.js';
 const person = (name: string, branch = 'Nồi Tay Ga · 222 Bình Long') => ({ name, branch });
 const late = (name: string, lateMin: number) => ({ ...person(name), firstIn: '07:58', lateMin });
 const shop = (name: string, now: number, before: number, over: object = {}) => ({ name: `Nồi Tay Ga · ${name}`, days: 23, matched: 23, total: now, now, before, ...over });
-const month = { from: '2026-12-01', to: '2026-12-23', beforeFrom: '2026-11-01', beforeTo: '2026-11-23', noPage: 0 };
+const month = { from: '2026-12-01', to: '2026-12-23', beforeFrom: '2026-11-01', beforeTo: '2026-11-23', noBook: [], waits: [] };
 const quiet: MorningInput = { today: '2026-12-24', morning: true, attendance: { staffTotal: 10, present: 10, late: [], absent: [], notSent: [] }, sales: null };
 const att = quiet.attendance!;
 
@@ -49,17 +49,21 @@ Xem chi tiết: https://example.com`);
   });
 
   it('too few days in the month before: the revenue without a percentage', () => {
-    const text = morningText({ ...quiet, sales: { ...month, noPage: 3, branches: [shop('A', 10e6, 9e6, { matched: 11, total: 50e6 })] } });
-    expect(text).toMatch(/Thu 50 tr\nChưa đủ sổ thu tháng trước để so sánh\.\n3 chi nhánh chưa có sổ thu ngày 23\/12$/);
+    const text = morningText({ ...quiet, sales: { ...month, noBook: ['Nồi Tay Ga · Số 1', 'Nồi Tay Ga · Số 2'], waits: [], branches: [shop('A', 10e6, 9e6, { matched: 11, total: 50e6 })] } });
+    expect(text).toMatch(/Thu 50 tr\nChưa đủ sổ thu tháng trước để so sánh\.\n2 chi nhánh chưa có sổ thu ngày 23\/12: Số 1, Số 2$/);
   });
 
+  it('shops without a sổ thu and shops that only wait are named, word for word as on Kinh doanh (view.test.ts)', () => {
+    const text = morningText({ ...quiet, sales: { ...month, noBook: [1, 2, 3, 4, 5, 6, 7].map((n) => `Nồi Tay Ga · Số ${n}`), waits: ['Nồi Tay Ga · Số 8'], branches: [] } });
+    expect(text.split('\n').slice(-2)).toEqual(['7 chi nhánh chưa có sổ thu ngày 23/12: Số 1, Số 2, Số 3, Số 4, Số 5 và 2 chi nhánh khác', '1 chi nhánh chờ duyệt sổ thu ngày 23/12: Số 8']);
+  });
   it('some days without a partner: says on how many it compares; equal is not a drop', () => {
     const text = morningText({ ...quiet, sales: { ...month, branches: [shop('A', 40e6, 40e6, { matched: 20, total: 50e6 })] } });
     expect(text).toMatch(/Thu 50 tr\nKhông đổi so với 01–23\/11 \(40 tr\)\nSo trên 20\/23 ngày sổ có ở cả hai tháng$/);
   });
 
   it('on the 2nd the month is one day', () => {
-    const text = morningText({ ...quiet, sales: { from: '2026-12-01', to: '2026-12-01', beforeFrom: '2026-11-01', beforeTo: '2026-11-01', noPage: 0, branches: [shop('A', 5e6, 4e6, { days: 1, matched: 1 })] } });
+    const text = morningText({ ...quiet, sales: { from: '2026-12-01', to: '2026-12-01', beforeFrom: '2026-11-01', beforeTo: '2026-11-01', noBook: [], waits: [], branches: [shop('A', 5e6, 4e6, { days: 1, matched: 1 })] } });
     expect(text).toContain('KINH DOANH 01/12\nThu 5 tr\nTăng 25,0% so với 01/11 (4 tr)');
   });
 

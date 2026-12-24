@@ -5,6 +5,7 @@ import { DashboardService } from '../dashboard/dashboard.service.js';
 import { ErrorsService } from '../errors/errors.service.js';
 import { addSides, changeOf, type Side } from '../sales/change.js';
 import { isDay, PERIODS, type PeriodKey } from '../sales/periods.js';
+import { onlyWaits } from '../sales/sales.sql.js';
 import { SalesService, vnToday } from '../sales/sales.service.js';
 import { type Chart, list } from './chart.js';
 import { addDays, address, change, day, money, oneDecimal, percent, range } from './words.js';
@@ -77,8 +78,9 @@ export class Facts {
     const key: PeriodKey = period === 'day' ? 'days7' : period;
     const [compared, rows] = await Promise.all([this.sales.compare(date), this.sales.day(date)]);
     const p = compared.find((x) => x.key === key)!;
-    // A page whose lines all still wait is not known yet, the same as no page.
-    const known = new Map(rows.filter((r) => r.visits > 0 || r.waiting === 0).map((r) => [r.code, r]));
+    // A page whose lines all still wait has no revenue yet: left out, and named apart from the branches without a sổ thu.
+    const known = new Map(rows.filter((r) => !onlyWaits(r)).map((r) => [r.code, r]));
+    const waits = rows.filter(onlyWaits).map((r) => r.code);
     const sides = new Map<string, Side>();
     if (period === 'day') {
       // The last column of the 7 days is this day next to the same weekday of the week before.
@@ -102,7 +104,8 @@ export class Facts {
     if (share === null) byChange.sort((x, y) => rank(x.b) - rank(y.b));
     else byChange.sort((x, y) => (x.share ?? Infinity) - (y.share ?? Infinity));
     const movers = (sign: number) => byChange.filter((x) => x.share !== null && Math.sign(Math.round(x.share * 1000)) === sign);
-    const noPage = branches.filter((b) => (!only || b.id === only.id) && !known.has(b.code)).map((b) => b.code);
+    const noPage = branches.filter((b) => (!only || b.id === only.id) && !known.has(b.code) && !waits.includes(b.code)).map((b) => b.code);
+    const waiting = branches.filter((b) => (!only || b.id === only.id) && waits.includes(b.code)).map((b) => b.code);
 
     const against = period === 'day' ? day(addDays(date, -7)) : range(p.beforeFrom, p.beforeTo);
     if (chart === 'biggest_drop' || chart === 'biggest_rise') {
@@ -147,6 +150,7 @@ export class Facts {
             })),
           }),
       no_ledger_on_last_day: { day: day(date), count: noPage.length, branches: noPage },
+      ledger_waits_for_approval_on_last_day: { day: day(date), count: waiting.length, branches: waiting },
     };
   }
 
@@ -205,13 +209,14 @@ export class Facts {
 
   private async missingData(branches: Branch[]): Promise<Fact> {
     const [s, meta, rows] = await Promise.all([this.sales.days(), this.dashboard.meta(), this.errors.answers()]);
-    const has = new Set(s.days.filter((r) => r.date === s.lastDate).map((r) => r.code));
+    const has = new Map(s.days.filter((r) => r.date === s.lastDate).map((r) => [r.code, r]));
     const noPage = branches.filter((b) => !has.has(b.code));
+    const waits = branches.filter((b) => has.has(b.code) && onlyWaits(has.get(b.code)!));
     const sent = meta ? await this.dashboard.branchDay(meta.lastDate) : [];
     const notSent = sent.filter((b) => b.sourceStatus === 'missing' && b.staffTotal > 0);
     const names = (list: { code: string; name: string }[]) => list.map((b) => ({ code: b.code, name: b.name }));
     return {
-      ledger: s.lastDate ? { newest_day: day(s.lastDate), branches_without_ledger: noPage.length, which: names(noPage) } : 'Chưa có sổ thu nào.',
+      ledger: s.lastDate ? { newest_day: day(s.lastDate), branches_without_ledger: noPage.length, which: names(noPage), branches_waiting_for_approval: waits.length, which_wait: names(waits) } : 'Chưa có sổ thu nào.',
       ledger_lines_waiting_for_approval: { lines: s.waiting.lines, money: money(s.waiting.money), note: 'Chưa tính vào doanh thu.' },
       attendance: meta ? { newest_day: day(meta.lastDate), branches_not_sent: notSent.length, which: names(notSent) } : 'Chưa có số liệu chấm công.',
       attendance_questions_waiting_for_an_answer: rows,

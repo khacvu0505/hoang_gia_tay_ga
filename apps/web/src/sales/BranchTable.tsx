@@ -2,7 +2,7 @@
 import type { RefObject } from 'react';
 import { BrandDot } from '../look/Look';
 import { FAR_BEHIND, money, moneyColumn, paceOn, pct1, type BranchMonth, type PaceStatus } from './sales';
-import { dm, type Known } from './view';
+import { dm } from './view';
 
 export const GROUPS: { status: PaceStatus; name: string }[] = [
   { status: 'behind', name: 'Chậm nhiều' },
@@ -12,7 +12,7 @@ export const GROUPS: { status: PaceStatus; name: string }[] = [
 const tick = (x: number, h: number) => `M${x - 1.75} 17l${h * 0.16} ${-h}h3.5l${-h * 0.16} ${h}z`;
 const LOOK = [[17, 'ink'], [12, 'ink2'], [7, 'old']] as const;
 
-export function BranchTable({ shops, known, date, brand, brands, lit, onOpen, head }: { shops: BranchMonth[]; known: Known; date: string; brand: string | null; brands: string[]; lit: string | null; onOpen: (code: string) => void; head: RefObject<HTMLHeadingElement | null> }) {
+export function BranchTable({ shops, date, brand, brands, lit, onOpen, head }: { shops: BranchMonth[]; date: string; brand: string | null; brands: string[]; lit: string | null; onOpen: (code: string) => void; head: RefObject<HTMLHeadingElement | null> }) {
   const slowFirst = [...shops].sort((a, b) => a.reached - b.reached);
   return (
     <section className="hg-tb">
@@ -63,7 +63,7 @@ export function BranchTable({ shops, known, date, brand, brands, lit, onOpen, he
                       <b>{s.name.split(' · ').at(-1)}</b>
                       <i>{s.code}</i>
                       <i className="br">{s.brand}</i>
-                      {s.revenueDay === null ? <i>chưa có sổ {dm(date)}</i> : known(s.code, date) === null && <i>chờ duyệt {dm(date)}</i>}
+                      {s.dayState !== 'ok' && <i>{s.dayState === 'waits' ? 'chờ duyệt' : 'chưa có sổ'} {dm(date)}</i>}
                     </button>
                   </td>
                   <td className="hg-n r up">{moneyColumn(s.revenueMonth)}</td>

@@ -3,11 +3,14 @@
 import dayjs from 'dayjs';
 
 export type SalesBranch = { code: string; name: string; brand: string };
-/** One row = the branch has a sổ thu page for that day; `waiting` = money on lines not approved yet. No row = no sổ thu. */
-export type BranchDaySales = { date: string; code: string; revenue: number; visits: number; waiting: number; sample: boolean };
+/** One row = the branch has a sổ thu page for that day; `waiting` = money on lines not approved yet, `drafts` = those lines. No row = no sổ thu. */
+export type BranchDaySales = { date: string; code: string; revenue: number; visits: number; waiting: number; drafts: number; sample: boolean };
+/** Every line still waits: there is a sổ thu, but no revenue to speak of yet. */
+export const onlyWaits = (d: Pick<BranchDaySales, 'visits' | 'drafts'>) => d.visits === 0 && d.drafts > 0;
 export type BranchMonth = SalesBranch & {
-  /** The day chosen; null = no sổ thu for it. */
+  /** The day chosen; null = not known, `dayState` says why. */
   revenueDay: number | null;
+  dayState: 'ok' | 'no-book' | 'waits';
   waitingDay: number;
   revenueMonth: number;
   visitsMonth: number;
@@ -117,7 +120,8 @@ export function branchMonth(
     const reached = revenueMonth / target;
     return {
       ...b,
-      revenueDay: day?.revenue ?? null,
+      revenueDay: !day || onlyWaits(day) ? null : day.revenue,
+      dayState: !day ? 'no-book' : onlyWaits(day) ? 'waits' : 'ok',
       waitingDay: day?.waiting ?? 0,
       revenueMonth,
       visitsMonth: mine.reduce((a, d) => a + d.visits, 0),
