@@ -19,6 +19,7 @@ import { branchMonth, money } from '../sales/sales';
 import { useSales } from '../sales/useSales';
 import { monthView, weekdayIn } from '../sales/view';
 import { BranchSalesPage } from './BranchSalesPage';
+import { DAY_FORMATS } from '../text';
 
 /** All branches, or one of them (`#/sales?branch=CN10&month=2026-11`). What was loaded, chosen and scrolled to is still there on the way back. */
 export function SalesPage() {
@@ -99,7 +100,7 @@ function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, onOpe
             <DatePicker
               aria-label="Xem đến hết ngày"
               allowClear={false}
-              format="DD/MM/YYYY"
+              format={DAY_FORMATS}
               value={dayjs(date)}
               presets={dayPresets({ firstDate: first, lastDate })}
               disabledDate={(d: Dayjs) => d.isBefore(first, 'day') || d.isAfter(lastDate, 'day')}

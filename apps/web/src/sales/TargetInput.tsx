@@ -1,6 +1,7 @@
 // One target in millions (tr) for the Chỉ tiêu KPI table.
 import { useState } from 'react';
 import { InputNumber } from 'antd';
+import { plainNumber } from '../text';
 
 const TR = 1_000_000;
 
@@ -20,6 +21,7 @@ export function TargetInput({ value, label, onSave }: { value: number; label: st
       onBlur={save}
       onPressEnter={save}
       decimalSeparator=","
+      parser={(t) => plainNumber(t ?? '') as unknown as number}
       aria-label={label}
       style={{ width: 110 }}
     />

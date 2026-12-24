@@ -12,7 +12,7 @@ import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { PhotoTrouble } from '../ledger/PhotoTrouble';
 import { UploadPhotos } from '../ledger/UploadPhotos';
 import { loadUploads, type Uploaded } from '../ledger/uploads';
-import { addressOf, foldSearch } from '../text';
+import { addressOf, foldSearch, DAY_FORMATS } from '../text';
 import { ledgerChanged } from '../todo';
 
 const fmt = (d: string | null) => (d ? dayjs(d).format('DD/MM/YYYY') : 'chưa rõ ngày');
@@ -404,7 +404,7 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                 <span>Ngày của trang:</span>
                 <DatePicker
                   aria-label="Ngày của trang sổ"
-                  format="DD/MM/YYYY"
+                  format={DAY_FORMATS}
                   allowClear={false}
                   disabled={busy}
                   value={page.date ? dayjs(page.date) : null}

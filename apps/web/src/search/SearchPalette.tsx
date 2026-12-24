@@ -103,7 +103,7 @@ export function SearchPalette({
   };
 
   return (
-    <Modal open={open} zIndex={1100} onCancel={onClose} footer={null} closable={false} width={560} destroyOnHidden styles={{ body: { padding: 0 } }}>
+    <Modal open={open} zIndex={1100} onCancel={onClose} footer={null} closable={false} mask={{ closable: true }} width={560} destroyOnHidden styles={{ body: { padding: 0 } }}>
       <Input
         ref={input}
         size="large"

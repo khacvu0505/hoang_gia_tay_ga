@@ -1,8 +1,9 @@
 // Thông báo: the owner sets the hours and the receivers; the server sends the daily message by itself.
 // Every change is saved at once, so there is no "Lưu" to forget.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Card, Divider, Modal, Radio, Space, Switch, Tag, TimePicker, Typography } from 'antd';
+import { Alert, App, Button, Card, Divider, Modal, Radio, Space, Switch, Tag, Typography } from 'antd';
 import { Loading, Page, PageHead } from '../look/Look';
+import { TimeBox } from '../look/TimeBox';
 import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { blocker, lastText, listTimes, loadOverview, MAX_TIMES, newCode, nextTime, removeReceiver, resultText, saveSettings, sendTest, type Overview } from '../reports';
@@ -82,7 +83,7 @@ export function NotificationsPage() {
           <Space wrap>
             {data.times.map((t, i) => (
               <Space.Compact key={t}>
-                <TimePicker value={dayjs(`2026-01-01T${t}`)} format="HH:mm" minuteStep={5} allowClear={false} showNow={false} inputReadOnly style={{ width: 100 }} aria-label={`Giờ gửi ${i + 1}`} onChange={(v) => v && setTime(i, v.format('HH:mm'))} />
+                <TimeBox value={dayjs(`2026-01-01T${t}`)} minuteStep={5} style={{ width: 100 }} aria-label={`Giờ gửi ${i + 1}`} onChange={(v) => v && setTime(i, v.format('HH:mm'))} />
                 {data.times.length > 1 && <Button icon={<DeleteOutlined />} aria-label={`Bỏ giờ ${t}`} onClick={() => void save({ times: data.times.filter((x) => x !== t) })} />}
               </Space.Compact>
             ))}

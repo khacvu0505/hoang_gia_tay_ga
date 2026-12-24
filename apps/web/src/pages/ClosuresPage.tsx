@@ -1,11 +1,11 @@
 // Lịch nghỉ chi nhánh: set the days a branch (or every branch) is closed — Tết, a staff trip, repairs.
 // On those days its staff are not counted absent and the branch is not "chưa gửi". Saving rebuilds the summary.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App, AutoComplete, Button, Card, Col, DatePicker, Form, Radio, Row, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { Page, PageHead } from '../look/Look';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
-import { foldSearch } from '../text';
+import { foldSearch, DAY_FORMATS } from '../text';
 import {
   createClosure,
   dayCount,
@@ -31,6 +31,7 @@ const rebuiltText = (r: Rebuilt) => (r ? ` Đã tính lại chấm công từ ${
 
 export function ClosuresPage() {
   const { message, modal } = App.useApp();
+  const half = useRef<Dayjs | null>(null); // first day chosen, last day not yet
   const [form] = Form.useForm<FormValues>();
   const [closures, setClosures] = useState<Closure[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -189,10 +190,18 @@ export function ClosuresPage() {
               <Form.Item
                 name="dates"
                 label="Từ ngày – đến ngày"
-                extra="Nghỉ 1 ngày: chọn cùng một ngày hai lần."
+                extra="Nghỉ 1 ngày: chỉ cần chọn ngày đó rồi bấm ra ngoài."
                 rules={[{ required: true, message: 'Chọn ngày nghỉ' }]}
               >
-                <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder={['Từ ngày', 'Đến ngày']} />
+                <DatePicker.RangePicker
+                  format={DAY_FORMATS}
+                  onCalendarChange={(v) => (half.current = v?.[0] && !v[1] ? v[0] : null)}
+                  onOpenChange={(open) => {
+                    // Only the first day was chosen: that is a closure of one day.
+                    if (!open && half.current) form.setFieldValue('dates', [half.current, half.current]);
+                    half.current = null;
+                  }}
+                  style={{ width: '100%' }} placeholder={['Từ ngày', 'Đến ngày']} />
               </Form.Item>
               <Form.Item
                 name="reason"

@@ -8,6 +8,7 @@ import { api } from '../api';
 import { KeysPanel } from '../sources/KeysPanel';
 import { PhotosCard } from '../sources/PhotosCard';
 import { dayState, loadDays, recalculate, type DayState, type ReceivedDay } from '../sources/sources';
+import { DAY_FORMATS } from '../text';
 
 const FileDetailDrawer = lazy(() => import('../upload/FileDetailDrawer').then((m) => ({ default: m.FileDetailDrawer })));
 
@@ -219,7 +220,7 @@ function Recalculate({ today, onDone }: { today: string; onDone: () => void }) {
       </Typography.Paragraph>
       <Space wrap>
         <DatePicker.RangePicker
-          format="DD/MM/YYYY"
+          format={DAY_FORMATS}
           placeholder={['Từ ngày', 'Đến ngày']}
           maxDate={dayjs(today)}
           value={range}

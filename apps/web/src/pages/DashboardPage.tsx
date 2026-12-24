@@ -19,6 +19,7 @@ import { still } from '../look/motion';
 import { brandOf } from '../sales/sales';
 import { dm, weekday, weekdayIn } from '../sales/view';
 import { StaffLink } from '../search/staffLink';
+import { DAY_FORMATS } from '../text';
 
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
 const vn = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
@@ -196,7 +197,7 @@ export function DashboardPage() {
               aria-label="Ngày xem"
               allowClear={false}
               value={date ? dayjs(date) : null}
-              format="DD/MM/YYYY"
+              format={DAY_FORMATS}
               disabledDate={disabledDate}
               presets={meta ? dayPresets(meta) : undefined}
               onChange={(d) => d && setDate(d.format(D))}
@@ -235,7 +236,7 @@ export function DashboardPage() {
               <DatePicker.RangePicker
                 aria-label="Khoảng ngày"
                 allowClear={false}
-                format="DD/MM/YYYY"
+                format={DAY_FORMATS}
                 disabledDate={disabledDate}
                 presets={meta ? rangePresets(meta) : undefined}
                 value={range ? [dayjs(range[0]), dayjs(range[1])] : null}

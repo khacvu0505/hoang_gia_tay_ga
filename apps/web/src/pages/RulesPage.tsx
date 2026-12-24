@@ -14,15 +14,16 @@ import {
   Space,
   Table,
   Tag,
-  TimePicker,
   Typography,
 } from 'antd';
 import { Page, PageHead } from '../look/Look';
+import { TimeBox } from '../look/TimeBox';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
 import { ruleExample } from '../rules/ruleText';
 import { ruleStartPresets } from '../dashboard/datePresets';
+import { DAY_FORMATS } from '../text';
 
 type Rule = {
   id: number;
@@ -41,15 +42,7 @@ type Saved = { ruleId: number; rebuilt: { from: string; to: string } | null };
 type FormValues = { scope: 'all' | number; lateAfter: Dayjs; graceMin: number; earlyBefore: Dayjs; validFrom?: Dayjs };
 
 const D = 'YYYY-MM-DD';
-const TIME = ['HH:mm', 'H:mm']; // shown as 07:45; a typed 7:45 counts too
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
-
-/** Leaving the box keeps the time, but nothing on a phone says so. */
-const timeDone = () => (
-  <Button type="primary" size="small" block style={{ margin: '6px 0' }} onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
-    Xong
-  </Button>
-);
 
 export function RulesPage() {
   const { message, modal } = App.useApp();
@@ -214,7 +207,7 @@ export function RulesPage() {
                     extra={ms ? `Sớm nhất là ${fmt(ms)}` : undefined}
                   >
                     <DatePicker
-                      format="DD/MM/YYYY"
+                      format={DAY_FORMATS}
                       placeholder="Chọn ngày"
                       style={{ width: '100%' }}
                       allowClear={false}
@@ -225,7 +218,7 @@ export function RulesPage() {
                 </Col>
                 <Col xs={12} sm={8}>
                   <Form.Item name="lateAfter" label="Trễ nếu vào sau" rules={[{ required: true, message: 'Chọn giờ' }]}>
-                    <TimePicker format={TIME} needConfirm={false} allowClear={false} showNow={false} renderExtraFooter={timeDone} style={{ width: '100%' }} />
+                    <TimeBox style={{ width: '100%' }} />
                   </Form.Item>
                 </Col>
                 <Col xs={12} sm={8}>
@@ -248,7 +241,7 @@ export function RulesPage() {
                       }),
                     ]}
                   >
-                    <TimePicker format={TIME} needConfirm={false} allowClear={false} showNow={false} renderExtraFooter={timeDone} style={{ width: '100%' }} />
+                    <TimeBox style={{ width: '100%' }} />
                   </Form.Item>
                 </Col>
               </Row>

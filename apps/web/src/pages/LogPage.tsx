@@ -8,7 +8,7 @@ import { loadUsers } from '../auth/auth';
 import { type Action, type Filter, KIND, loadActions, loadProblems, loadStatus, type Problem, refused, sizeOf, type State, time } from '../log/log';
 import { pageName, ProblemDrawer } from '../log/ProblemDrawer';
 import { Loading, Page, PageHead, Seg } from '../look/Look';
-import { foldSearch } from '../text';
+import { foldSearch, DAY_FORMATS } from '../text';
 
 const ICON: Record<State['state'], string> = { ok: '✓', bad: '✕', off: '–' };
 const COLOR: Record<State['state'], string | undefined> = { ok: 'var(--up)', bad: 'var(--down)', off: 'var(--ink2)' };
@@ -85,7 +85,7 @@ export function LogPage() {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
         <Seg<Tab> label="Xem" value={tab} onChange={setTab} options={[{ value: 'problems', label: 'Lỗi' }, { value: 'actions', label: 'Thao tác' }]} />
         <Select allowClear showSearch={foldSearch} aria-label="Người dùng" placeholder="Mọi người" value={who} onChange={setWho} style={{ width: 150 }} options={logins.map((l) => ({ value: l, label: l }))} />
-        <DatePicker aria-label="Ngày" placeholder="Mọi ngày" format="DD/MM/YYYY" value={day} onChange={setDay} style={{ width: 150 }} />
+        <DatePicker aria-label="Ngày" placeholder="Mọi ngày" format={DAY_FORMATS} value={day} onChange={setDay} style={{ width: 150 }} />
         <Input.Search aria-label="Mã lỗi" placeholder="Mã lỗi, ví dụ HG-7K2F" allowClear style={{ width: 240 }} onSearch={(v) => v.trim() && setCode(v.trim().toUpperCase())} />
       </div>
 

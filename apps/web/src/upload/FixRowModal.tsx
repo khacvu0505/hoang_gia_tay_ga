@@ -6,7 +6,7 @@ import type { Dayjs } from 'dayjs';
 import { api, ApiError, REASON_LABEL } from '../api';
 import { loadBranches, loadStaff, type Branch, type Staff } from '../catalog/catalog';
 import { readTime, readType, showTime, showType } from '../plainText';
-import { foldSearch } from '../text';
+import { foldSearch, TIME_DAY_FORMATS } from '../text';
 
 export type ErrorRow = {
   id: number;
@@ -25,6 +25,9 @@ const ownCode = (list: { code: string; aliases: { code: string }[] }[], code: st
   const c = code?.trim();
   return c ? (list.find((x) => x.code === c) ?? list.find((x) => x.aliases.some((a) => a.code === c)))?.code : undefined;
 };
+
+/** Only a day was chosen: the box then says 00:00, which nobody punches. */
+const isMidnight = (t: Dayjs | null) => t?.format('HH:mm') === '00:00';
 
 export function FixRowModal({ row, onClose, onSaved }: { row: ErrorRow; onClose: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
@@ -91,8 +94,8 @@ export function FixRowModal({ row, onClose, onSaved }: { row: ErrorRow; onClose:
             options={lists?.branches.map((b) => ({ value: b.code, label: `${b.code} – ${b.name}` }))}
           />
         </Form.Item>
-        <Form.Item name="time" label="Giờ chấm" rules={[{ required: true, message: 'Chọn ngày và giờ' }]}>
-          <DatePicker showTime={{ format: 'HH:mm' }} format="HH:mm DD/MM/YYYY" placeholder="Chọn ngày và giờ" style={{ width: '100%' }} />
+        <Form.Item name="time" label="Giờ chấm" rules={[{ required: true, message: 'Chọn ngày và giờ' }, { validator: (_, v: Dayjs | null) => (v && isMidnight(v) && !isMidnight(readTime(p.punch_time)) ? Promise.reject(new Error('Chưa chọn giờ')) : Promise.resolve()) }]}>
+          <DatePicker showTime={{ format: 'HH:mm' }} format={TIME_DAY_FORMATS} needConfirm={false} placeholder="Chọn ngày và giờ" style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item name="type" label="Vào hay Ra" rules={[{ required: true, message: 'Chọn Vào hoặc Ra' }]}>
           <Radio.Group optionType="button" buttonStyle="solid" options={[{ value: 'in', label: 'Vào' }, { value: 'out', label: 'Ra' }]} />

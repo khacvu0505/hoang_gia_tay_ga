@@ -10,3 +10,11 @@ export const addressOf = (name: string) => name.split(' · ').at(-1)!;
 export const foldSearch = {
   filterOption: (input: string, option?: { label?: unknown }) => fold(String(option?.label ?? '')).includes(fold(input)),
 };
+
+/** For every day box: shown as 05/12/2026; a typed 5/12/2026 counts too (antd drops, without a word, what does not fit exactly). */
+export const DAY_FORMATS = ['DD/MM/YYYY', 'D/M/YYYY', 'DD/M/YYYY', 'D/MM/YYYY'];
+export const TIME_FORMATS = ['HH:mm', 'H:mm'];
+export const TIME_DAY_FORMATS = TIME_FORMATS.flatMap((t) => DAY_FORMATS.map((d) => `${t} ${d}`));
+
+/** A typed number the Vietnamese way, as text a computer reads: "1.234" and "1.234,5" have thousands dots, "12,5" and "12.5" a decimal. */
+export const plainNumber = (typed: string) => typed.replace(/\s/g, '').replace(/\.(?=\d{3}(?!\d))/g, '').replace(',', '.');

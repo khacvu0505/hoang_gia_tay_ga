@@ -4,7 +4,7 @@ import { Alert, App, Button, DatePicker, Form, Input, Modal, Radio, Select, Spac
 import dayjs, { type Dayjs } from 'dayjs';
 import { cancelMove, createStaff, fmt, nextText, rebuildError, retryText, updateStaff, type Branch, type Staff } from './catalog';
 import { OtherCodes } from './OtherCodes';
-import { foldSearch } from '../text';
+import { foldSearch, DAY_FORMATS } from '../text';
 
 export type StaffTarget = { staff: Staff } | { staff: null; code?: string; branchId?: number; startDate?: string | null };
 type Values = { code: string; name: string; branchId: number; move: 'date' | 'mistake'; moveDate: Dayjs; startDate: Dayjs | null; endDate: Dayjs | null };
@@ -114,7 +114,7 @@ export function StaffModal({ target, branches, today, onClose, onSaved }: { targ
                 </Form.Item>
                 {move === 'date' && (
                   <Form.Item name="moveDate" label="Ngày đầu tiên ở chi nhánh mới" extra={ahead ? `Tới hết ngày ${fmt(dayjs(moveDate).subtract(1, 'day').format(D))} vẫn tính ở ${old.branch.code}.` : 'Chọn được cả ngày sắp tới.'} style={{ margin: '12px 0 0' }} rules={[{ required: true, message: 'Chọn ngày' }]}>
-                    <DatePicker format="DD/MM/YYYY" placeholder="Chọn ngày" maxDate={dayjs(today).add(1, 'year')} presets={[{ label: 'Hôm nay', value: dayjs(today) }, { label: 'Ngày mai', value: dayjs(today).add(1, 'day') }]} />
+                    <DatePicker format={DAY_FORMATS} placeholder="Chọn ngày" maxDate={dayjs(today).add(1, 'year')} presets={[{ label: 'Hôm nay', value: dayjs(today) }, { label: 'Ngày mai', value: dayjs(today).add(1, 'day') }]} />
                   </Form.Item>
                 )}
               </>
@@ -123,7 +123,7 @@ export function StaffModal({ target, branches, today, onClose, onSaved }: { targ
         )}
         <Space size={16} wrap align="start">
           <Form.Item name="startDate" label="Ngày bắt đầu làm" extra="Trước ngày này không bị tính vắng">
-            <DatePicker format="DD/MM/YYYY" placeholder="Không rõ" />
+            <DatePicker format={DAY_FORMATS} placeholder="Không rõ" />
           </Form.Item>
           <Form.Item
             name="endDate"
@@ -137,7 +137,7 @@ export function StaffModal({ target, branches, today, onClose, onSaved }: { targ
               },
             })]}
           >
-            <DatePicker format="DD/MM/YYYY" placeholder="Còn đang làm" />
+            <DatePicker format={DAY_FORMATS} placeholder="Còn đang làm" />
           </Form.Item>
         </Space>
       </Form>

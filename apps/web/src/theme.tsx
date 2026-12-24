@@ -16,6 +16,9 @@ const SYSTEM_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Hel
 const DARK = { bg: '#0a1113', card: '#121c1e', up: '#1a2629', line: 'rgba(255,255,255,0.08)', line2: 'rgba(255,255,255,0.17)', ink: '#eef4f3', ink2: '#a9b8b8', ink3: '#829495', acc: '#ffa25c', accUp: '#ffb27a', onAcc: '#1d0f06', good: '#5cc795', bad: '#ff7f76', care: '#dcb85a', calm: '#8fa6aa', shade: 'rgba(3,7,8,0.66)' };
 const LIGHT: typeof DARK = { bg: '#eef2f1', card: '#ffffff', up: '#ffffff', line: 'rgba(12,34,36,0.1)', line2: 'rgba(12,34,36,0.24)', ink: '#122022', ink2: '#435659', ink3: '#5a6c6f', acc: '#b8430f', accUp: '#c9501a', onAcc: '#ffffff', good: '#0f7349', bad: '#c02c2c', care: '#836000', calm: '#4d6367', shade: 'rgba(18,32,34,0.42)' };
 
+/** A click beside a window must not throw away what was typed in it. Huỷ, × and Esc still close it. */
+const KEEP_OPEN = { mask: { closable: false } };
+
 function antdTheme(dark: boolean, phone = false): ThemeConfig {
   const c = dark ? DARK : LIGHT;
   const chosen = dark ? '#1a2629' : '#e9efee';
@@ -110,7 +113,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeCtx.Provider value={ctx}>
-      <ConfigProvider locale={viVN} theme={theme} spin={{ indicator: <Loading small /> }}>
+      <ConfigProvider locale={viVN} theme={theme} spin={{ indicator: <Loading small /> }} modal={KEEP_OPEN}>
         {children}
       </ConfigProvider>
     </ThemeCtx.Provider>
