@@ -50,7 +50,7 @@ function write({ today, morning, attendance: a, sales, link }: MorningInput, nam
   return blocks.join('\n\n');
 }
 
-/** Same numbers as the tab "Tháng" on Kinh doanh. Too little in the month before to compare: only this month, not a word about the other (user, 24/12). */
+/** Same numbers as the tab "Tháng" on Kinh doanh. */
 function salesText({ from, to, beforeFrom, beforeTo, noBook, waits, branches }: NonNullable<MorningInput['sales']>): string {
   const all = addSides(branches);
   const share = changeOf(all);
@@ -63,7 +63,7 @@ function salesText({ from, to, beforeFrom, beforeTo, noBook, waits, branches }: 
     `KINH DOANH ${days(from, to)}`,
     `Thu ${money(all.total)}`,
     ...(share === null
-      ? []
+      ? ['Chưa đủ sổ thu tháng trước để so sánh.']
       : [
           `${upper(change(share))} so với ${days(beforeFrom, beforeTo)} (${money(all.before)})`,
           ...(all.matched < all.days ? [`So trên ${all.matched.toLocaleString('vi-VN')}/${all.days.toLocaleString('vi-VN')} ngày sổ có ở cả hai tháng`] : []),
