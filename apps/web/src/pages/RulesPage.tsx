@@ -17,6 +17,7 @@ import {
   TimePicker,
   Typography,
 } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
@@ -157,16 +158,9 @@ export function RulesPage() {
   const ms = minStart(scope);
 
   return (
-    <Space orientation="vertical" size={24} style={{ width: '100%' }}>
-      <div>
-        <Typography.Title level={3} style={{ marginBottom: 4 }}>
-          Quy tắc chấm công
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          Mỗi lần đổi quy tắc là một phiên bản mới có ngày bắt đầu. Ngày trước đó giữ quy tắc cũ, nên số liệu cũ không bị đổi. Quy tắc
-          riêng của chi nhánh được ưu tiên hơn quy tắc chung.
-        </Typography.Text>
-      </div>
+    <Page>
+      <PageHead title="Quy tắc chấm công">Mỗi lần đổi quy tắc là một phiên bản mới có ngày bắt đầu. Ngày trước đó giữ quy tắc cũ, nên số liệu cũ không bị đổi. Quy tắc
+          riêng của chi nhánh được ưu tiên hơn quy tắc chung.</PageHead>
       {err && <Alert type="error" showIcon title={err} closable onClose={() => setErr(null)} />}
 
       <Row gutter={[16, 16]}>
@@ -316,12 +310,12 @@ export function RulesPage() {
             {
               title: '',
               key: 'st',
-              render: (_: unknown, r: Rule) => (r.validTo === null ? <Tag color="success">Đang dùng</Tag> : <Tag>Cũ</Tag>),
+              render: (_: unknown, r: Rule) => (r.validTo === null ? <Tag>Đang dùng</Tag> : <Tag>Cũ</Tag>),
             },
           ]}
         />
       </Card>
-    </Space>
+    </Page>
   );
 }
 

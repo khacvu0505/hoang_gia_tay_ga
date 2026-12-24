@@ -1,11 +1,11 @@
 // One person's days: summary on top, one row per work day (newest first).
 import { useEffect, useState } from 'react';
-import { Alert, Descriptions, Drawer, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Descriptions, Drawer, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { api } from '../api';
-import { useThemeMode } from '../theme';
-import { STATUS_LABEL, statusColors, type StatusKey } from '../charts/palette';
+import { Loading } from '../look/Look';
+import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
 
 type Day = { date: string; status: StatusKey; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
 type History = { staff: { id: number; code: string; name: string; branch: { code: string; name: string } }; days: Day[] };
@@ -14,8 +14,6 @@ type Meta = { firstDate: string; lastDate: string } | null;
 const DAYS = 14;
 
 export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | null; onClose: () => void }) {
-  const { dark } = useThemeMode();
-  const colors = statusColors(dark);
   const [data, setData] = useState<History | null>(null);
   const [range, setRange] = useState<[string, string] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -55,7 +53,7 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
       title={data ? `${data.staff.code} – ${data.staff.name}` : 'Lịch sử chấm công'}
     >
       {err && <Alert type="error" showIcon title={err} />}
-      {!data && !err && <Spin style={{ display: 'block', margin: '60px auto' }} />}
+      {!data && !err && <Loading />}
       {data && (
         <>
           <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered style={{ marginBottom: 16 }}>
@@ -99,7 +97,7 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
                 dataIndex: 'status',
                 render: (s: StatusKey) => (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 4, background: colors[s] }} />
+                    <span style={{ width: 8, height: 8, borderRadius: 4, background: STATUS_COLOR[s] }} />
                     {STATUS_LABEL[s]}
                   </span>
                 ),

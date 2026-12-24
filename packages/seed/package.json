@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Fake attendance data for the demo. Writes files only, never touches the database.",
+  "description": "Fake attendance and sổ thu data for the demo. Writes files only, never touches the database.",
   "scripts": {
     "gen": "node src/cli.ts",
     "test": "node --test \"test/**/*.test.ts\""
