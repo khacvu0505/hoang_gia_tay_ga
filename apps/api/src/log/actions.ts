@@ -120,7 +120,7 @@ export const ACTIONS: Record<string, Action> = {
 };
 
 /** Requests that are not a GET but change nothing a person decided, or are listed elsewhere (what machines send: "Nhật ký nhận dữ liệu"). */
-export const NOT_LOGGED = ['POST /auth/logout', 'POST /uploads/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
+export const NOT_LOGGED = ['POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
 export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];

@@ -25,6 +25,16 @@ export class AuthController {
     return user;
   }
 
+  /** The demo link: in without a password, with the same cookie as a login. 404 unless DEMO_LOGIN is set. */
+  @Public()
+  @Post('demo')
+  @HttpCode(200)
+  async demo(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Me> {
+    const { token, user } = await this.auth.demo();
+    res.cookie(COOKIE, token, { ...cookieFor(req), maxAge: SESSION_DAYS * 86_400_000 });
+    return user;
+  }
+
   @AlsoAccountant()
   @Get('me')
   me(@CurrentUser() user: Me): Me {

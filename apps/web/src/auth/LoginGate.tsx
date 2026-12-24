@@ -1,26 +1,31 @@
 // Shows the login page until someone is logged in, and again when the login ends (30 days, locked, new password).
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Divider, Form, Input, Typography } from 'antd';
-import { ApiError, LOGGED_OUT } from '../api';
+import { LOGGED_OUT } from '../api';
 import { Loading } from '../look/Look';
-import { loadMe, login, MeCtx, type Me } from './auth';
+import { enter, login, MeCtx, wantsLogin, type Me } from './auth';
+
+/** Logged in: without ?dev=true in the address, a reload stays in. */
+const dropDev = () => {
+  if (wantsLogin(window.location.search)) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+};
 
 export function LoginGate({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null | undefined>(undefined); // undefined = asking
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    loadMe().then(setMe, (e: Error) => {
+    enter(window.location.search).then(setMe, () => {
       setMe(null);
-      if (!(e instanceof ApiError && e.status === 401)) setErr('Không kết nối được với hệ thống. Hãy thử tải lại trang.');
+      setErr('Không kết nối được với hệ thống. Hãy thử tải lại trang.');
     });
-    const out = () => setMe(null);
+    const out = () => setMe((m) => (m === undefined ? m : null)); // still asking: enter() decides
     window.addEventListener(LOGGED_OUT, out);
     return () => window.removeEventListener(LOGGED_OUT, out);
   }, []);
 
   if (me === undefined) return <Loading />;
-  if (me === null) return <LoginPage problem={err} onDone={(m) => (setErr(null), setMe(m))} />;
+  if (me === null) return <LoginPage problem={err} onDone={(m) => (dropDev(), setErr(null), setMe(m))} />;
   // key: another person starts with fresh pages, never with what the last one had open.
   return <MeCtx.Provider key={me.id} value={me}>{children}</MeCtx.Provider>;
 }

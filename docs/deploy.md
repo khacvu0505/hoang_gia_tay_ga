@@ -17,7 +17,7 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
 
 ## 2. Tạo trên Railway
 
-1. 🔴 **New Project → Deploy from GitHub repo** → chọn repo. Đổi tên service thành `app`.
+1. 🔴 **New Project → Deploy from GitHub repo** → chọn repo. Railway có thể tự tạo hai service `web` và `api`: **xóa `web`**, giữ `api` (đổi tên thành `app` hay không cũng được). Chưa bấm Deploy vội.
 2. 🔴 Trong project: **New → Database → PostgreSQL**. Giữ tên `Postgres`.
 3. 🔴 Service `app` → **Variables**:
 
@@ -29,6 +29,7 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
    | `OPENAI_API_KEY` | khóa OpenAI, chỉ khi muốn khách dùng được Trợ lý AI. **Bí mật** |
    | `ASSISTANT_LIMIT_USD` | `2` (mức trần mỗi tháng của Trợ lý AI) |
    | `PHOTO_READ_LIMIT_USD` | `0` (không đọc ảnh) |
+   | `DEMO_LOGIN` | `admin`: khách mở link là vào thẳng, không cần đăng nhập. Muốn hiện trang đăng nhập thì mở `https://<link>/?dev=true`. **Chỉ dùng với dữ liệu mẫu** |
 
    **Không đặt** `GOOGLE_DRIVE_KEY_FILE` và `ZALO_…`: bản này không lấy ảnh thật, không gửi tin.
 4. 🔴 Service `app` → **Settings**:
@@ -40,7 +41,8 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
    | Pre-deploy Command | `pnpm --filter api db:migrate` (tự tạo bảng) |
    | Start Command | `pnpm --filter api start:prod` |
    | Serverless | tắt (để app luôn chạy) |
-   | Region | Singapore nếu có *(chưa rõ)*, cho gần Việt Nam |
+   | Watch Paths | để trống |
+   | Scale → Region | Southeast Asia (Singapore), **1 replica**. Đổi cả ở service `Postgres` cho cùng chỗ |
 
 5. 🔴 **Deploy** các thay đổi đang chờ. Đổi biến xong Railway không tự deploy, phải bấm.
 6. 🔴 Service `app` → **Settings → Networking → Generate Domain**, cổng `3100`. Đây là **link gửi khách**.
@@ -50,7 +52,7 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
 
 Database ở đây tách riêng, không phải database trên máy bạn.
 
-1. 🔴 Service `Postgres` → **Settings → Networking → Public Access** → bật → vào **Variables** chép `DATABASE_PUBLIC_URL`. Trong đó có mật khẩu: đừng dán vào chat hay commit.
+1. 🔴 Service `Postgres` → **Settings → Networking** → kéo xuống cuối mục, bấm **Add Public Access** → bấm **Deploy** nếu hiện thanh tím → tab **Overview → Variables**, chép `DATABASE_PUBLIC_URL` (có chữ `rlwy.net`; thấy `railway.internal` là chép nhầm dòng `DATABASE_URL`). Trong đó có mật khẩu: đừng dán vào chat hay commit.
 2. 🟢 Chạy thử, không đổi gì (cần Docker đang chạy):
    ```bash
    pnpm --filter api build
@@ -77,6 +79,7 @@ Gửi khách: link, tài khoản `admin` (chủ công ty) và `ketoan` (kế to�
 ## 5. Khi khách dùng thật
 
 Tạo **project Railway khác** với database riêng, tạo tài khoản bằng `pnpm --filter api user:create`, bật sao lưu.
+**Không đặt `DEMO_LOGIN` ở đó**: có biến này thì ai có link cũng vào được với quyền chủ công ty.
 **Không bao giờ chạy `pnpm cloud:reset` ở đó**: lệnh này xóa hết. Lệnh tự dừng nếu thấy trong database đã có ảnh, nhưng đừng dựa vào đó.
 
 Zalo (một lần, sau khi đặt `ZALO_BOT_TOKEN`, `ZALO_BOT_NAME`, `ZALO_WEBHOOK_SECRET`, `WEB_URL`):

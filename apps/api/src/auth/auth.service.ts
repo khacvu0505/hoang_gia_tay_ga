@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { BadRequestException, HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkPassword, hashPassword } from './password.js';
@@ -56,11 +56,23 @@ export class AuthService {
     if (!row || !ok || row.lockedAt) throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu chưa đúng.');
     this.fails.delete(login);
 
+    const { passwordHash: _hash, lockedAt: _locked, ...user } = row;
+    return { token: await this.startSession(row.id, now), user };
+  }
+
+  /** The demo link only: DEMO_LOGIN names the account every visitor gets without a password. Not set (the real version): there is no such door. */
+  async demo(now = Date.now()): Promise<{ token: string; user: Me }> {
+    const login = loginKey(process.env.DEMO_LOGIN);
+    const row = login ? await this.prisma.appUser.findUnique({ where: { login }, select: { ...ME, lockedAt: true } }) : null;
+    if (!row || row.lockedAt) throw new NotFoundException('Không có bản dùng thử.');
+    return { token: await this.startSession(row.id, now), user: { id: row.id, name: row.name, login: row.login, role: row.role } };
+  }
+
+  private async startSession(userId: number, now: number): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     await this.prisma.session.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
-    await this.prisma.session.create({ data: { tokenHash: hashToken(token), userId: row.id, expiresAt: new Date(now + SESSION_DAYS * 86_400_000) } });
-    const { passwordHash: _hash, lockedAt: _locked, ...user } = row;
-    return { token, user };
+    await this.prisma.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt: new Date(now + SESSION_DAYS * 86_400_000) } });
+    return token;
   }
 
   async userFor(token: string | undefined): Promise<Me | null> {

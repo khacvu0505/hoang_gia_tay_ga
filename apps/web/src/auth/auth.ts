@@ -1,6 +1,6 @@
 // Who is logged in, what they may open, and the account calls.
 import { createContext, useContext } from 'react';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 
 export type Role = 'owner' | 'accountant';
 export type Me = { id: number; name: string; login: string; role: Role };
@@ -16,6 +16,23 @@ export const mayOpen = (role: Role, page: string) => role === 'owner' || ACCOUNT
 
 export const loadMe = () => api<Me>('/auth/me');
 export const login = (json: { login: string; password: string }) => api<Me>('/auth/login', { method: 'POST', json });
+/** ?dev=true shows the login page on the demo link. Not a key: a password is still needed. */
+export const wantsLogin = (search: string) => new URLSearchParams(search).get('dev') === 'true';
+/** Who is in: from the cookie, else the demo account if this server has one (DEMO_LOGIN), else nobody. */
+export async function enter(search: string): Promise<Me | null> {
+  if (wantsLogin(search)) return null;
+  try {
+    return await loadMe();
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 401)) throw e;
+  }
+  try {
+    return await api<Me>('/auth/demo', { method: 'POST' });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
 export const logout = () => api('/auth/logout', { method: 'POST' });
 export const changePassword = (json: { oldPassword: string; newPassword: string }) => api('/auth/password', { method: 'POST', json });
 

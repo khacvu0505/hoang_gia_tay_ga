@@ -111,6 +111,31 @@ describe('login', () => {
   });
 });
 
+describe('the demo link', () => {
+  afterEach(() => {
+    delete process.env.DEMO_LOGIN;
+  });
+
+  it('is closed unless DEMO_LOGIN names a working account', async () => {
+    for (const name of [undefined, '', 'ai-do', 'khoa']) {
+      if (name === undefined) delete process.env.DEMO_LOGIN;
+      else process.env.DEMO_LOGIN = name;
+      const res = await http().post('/auth/demo').expect(404);
+      expect(res.headers['set-cookie']).toBeUndefined();
+    }
+    expect(fake.sessions.size).toBe(0);
+  });
+
+  it('gives that account a normal cookie, without a password', async () => {
+    process.env.DEMO_LOGIN = 'chu';
+    const res = await http().post('/auth/demo').send({ login: 'ketoan' }).expect(200); // what a visitor sends does not matter
+    expect(res.body).toEqual({ id: 1, login: 'chu', name: 'Chủ', role: 'owner' });
+    const cookie = (res.headers['set-cookie'] as unknown as string[])[0];
+    expect(cookie).toMatch(/HttpOnly/);
+    await http().get('/auth/me').set('Cookie', cookie.split(';')[0]).expect(200);
+  });
+});
+
 describe('kế toán', () => {
   it('sees the files of every store, like the owner', async () => {
     for (const [login, password] of [['ketoan', 'mat-khau-kt'], ['chu', 'mat-khau-chu']]) await http().get('/uploads').set('Cookie', await as(login, password)).expect(200);
@@ -156,7 +181,7 @@ it('the routes open to others than the owner are exactly these', () => {
     }
   }
   expect(all).toBeGreaterThan(45);
-  expect(open.public.sort()).toEqual(['GET /', 'POST /auth/login', 'POST /auth/logout', 'POST /ingest/attendance', 'POST /zalo/webhook']);
+  expect(open.public.sort()).toEqual(['GET /', 'POST /auth/demo', 'POST /auth/login', 'POST /auth/logout', 'POST /ingest/attendance', 'POST /zalo/webhook']);
   expect(open.accountant.sort()).toEqual([
     // Kinh doanh, Khách hàng, Chi nhánh, nhân sự, Lịch nghỉ, and the two photo buttons of Duyệt sổ thu
     'GET /sales/days', 'GET /sales/compare', 'GET /sales/branch/:code', 'GET /sales/branch/:code/months', 'GET /sales/branch/:code/bills',

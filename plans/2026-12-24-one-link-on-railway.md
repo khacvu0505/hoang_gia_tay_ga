@@ -1,6 +1,6 @@
 # One link the client can open any time
 
-Status: **code built 24/12 (approved by the user), not committed. Nothing is on Railway yet: the user creates it with `docs/deploy.md`.**
+Status: **done and online since 24/12: https://api-production-11a3e968.up.railway.app. Sample data loaded, numbers as expected.** Login with both accounts not confirmed yet.
 
 ## Goal
 
