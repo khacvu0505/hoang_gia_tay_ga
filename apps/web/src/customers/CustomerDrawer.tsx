@@ -9,23 +9,23 @@ import { BillView } from '../ledger/LineEditor';
 import { PhotoLink } from '../ledger/Photo';
 import { vndExact } from '../sales/sales';
 import { BikeFields } from './BikeFields';
-import { addBike, type Customer, deleteCustomer, loadCustomer, phoneText, renameCustomer, type Visit } from './customers';
+import { addBike, type Customer, deleteCustomer, linkOf, loadCustomer, phoneText, renameCustomer, type Visit } from './customers';
 
 const fmt = (d: string | null) => (d ? dayjs(d).format('DD/MM/YYYY') : 'chưa rõ ngày');
 
-export function CustomerDrawer({ id, onClose, onChanged }: { id: number | null; onClose: () => void; onChanged: () => void }) {
-  const [shown, setShown] = useState(id); // keeps the content while the drawer slides away
+export function CustomerDrawer({ link, onClose, onChanged }: { link: string | null; onClose: () => void; onChanged: () => void }) {
+  const [shown, setShown] = useState(link); // keeps the content while the drawer slides away
   useEffect(() => {
-    if (id !== null) setShown(id);
-  }, [id]);
+    if (link !== null) setShown(link);
+  }, [link]);
   return (
-    <Drawer open={id !== null} onClose={onClose} size={640} title="Khách hàng" destroyOnHidden>
-      {shown !== null && <Detail key={shown} id={shown} onClose={onClose} onChanged={onChanged} />}
+    <Drawer open={link !== null} onClose={onClose} size={640} title="Khách hàng" destroyOnHidden>
+      {shown !== null && <Detail key={shown} link={shown} onClose={onClose} onChanged={onChanged} />}
     </Drawer>
   );
 }
 
-function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
+function Detail({ link, onClose, onChanged }: { link: string; onClose: () => void; onChanged: () => void }) {
   const { message, modal } = App.useApp();
   const [c, setC] = useState<Customer | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -34,13 +34,13 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
 
   const load = useCallback(
     () =>
-      loadCustomer(id)
+      loadCustomer(link)
         .then((x) => {
           setC(x);
           setErr(null);
         })
         .catch((e: Error) => setErr(e.message)),
-    [id],
+    [link],
   );
   useEffect(() => void load(), [load]);
 
@@ -58,6 +58,11 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
       setBusy(false);
     }
   }
+
+  if (err) return <Alert type="error" showIcon title={`Không mở được khách hàng: ${err}`} />;
+  if (!c) return <Loading />;
+  if (c.id === null) return <PlateOnly c={c} />;
+  const { id, phone } = c;
 
   const remove = () =>
     modal.confirm({
@@ -79,9 +84,6 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
       },
     });
 
-  if (err) return <Alert type="error" showIcon title={`Không mở được khách hàng: ${err}`} />;
-  if (!c) return <Loading />;
-
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <div>
@@ -95,8 +97,8 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             <Button type="text" size="small" icon={<EditOutlined />} aria-label="Sửa tên" title="Sửa tên" onClick={() => setEditing('name')} />
           </Space>
         )}
-        <div style={{ fontSize: 16 }}>{phoneText(c.phone)}</div>
-        <Typography.Text type="secondary">{c.visits.length ? `${c.visits.length} lần ghé · đã trả ${vndExact(c.paid)}` : 'Chưa có lần ghé nào'}</Typography.Text>
+        <div style={{ fontSize: 16 }}>{phone && phoneText(phone)}</div>
+        <Typography.Text type="secondary">{c.visits.length ? seen(c) : 'Chưa có lần ghé nào'}</Typography.Text>
       </div>
 
       <div>
@@ -114,17 +116,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             </Button>
           )}
         </Space>
-        {c.vehicles.flatMap((v) =>
-          v.alsoAt.map((o) => (
-            <div key={`${v.id}-${o.id}`} style={{ marginTop: 4 }}>
-              <Typography.Text type="secondary">Biển số {v.plate} còn có ở khách </Typography.Text>
-              <a onClick={() => go('customers', `id=${o.id}`)}>
-                {[o.name, phoneText(o.phone)].filter(Boolean).join(', ')}
-                {o.bike && ` (${o.bike})`} ›
-              </a>
-            </div>
-          )),
-        )}
+        <SamePlate c={c} />
         {editing === 'bike' && (
           <Form<{ plate: string; bike?: string }> layout="vertical" requiredMark={false} disabled={busy} style={{ marginTop: 12 }} onFinish={(v) => void run(() => addBike(id, v), 'Đã thêm xe.')}>
             <BikeFields required />
@@ -138,12 +130,7 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
         )}
       </div>
 
-      <Typography.Title level={5} style={{ margin: 0 }}>
-        Lịch sử sửa xe
-      </Typography.Title>
-      {c.visits.map((v) => (
-        <VisitCard key={v.id} v={v} />
-      ))}
+      <History c={c} />
       {!c.visits.length && (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Lịch sử tự có khi một dòng sổ thu của khách này được duyệt.">
           <Button danger type="link" onClick={remove}>
@@ -154,6 +141,55 @@ function Detail({ id, onClose, onChanged }: { id: number; onClose: () => void; o
     </Space>
   );
 }
+
+const seen = (c: Customer) => `${c.visits.length} lần ghé · đã trả ${vndExact(c.paid)}`;
+
+/** Visits without a phone: there is no person here to give a name or another bike, so it is only to look at. */
+function PlateOnly({ c }: { c: Customer }) {
+  const [v] = c.vehicles;
+  return (
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+      <div>
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          Xe {v.plate}
+        </Typography.Title>
+        {v.bike && <div style={{ fontSize: 16 }}>{v.bike}</div>}
+        <Typography.Text type="secondary">{seen(c)}</Typography.Text>
+        <div>
+          <Typography.Text type="secondary">Số điện thoại: không có. Tên: không có.</Typography.Text>
+        </div>
+        <SamePlate c={c} />
+      </div>
+      <Alert type="info" showIcon title="Gom theo biển số. Sổ chỉ ghi 4–5 số cuối nên có thể là hai xe khác nhau: xem loại xe và chi nhánh của từng lần." />
+      <History c={c} />
+    </Space>
+  );
+}
+
+/** Other customers with the same plate digits: a link, never joined. */
+const SamePlate = ({ c }: { c: Customer }) =>
+  c.vehicles.flatMap((v) =>
+    v.alsoAt.map((o) => (
+      <div key={`${v.id}-${o.id}`} style={{ marginTop: 4 }}>
+        <Typography.Text type="secondary">Biển số {v.plate} còn có ở {o.phone ? 'khách' : 'các'} </Typography.Text>
+        <a onClick={() => go('customers', linkOf(o.id, v.plate))}>
+          {o.phone ? [o.name, phoneText(o.phone)].filter(Boolean).join(', ') : 'lượt không có số điện thoại'}
+          {o.bike && ` (${o.bike})`} ›
+        </a>
+      </div>
+    )),
+  );
+
+const History = ({ c }: { c: Customer }) => (
+  <>
+    <Typography.Title level={5} style={{ margin: 0 }}>
+      Lịch sử sửa xe
+    </Typography.Title>
+    {c.visits.map((v) => (
+      <VisitCard key={v.id} v={v} />
+    ))}
+  </>
+);
 
 function VisitCard({ v }: { v: Visit }) {
   // The sổ thu only says "Bill" when there is a hóa đơn; the hóa đơn itself is shown below.

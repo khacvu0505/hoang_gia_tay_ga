@@ -1,9 +1,8 @@
 // The page of one branch on Kinh doanh: a month day by day, the last 12 months, and its hóa đơn. Reads only.
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
 import { billView } from '../photos/review.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type BranchDayRow, type BranchMonthRow, branchDaysSql, branchMonthsSql } from './branch.sql.js';
+import { type BillDayRow, billDaysSql, type BranchDayRow, type BranchMonthRow, branchDaysSql, branchMonthsSql, undatedBillsSql } from './branch.sql.js';
 import { barsOf, isDay, monthStart, type Period, periodsTo, sameDayLastYear } from './periods.js';
 import { byBranch, vnToday } from './sales.service.js';
 import { type CompareRow, compareSql, lastDaySql } from './sales.sql.js';
@@ -109,23 +108,27 @@ export class BranchSalesService {
     };
   }
 
-  /** The hóa đơn of a day or a month, newest first. They are never revenue. `undated`: no day could be read, so they are in no month. */
+  /**
+   * The hóa đơn of a day or a month, newest first. They are never revenue. `undated`: no day is known, so they are in no month.
+   * `paperDate`: the day read from the paper, only when it is not the day of the sổ thu it is shown under.
+   */
   async bills(code: string, { from, to, q, page, all }: BillsAsked) {
     const branch = await this.branch(code);
-    const digits = /^[\d\s.-]+$/.test(q) ? q.replace(/\D/g, '') : '';
-    const like = { contains: digits || q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
-    const base: Prisma.RepairBillWhereInput = { branchId: branch.id, status: { not: 'removed' } };
-    const where: Prisma.RepairBillWhereInput = {
-      ...base,
-      date: { gte: new Date(from), lte: new Date(to) },
-      ...(q && { OR: digits ? [{ serial: like }, { plate: like }, { phone: like }] : [{ serial: like }, { customerName: like }] }),
-    };
-    const size = all ? BILLS_AT_MOST : BILLS_A_PAGE;
-    const [total, undated, rows] = await Promise.all([
-      this.prisma.repairBill.count({ where }),
-      this.prisma.repairBill.count({ where: { ...base, date: null } }),
-      this.prisma.repairBill.findMany({ where, orderBy: [{ date: 'desc' }, { serial: 'desc' }, { id: 'desc' }], skip: all ? 0 : (page - 1) * size, take: size, include: { items: { orderBy: { no: 'asc' } }, line: { select: { status: true } } } }),
+    const [found, [undated]] = await Promise.all([
+      this.prisma.$queryRaw<BillDayRow[]>(billDaysSql(branch.id, { from, to, q })),
+      this.prisma.$queryRaw<{ n: number }[]>(undatedBillsSql(branch.id)),
     ]);
-    return { total, undated, bills: rows.map(({ line, ...b }) => ({ ...billView(b), state: !line ? 'loose' : line.status === 'confirmed' ? 'matched' : 'waiting' })) };
+    const size = all ? BILLS_AT_MOST : BILLS_A_PAGE;
+    const shown = found.slice(all ? 0 : (page - 1) * size).slice(0, size);
+    const rows = await this.prisma.repairBill.findMany({ where: { id: { in: shown.map((x) => x.id) } }, include: { items: { orderBy: { no: 'asc' } }, line: { select: { status: true } } } });
+    const byId = new Map(rows.map((b) => [b.id, b]));
+    const bills = shown.flatMap(({ id, date }) => {
+      const row = byId.get(id);
+      if (!row) return []; // gone since the first question
+      const { line, ...b } = row;
+      const view = billView(b);
+      return { ...view, date, paperDate: view.date === date ? null : view.date, state: !line ? 'loose' : line.status === 'confirmed' ? 'matched' : 'waiting' };
+    });
+    return { total: found.length, undated: undated.n, bills };
   }
 }

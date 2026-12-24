@@ -185,7 +185,7 @@ it('the routes open to others than the owner are exactly these', () => {
   expect(open.accountant.sort()).toEqual([
     // Kinh doanh, Khách hàng, Chi nhánh, nhân sự, Lịch nghỉ, and the two photo buttons of Duyệt sổ thu
     'GET /sales/days', 'GET /sales/compare', 'GET /sales/branch/:code', 'GET /sales/branch/:code/months', 'GET /sales/branch/:code/bills',
-    'GET /customers', 'GET /customers/:id', 'POST /customers', 'PUT /customers/:id', 'POST /customers/:id/bikes', 'DELETE /customers/:id',
+    'GET /customers', 'GET /customers/:id', 'GET /customers/plate/:plate', 'POST /customers', 'PUT /customers/:id', 'POST /customers/:id/bikes', 'DELETE /customers/:id',
     'POST /catalog/branches', 'PUT /catalog/branches/:id', 'DELETE /catalog/branches/:id', 'PUT /catalog/staff/:id', 'DELETE /catalog/staff/:id', 'DELETE /catalog/staff/:id/move', 'DELETE /catalog/aliases/:id',
     'POST /closures', 'PUT /closures/:id', 'DELETE /closures/:id', 'DELETE /errors/words/:word', 'PUT /photos/:id/kind', 'POST /photos/scan',
     // the daily work

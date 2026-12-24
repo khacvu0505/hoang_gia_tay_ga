@@ -27,6 +27,10 @@ export function parseBike(body: unknown): BikeInput {
   if (!plate || !/^\d{4,5}$/.test(plate)) throw new BadRequestException('Biển số cần 4 hoặc 5 số cuối.');
   return { plate, bike: textOf(b.bike) };
 }
+export function parsePlate(plate: string): string {
+  if (!/^\d{4,5}$/.test(plate)) throw new BadRequestException('Biển số không đúng.');
+  return plate;
+}
 export function parseCustomer(body: unknown): CustomerInput {
   const b = (body ?? {}) as Record<string, unknown>;
   const phone = compact(b.phone);
@@ -42,6 +46,27 @@ export function parsePage(page: unknown): number {
   return n;
 }
 
+const VISITS = {
+  where: { status: 'confirmed' },
+  orderBy: [{ page: { date: 'desc' } }, { id: 'desc' }],
+  include: { page: { select: { date: true, photoId: true, branch: { select: { code: true, name: true } } } }, bill: { include: { items: { orderBy: { no: 'asc' } } } } },
+} satisfies Prisma.LedgerLineFindManyArgs;
+/** A line with a phone always has its customer once it is approved. */
+const NO_PHONE = { status: 'confirmed', customerId: null } satisfies Prisma.LedgerLineWhereInput;
+
+const visitOf = (l: Prisma.LedgerLineGetPayload<typeof VISITS>) => ({
+  id: l.id,
+  date: l.page.date?.toISOString().slice(0, 10) ?? null,
+  branch: l.page.branch,
+  plate: l.plate,
+  bike: l.bike,
+  work: l.work,
+  paid: (l.cash ?? 0) + (l.transfer ?? 0),
+  photoId: l.page.photoId,
+  bill: l.bill && billView(l.bill),
+});
+const paidOf = (visits: { paid: number }[]) => visits.reduce((t, v) => t + v.paid, 0);
+
 @Injectable()
 export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -54,33 +79,38 @@ export class CustomersService {
   async one(id: number) {
     const c = await this.prisma.customer.findUnique({
       where: { id },
-      include: {
-        vehicles: { orderBy: { id: 'asc' }, select: { id: true, plate: true, bike: true } },
-        lines: {
-          where: { status: 'confirmed' },
-          orderBy: [{ page: { date: 'desc' } }, { id: 'desc' }],
-          include: { page: { select: { date: true, photoId: true, branch: { select: { code: true, name: true } } } }, bill: { include: { items: { orderBy: { no: 'asc' } } } } },
-        },
-      },
+      include: { vehicles: { orderBy: { id: 'asc' }, select: { id: true, plate: true, bike: true } }, lines: VISITS },
     });
     if (!c) throw new NotFoundException(NOT_FOUND);
+    const plates = c.vehicles.map((v) => v.plate);
     // Plates are written without the province part, and a customer can change their phone: shown as a link, never joined.
-    const others = c.vehicles.length
-      ? await this.prisma.vehicle.findMany({ where: { plate: { in: c.vehicles.map((v) => v.plate) }, customerId: { not: id } }, orderBy: { id: 'desc' }, select: { plate: true, bike: true, customer: { select: { id: true, phone: true, name: true } } } })
-      : [];
-    const vehicles = c.vehicles.map((v) => ({ ...v, alsoAt: others.filter((o) => o.plate === v.plate).map((o) => ({ ...o.customer, bike: o.bike })) }));
-    const visits = c.lines.map((l) => ({
-      id: l.id,
-      date: l.page.date?.toISOString().slice(0, 10) ?? null,
-      branch: l.page.branch,
-      plate: l.plate,
-      bike: l.bike,
-      work: l.work,
-      paid: (l.cash ?? 0) + (l.transfer ?? 0),
-      photoId: l.page.photoId,
-      bill: l.bill && billView(l.bill),
+    const [others, noPhone] = plates.length
+      ? await Promise.all([this.ownersOf(plates, id), this.prisma.ledgerLine.findMany({ where: { ...NO_PHONE, plate: { in: plates } }, distinct: ['plate'], select: { plate: true } })])
+      : [[], []];
+    const vehicles = c.vehicles.map((v) => ({
+      ...v,
+      alsoAt: [...others.filter((o) => o.plate === v.plate).map(({ plate: _, ...o }) => o), ...(noPhone.some((l) => l.plate === v.plate) ? [{ id: null, phone: null, name: null, bike: null }] : [])],
     }));
-    return { id: c.id, phone: c.phone, name: c.name, vehicles, paid: visits.reduce((t, v) => t + v.paid, 0), visits };
+    const visits = c.lines.map(visitOf);
+    return { id: c.id, phone: c.phone, name: c.name, vehicles, paid: paidOf(visits), visits };
+  }
+
+  /** The approved lines without a phone, by the plate on them: maybe one bike, maybe two with the same digits. */
+  async byPlate(plate: string) {
+    const [lines, owners] = await Promise.all([this.prisma.ledgerLine.findMany({ ...VISITS, where: { ...NO_PHONE, plate } }), this.ownersOf([plate])]);
+    if (!lines.length) throw new NotFoundException('Không còn lượt nào của biển số này mà thiếu số điện thoại.');
+    const visits = lines.map(visitOf);
+    const bike = [...new Set(visits.flatMap((v) => v.bike ?? []))].join(', ') || null;
+    return { id: null, phone: null, name: null, vehicles: [{ id: 0, plate, bike, alsoAt: owners.map(({ plate: _, ...o }) => o) }], paid: paidOf(visits), visits };
+  }
+
+  private async ownersOf(plates: string[], but?: number) {
+    const found = await this.prisma.vehicle.findMany({
+      where: { plate: { in: plates }, ...(but !== undefined && { customerId: { not: but } }) },
+      orderBy: { id: 'desc' },
+      select: { plate: true, bike: true, customer: { select: { id: true, phone: true, name: true } } },
+    });
+    return found.map((o) => ({ plate: o.plate, ...o.customer, bike: o.bike }));
   }
 
   /** One customer per phone: a phone that is already known gives that customer back, unchanged. */

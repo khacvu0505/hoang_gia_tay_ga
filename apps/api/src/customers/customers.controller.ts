@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { AlsoAccountant } from '../auth/auth.guard.js';
-import { CustomersService, parseBike, parseCustomer, parseName, parsePage } from './customers.service.js';
+import { CustomersService, parseBike, parseCustomer, parseName, parsePage, parsePlate } from './customers.service.js';
 
 /** Khách hàng, shared by all branches. */
 @AlsoAccountant()
@@ -12,6 +12,12 @@ export class CustomersController {
   @Get()
   list(@Query('q') q: unknown, @Query('page') page: unknown) {
     return this.customers.list(typeof q === 'string' ? q : '', parsePage(page));
+  }
+
+  /** Visits without a phone, by plate. Same shape as a customer, with id and phone null. */
+  @Get('plate/:plate')
+  byPlate(@Param('plate') plate: string) {
+    return this.customers.byPlate(parsePlate(plate));
   }
 
   @Get(':id')

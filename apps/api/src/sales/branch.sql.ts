@@ -35,3 +35,30 @@ export const branchMonthsSql = (branchId: number, to: string, src: Sources = TAB
   WHERE p.branch_id = ${branchId} AND p.date <= ${to}::date
   GROUP BY 1
   ORDER BY 1`;
+
+export type BillDayRow = { id: number; date: string };
+type BillSources = Pick<Sources, 'page' | 'line'> & { bill: Prisma.Sql };
+const BILL_TABLES: BillSources = { ...TABLES, bill: Prisma.sql`core.repair_bill` };
+
+/** The day a hóa đơn is shown under: of the sổ thu page a person or the check joined it to, once that line is approved; else the day read from the paper. */
+const billDay = Prisma.sql`CASE WHEN l.status::text = 'confirmed' THEN COALESCE(p.date, b.date) ELSE b.date END`;
+const billsOf = (branchId: number, src: BillSources) => Prisma.sql`
+  FROM ${src.bill} b
+  LEFT JOIN ${src.line} l ON l.id = b.line_id
+  LEFT JOIN ${src.page} p ON p.id = l.page_id
+  WHERE b.branch_id = ${branchId} AND b.status::text <> 'removed'`;
+
+/** The hóa đơn of these days, newest first. `q`: digits look in number, plate and phone; words in number and name. */
+export function billDaysSql(branchId: number, { from, to, q }: { from: string; to: string; q: string }, src: BillSources = BILL_TABLES) {
+  const digits = /^[\d\s.-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const has = (column: Prisma.Sql, text: string) => Prisma.sql`strpos(lower(${column}), lower(${text})) > 0`;
+  const found = !q ? Prisma.empty : digits ? Prisma.sql`AND (${has(Prisma.sql`b.serial`, digits)} OR ${has(Prisma.sql`b.plate`, digits)} OR ${has(Prisma.sql`b.phone`, digits)})` : Prisma.sql`AND (${has(Prisma.sql`b.serial`, q)} OR ${has(Prisma.sql`b.customer_name`, q)})`;
+  return Prisma.sql`
+  SELECT b.id, to_char(${billDay}, 'YYYY-MM-DD') AS date
+  ${billsOf(branchId, src)} AND ${billDay} BETWEEN ${from}::date AND ${to}::date ${found}
+  ORDER BY ${billDay} DESC, b.serial DESC, b.id DESC`;
+}
+
+/** No day from the paper, and none from the sổ thu either: they are in no month. */
+export const undatedBillsSql = (branchId: number, src: BillSources = BILL_TABLES) => Prisma.sql`
+  SELECT count(*)::int AS n ${billsOf(branchId, src)} AND ${billDay} IS NULL`;

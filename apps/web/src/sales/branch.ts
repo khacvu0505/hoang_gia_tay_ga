@@ -12,7 +12,8 @@ export type BranchDay = BranchDaySales & { whole: boolean };
 export type BranchMonthData = { lastDate: string | null; month: string | null; to: string | null; days: BranchDay[]; before: BranchDay[]; compare: Period[] };
 export type MonthRow = { month: string; bar: Bar; total: number | null; days: number; now: number; before: number; matched: number };
 export type MonthsData = { all: string[]; months: MonthRow[] };
-export type BranchBill = Bill & { state: 'matched' | 'waiting' | 'loose' };
+/** `date`: the day it is shown under. `paperDate`: the day read from the paper, when that is another one. */
+export type BranchBill = Bill & { paperDate: string | null; state: 'matched' | 'waiting' | 'loose' };
 export type BillsData = { total: number; undated: number; bills: BranchBill[] };
 
 export const BILLS_A_PAGE = 20; // same as the API

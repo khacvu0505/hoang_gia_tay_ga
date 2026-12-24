@@ -71,6 +71,7 @@ describe('what may be written', () => {
   it('phones and plates are cut, secrets are gone', () => {
     expect(mask('gọi 0901234567 hoặc +84 901 234 567')).toBe('gọi 090****567 hoặc 849****567');
     expect(mask('xe 59X1-123.45, 59x1 2345')).toBe('xe 59X1-***, 59x1-***');
+    expect(mask('/customers/plate/30940')).toBe('/customers/plate/***');
     expect(mask('postgres://me:secret@db:5432/x')).toBe('postgres://***@db:5432/x');
     expect(mask('Bearer abc.def key sk-proj-abcdefghijklmnop https://x/y?key=AIzaXYZ&a=1')).toBe('Bearer *** key sk-*** https://x/y?key=***&a=1');
     expect(mask('Key (phone, name)=(0901234567, Lan) already exists.')).toBe('Key (phone, name)=(…) already exists.');
