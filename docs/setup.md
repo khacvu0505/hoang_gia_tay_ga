@@ -61,7 +61,7 @@ pnpm install && pnpm --filter api db:migrate
 
 ## Khi có lỗi
 
-Người dùng thấy mã như `HG-7K2F`: đăng nhập chủ công ty, vào **Kết nối phần mềm → Dành cho kỹ thuật viên → Nhật ký hệ thống**, gõ mã đó, bấm **Chép cho dev**.
+Người dùng thấy mã như `HG-7K2F`: đăng nhập chủ công ty, vào **Thiết lập → Nhật ký hệ thống**, gõ mã đó, bấm **Chép cho dev**.
 Không mở được trang (server hoặc database tắt): tìm mã đó trong log của terminal chạy API (bản trên mạng: log của Railway).
 
 ## Gửi báo cáo qua Zalo (không bắt buộc)
