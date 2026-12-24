@@ -207,7 +207,7 @@ export function UploadPage() {
           />
         )}
 
-        {step === 2 && result && <Done result={result} onAgain={restart} onDetail={() => showFile(result.fileId)} />}
+        {step === 2 && result && <Done result={result} now={files.find((f) => f.id === result.fileId)} onAgain={restart} onDetail={() => showFile(result.fileId)} />}
       </Card>
 
       {step !== 1 && <WaitingRows key={version} fileId={rowsOf} onAllFiles={() => setRowsOf(undefined)} jump={jump} onChanged={load} />}
@@ -281,6 +281,8 @@ type ReviewProps = {
 /** A few rows in plain words. Columns are only asked about when the app could not find them. */
 function Review({ filename, preview, mapping, ask, busy, onMap, onSend, onBack }: ReviewProps) {
   const missing = REQUIRED.filter((f) => !mapping[f]);
+  const [maybeWrong] = useState(() => !mapping.staff_code && !mapping.punch_time); // as it came in: not the moment someone clears a box
+  const known = FIELDS.filter((f) => mapping[f]);
   const picker = (fields: Field[]) => (
     <Form layout="vertical" style={{ maxWidth: 420 }}>
       {fields.map((f) => (
@@ -305,14 +307,20 @@ function Review({ filename, preview, mapping, ask, busy, onMap, onSend, onBack }
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <div>
         <Typography.Text strong style={{ fontSize: 16 }}>
-          {missing.length ? 'File này có cột hệ thống chưa nhận ra' : `✓ Đã đọc được ${num(preview.total)} dòng`}
+          {maybeWrong ? 'Có thể bạn chọn nhầm file' : missing.length ? 'File này có cột hệ thống chưa nhận ra' : `✓ Đã đọc được ${num(preview.total)} dòng`}
         </Typography.Text>
         <br />
         <Typography.Text type="secondary">{filename}</Typography.Text>
+        {maybeWrong && <div>Trong file không thấy cột mã nhân viên và cột giờ chấm.</div>}
       </div>
+      {maybeWrong && (
+        <Button type={missing.length ? 'primary' : 'default'} size="large" disabled={busy} onClick={onBack}>
+          Chọn file khác
+        </Button>
+      )}
       {ask.length > 0 && (
         <div>
-          <Typography.Paragraph>Trong file, cột nào là:</Typography.Paragraph>
+          <Typography.Paragraph>{maybeWrong ? 'Nếu đúng là file chấm công, hãy chỉ giúp cột nào là:' : 'Trong file, cột nào là:'}</Typography.Paragraph>
           {picker(ask)}
         </div>
       )}
@@ -326,7 +334,7 @@ function Review({ filename, preview, mapping, ask, busy, onMap, onSend, onBack }
           rowKey={(r) => preview.rows.indexOf(r)}
           dataSource={preview.rows}
           scroll={{ x: 'max-content' }}
-          columns={FIELDS.filter((f) => mapping[f]).map((f) => ({ title: FIELD_LABEL[f], key: f, render: (_, r) => value(f, r) }))}
+          columns={known.length ? known.map((f) => ({ title: FIELD_LABEL[f], key: f, render: (_, r) => value(f, r) })) : preview.headers.map((h, i) => ({ title: h, key: `${i}`, render: (_, r) => r[i] }))}
         />
       </div>
       {ask.length === 0 && <Collapse ghost size="small" items={[{ key: 'columns', label: 'Thông tin bị nhầm cột? Chọn lại', children: picker(FIELDS) }]} />}
@@ -334,17 +342,23 @@ function Review({ filename, preview, mapping, ask, busy, onMap, onSend, onBack }
         <Button type="primary" size="large" loading={busy} disabled={missing.length > 0} onClick={onSend}>
           Nhập vào hệ thống
         </Button>
-        <Button size="large" disabled={busy} onClick={onBack}>
-          Chọn file khác
-        </Button>
+        {!maybeWrong && (
+          <Button size="large" disabled={busy} onClick={onBack}>
+            Chọn file khác
+          </Button>
+        )}
       </Space>
     </Space>
   );
 }
 
 /** What happened, and the one thing to do next. */
-function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: () => void; onDetail: () => void }) {
-  const { inserted, errors, duplicates, summary } = result;
+function Done({ result, now, onAgain, onDetail }: { result: UploadResult; /** The same file in the list below: it changes with every answer. */ now?: FileRow; onAgain: () => void; onDetail: () => void }) {
+  const { errors, duplicates, summary } = result;
+  const left = now?.errorsOpen ?? errors;
+  const inserted = now?.punches ?? result.inserted;
+  // Answered, but no punch came of it.
+  const skipped = errors - left - (inserted - result.inserted);
   const range = summary && 'to' in summary ? summary : null;
   const when = range ? (range.from === range.to ? ` ngày ${fmt(range.to)}` : ` từ ${fmt(range.from)} đến ${fmt(range.to)}`) : '';
   return (
@@ -353,7 +367,7 @@ function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: ()
         <Typography.Title level={4} style={{ margin: 0 }}>
           {inserted > 0 ? `✓ Đã nhận ${num(inserted)} lượt chấm${when}` : 'Không có lượt chấm mới'}
         </Typography.Title>
-        <Typography.Text type="secondary">{errors === 0 ? 'Không có dòng nào cần xử lý. Bạn đã làm xong.' : `Còn ${num(errors)} dòng hệ thống chưa hiểu, bạn trả lời ở ngay bên dưới.`}</Typography.Text>
+        <Typography.Text type="secondary">{left > 0 ? `Còn ${num(left)} dòng hệ thống chưa hiểu, bạn trả lời ở ngay bên dưới.` : errors > 0 ? `Các dòng còn lại đã trả lời hết${skipped > 0 ? `, trong đó ${num(skipped)} dòng bỏ qua, không lưu` : ''}. Bạn đã làm xong.` : 'Không có dòng nào cần xử lý. Bạn đã làm xong.'}</Typography.Text>
         {duplicates > 0 && (
           <div>
             <Typography.Text type="secondary">{num(duplicates)} dòng đã có từ trước nên được bỏ qua, không cần làm gì.</Typography.Text>
@@ -365,7 +379,7 @@ function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: ()
       )}
       <Space wrap>
         {range && (
-          <Button type={errors > 0 ? 'default' : 'primary'} size="large" onClick={() => go('attendance', `date=${range.to}`)}>
+          <Button type={left > 0 ? 'default' : 'primary'} size="large" onClick={() => go('attendance', `date=${range.to}`)}>
             Xem chấm công ngày {fmt(range.to)} ›
           </Button>
         )}

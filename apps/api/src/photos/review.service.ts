@@ -3,10 +3,10 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { LedgerLine, Prisma, RepairBill } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { almostSame, isPhone } from './check.js';
+import { almostSame, isPhone, pageBefore } from './check.js';
 import { Drive, DriveError } from './drive.js';
 import { pictureOf } from './picture.js';
-import { BILL_EDITED, dayOf, keepCustomer } from './ledger.service.js';
+import { asReading, BILL_EDITED, BILL_REOPENED, dayOf, keepCustomer, WINDOW_DAYS } from './ledger.service.js';
 
 type Tx = Prisma.TransactionClient;
 export type LineInput = { plate: string | null; phone: string | null; bike: string | null; work: string | null; cash: number | null; transfer: number | null; billId: number | null; replaces?: number | null };
@@ -19,6 +19,8 @@ const MAX_TEXT = 300;
 const MAX_BILL_TEXT = 1000;
 /** Shown inside our own site: only real pictures, never a file type that can carry a script (SVG). */
 const SHOWN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
+/** Reasons that point to a page sent before. */
+const SENT_BEFORE = ['page_twice', 'already', 'changed', 'new_line'];
 const NOT_FOUND = 'Không tìm thấy mục này.';
 /** Approving means comparing with the picture, so sample rows without one are not shown here. */
 const FROM_PHOTO = { photoId: { not: null } };
@@ -26,6 +28,8 @@ const FROM_PHOTO = { photoId: { not: null } };
 const OPEN_PAGE = { OR: [{ lines: { some: { status: 'draft' as const } } }, { byHand: true, lines: { none: {} } }] };
 /** 22 branches send about 22 pages a day: the newest ones that are done are enough to look back at. */
 export const DONE_SHOWN = 300;
+/** To take one back that was removed by mistake: that is noticed soon. */
+const REMOVED_SHOWN = 100;
 const ymd = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 // ---------- what the page sends ----------
@@ -110,16 +114,17 @@ export class ReviewService {
     return { todo: draft + loose, any: pages + bills > 0 };
   }
 
-  /** Every page that still waits, however old, and the newest that are done. `billsTotal`: `bills` holds only the newest of them. */
+  /** Every page that still waits, however old, and the newest that are done. `billsTotal`: `bills` holds only the newest of them. `removedBills`: the newest a person left out. */
   async list() {
     const branch = { select: { code: true, name: true } };
     const include = { branch, photo: { select: { uploadedAt: true } }, lines: { select: { status: true, reasons: true, cash: true, transfer: true } } } as const;
     const loose = { lineId: null, status: 'draft' as const, ...FROM_PHOTO };
-    const [open, done, bills, billsTotal] = await Promise.all([
+    const [open, done, bills, billsTotal, removed] = await Promise.all([
       this.prisma.ledgerPage.findMany({ where: { ...FROM_PHOTO, ...OPEN_PAGE }, orderBy: { id: 'desc' }, include }),
       this.prisma.ledgerPage.findMany({ where: { ...FROM_PHOTO, NOT: OPEN_PAGE }, orderBy: { id: 'desc' }, take: DONE_SHOWN, include }),
       this.prisma.repairBill.findMany({ where: loose, orderBy: { id: 'desc' }, take: 300, include: { branch, items: { orderBy: { no: 'asc' } } } }),
       this.prisma.repairBill.count({ where: loose }),
+      this.prisma.repairBill.findMany({ where: { ...FROM_PHOTO, status: 'removed' }, orderBy: { id: 'desc' }, take: REMOVED_SHOWN, include: { branch, items: { orderBy: { no: 'asc' } } } }),
     ]);
     return {
       pages: [...open, ...done].map((p) => {
@@ -129,6 +134,7 @@ export class ReviewService {
       }),
       bills: bills.map((b) => ({ ...billView(b), branch: b.branch })),
       billsTotal,
+      removedBills: removed.map((b) => ({ ...billView(b), branch: b.branch })),
     };
   }
 
@@ -142,6 +148,7 @@ export class ReviewService {
     const free = await this.prisma.repairBill.findMany({ where: { branchId: p.branchId, lineId: null, status: 'draft', ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 100, include: { items: { orderBy: { no: 'asc' } } } });
     const alike = await this.alike(p.lines);
     const before = await this.before(p);
+    const sentBefore = await this.sentBefore(p);
     // Typing a page that was read already from another photo would count its money twice. A day can have two pages, so it is only said.
     const twin = p.byHand && p.date ? await this.prisma.ledgerPage.findFirst({ where: { branchId: p.branchId, date: p.date, id: { not: id }, lines: { some: { status: { not: 'removed' } } }, ...FROM_PHOTO }, select: { id: true } }) : null;
     return {
@@ -150,6 +157,7 @@ export class ReviewService {
       photoId: p.photoId,
       byHand: p.byHand,
       twin: twin?.id ?? null,
+      sentBefore,
       date: ymd(p.date),
       uploadedAt: p.photo!.uploadedAt,
       written: { cash: p.writtenCash, transfer: p.writtenTransfer, income: p.writtenIncome, expense: p.writtenExpense },
@@ -194,6 +202,23 @@ export class ReviewService {
       if (at >= 0) out.set(l.id, { id: others[at].id, amount: amount(others.splice(at, 1)[0]) });
     }
     return out;
+  }
+
+  /** For a page that the check found to be sent before: that page. The lines only say so, so the pages are compared again. */
+  private async sentBefore(p: { id: number; branchId: number; date: Date | null; writtenIncome: number | null; photo: { uploadedAt: Date } | null; lines: LedgerLine[] }): Promise<{ id: number; date: string | null; uploadedAt: Date } | null> {
+    if (!p.lines.some((l) => l.reasons.some((r) => SENT_BEFORE.includes(r)))) return null;
+    const since = new Date(p.photo!.uploadedAt.getTime() - WINDOW_DAYS * 86_400_000);
+    // As in the check: what was typed comes first, then what was saved first.
+    const others = await this.prisma.ledgerPage.findMany({
+      where: { branchId: p.branchId, id: { not: p.id }, OR: [{ byHand: true }, { id: { lt: p.id } }], photo: { uploadedAt: { gte: since } } },
+      orderBy: { id: 'asc' },
+      include: { photo: { select: { uploadedAt: true } }, lines: { orderBy: { rowNo: 'asc' } } },
+    });
+    const read = (x: { date: Date | null; writtenIncome: number | null; lines: LedgerLine[] }) => ({ ...asReading(x), written_income_total: x.writtenIncome === null ? null : x.writtenIncome / 1000 });
+    // This page as it is on the paper: its lines may have been left out already.
+    const page = read({ ...p, lines: p.lines.map((l) => ({ ...l, status: 'draft' as const })) });
+    const found = pageBefore(page, others.map((o) => ({ id: o.id, date: ymd(o.date), uploadedAt: o.photo!.uploadedAt, first: read(o), now: read(o) })));
+    return found && { id: found.id, date: found.date, uploadedAt: found.uploadedAt };
   }
 
   async image(photoId: number): Promise<{ data: Buffer; type: string }> {
@@ -397,6 +422,18 @@ export class ReviewService {
       const { count } = await tx.repairBill.updateMany({ where: { id, lineId: null, status: 'draft' }, data: { status: 'removed' } });
       if (!count) throw new ConflictException('Hóa đơn này đã được xử lý. Tải lại trang để xem.');
       await tx.reviewLog.create({ data: { billId: id, userId: who.userId, action: 'remove' } });
+    });
+    return { id };
+  }
+
+  /** Removed by mistake: it waits again, without a line. Never approved here or by the nightly job; a person joins it to its line. */
+  async reopenBill(id: number, who: Who) {
+    const bill = await this.prisma.repairBill.findFirst({ where: { id }, select: { branchId: true } });
+    if (!bill) throw new NotFoundException(NOT_FOUND);
+    await this.locked(bill.branchId, async (tx) => {
+      const { count } = await tx.repairBill.updateMany({ where: { id, lineId: null, status: 'removed' }, data: { status: 'draft', reasons: ['not_in_ledger'] } });
+      if (!count) throw new ConflictException('Hóa đơn này đã được mở lại. Tải lại trang để xem.');
+      await tx.reviewLog.create({ data: { billId: id, userId: who.userId, action: BILL_REOPENED } });
     });
     return { id };
   }

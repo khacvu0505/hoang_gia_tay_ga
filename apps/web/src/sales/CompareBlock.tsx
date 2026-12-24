@@ -30,7 +30,7 @@ export function CompareBlock({ data, shops, onOpen, onPoint }: { data: ReturnTyp
       {l.map((x) => (
         <li key={x.code}>
           <button type="button" className="hg-b" onClick={() => onOpen(x.code)} onPointerEnter={() => onPoint(x.code)} onPointerLeave={() => onPoint(null)} onFocus={() => onPoint(x.code)} onBlur={() => onPoint(null)}>
-            <span>{nameOf.get(x.code)}</span>
+            <span>{x.code} {nameOf.get(x.code)}</span>
             <span className="hg-n">
               <Change share={x.change} />
             </span>

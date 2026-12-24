@@ -26,6 +26,15 @@ export function UsersPage() {
   }, []);
   useEffect(() => void load(), [load]);
 
+  async function copy(m: NewPassword) {
+    try {
+      await navigator.clipboard.writeText(`Trang Hoàng Gia: ${window.location.origin}\nTên đăng nhập: ${m.login}\nMật khẩu: ${m.password}`);
+      message.success('Đã chép. Dán vào Zalo để gửi.');
+    } catch {
+      message.error('Trình duyệt không cho chép. Hãy ghi lại ba dòng này.');
+    }
+  }
+
   const ask = (title: string, content: string, okText: string, work: () => Promise<void>) =>
     modal.confirm({
       title,
@@ -106,10 +115,11 @@ export function UsersPage() {
         />
       )}
       {made && (
-        <Modal open title="Gửi cho người dùng" footer={<Button type="primary" onClick={() => setMade(null)}>Xong</Button>} onCancel={() => setMade(null)}>
+        <Modal open title="Gửi cho người dùng" footer={[<Button key="done" onClick={() => setMade(null)}>Xong</Button>, <Button key="copy" type="primary" onClick={() => void copy(made)}>Chép tin nhắn để gửi</Button>]} onCancel={() => setMade(null)}>
+          <Typography.Paragraph>Địa chỉ trang: <b style={{ overflowWrap: 'anywhere' }}>{window.location.origin}</b></Typography.Paragraph>
           <Typography.Paragraph>Tên đăng nhập: <b>{made.login}</b></Typography.Paragraph>
           <Typography.Paragraph>
-            Mật khẩu: <Typography.Text strong copyable={{ text: `Tên đăng nhập: ${made.login}\nMật khẩu: ${made.password}`, tooltips: ['Chép cả tên và mật khẩu', 'Đã chép'] }}>{made.password}</Typography.Text>
+            Mật khẩu: <b>{made.password}</b>
           </Typography.Paragraph>
           <Alert type="warning" showIcon title="Mật khẩu chỉ hiện một lần này. Nếu quên, bấm Đặt lại mật khẩu." />
         </Modal>

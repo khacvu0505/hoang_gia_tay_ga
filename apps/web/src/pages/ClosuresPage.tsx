@@ -5,6 +5,7 @@ import { Alert, App, AutoComplete, Button, Card, Col, DatePicker, Form, Radio, R
 import { Page, PageHead } from '../look/Look';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
+import { foldSearch } from '../text';
 import {
   createClosure,
   dayCount,
@@ -34,6 +35,7 @@ export function ClosuresPage() {
   const [closures, setClosures] = useState<Closure[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
+  const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<Closure | null>(null);
@@ -174,6 +176,9 @@ export function ClosuresPage() {
                 >
                   <Select
                     mode="multiple"
+                    open={picking} // closes after each choice: left open it covers the days and the button
+                    onOpenChange={setPicking}
+                    onSelect={() => setPicking(false)}
                     maxCount={editing ? 1 : undefined}
                     showSearch={{ filterOption }}
                     placeholder="Gõ mã hoặc tên chi nhánh"
@@ -197,7 +202,7 @@ export function ClosuresPage() {
                   { max: MAX_REASON, message: `Tối đa ${MAX_REASON} ký tự` },
                 ]}
               >
-                <AutoComplete options={REASON_SUGGESTIONS.map((r) => ({ value: r }))} placeholder="Ví dụ: Tết, Đi du lịch" maxLength={MAX_REASON} />
+                <AutoComplete options={REASON_SUGGESTIONS.map((r) => ({ value: r }))} filterOption={(input, o) => foldSearch.filterOption(input, { label: o?.value })} placement="topLeft" placeholder="Ví dụ: Tết, Đi du lịch" maxLength={MAX_REASON} />
               </Form.Item>
               <Space>
                 <Button type="primary" loading={saving} onClick={() => void save()}>

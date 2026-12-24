@@ -61,7 +61,7 @@ export function OverviewPage() {
   const attention: Attention[] = [
     ...(day ? buildAttention(day) : []),
     ...(noBook.length
-      ? [{ key: 'sales-no-book', tag: 'Thiếu sổ thu', text: `${noBook.length} chi nhánh chưa có sổ thu ngày ${dm(sales.lastDate!)}: ${noBook.slice(0, 5).map((m) => m.code).join(', ')}${noBook.length > 5 ? '…' : ''}`, open: () => go('sales') }]
+      ? [{ key: 'sales-no-book', tag: 'Thiếu sổ thu', text: `${noBook.length} chi nhánh chưa có sổ thu ngày ${dm(sales.lastDate!)}: ${noBook.map((m) => m.code).join(', ')}`, open: () => go('sales') }]
       : []),
     ...(month && sales.lastDate ? behindBranches(month) : []).map((m) => ({
       key: `sales-${m.code}`,
@@ -163,6 +163,7 @@ function SalesPanel({ view, compare, codes, date, sample }: { view: NonNullable<
             {weekday(date)} {dm(date)}
           </p>
           <span className="hg-n">{view.perDay.at(-1) == null ? '–' : <Money v={view.perDay.at(-1)!} />}</span>
+          {view.noBook.length > 0 && <p className="hg-lb">mới có {codes.length - view.noBook.length}/{codes.length} chi nhánh</p>}
         </div>
       </div>
       <MonthWave values={view.perDay} days={view.inMonth} month={month} need={view.lack ? view.need : null} size={phone ? { height: 150, top: 34 } : { height: 140, top: 28 }} label={`Doanh thu từng ngày trong tháng ${month}. Dùng phím mũi tên để xem từng ngày.`} />

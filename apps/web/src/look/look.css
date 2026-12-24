@@ -225,6 +225,8 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
 .ant-btn:not(:disabled):active { transform: translateY(1px); }
 .ant-table-cell .ant-btn-variant-link:not(.ant-btn-color-dangerous) { color: var(--ink2); } .ant-table-cell .ant-btn-variant-link:not(.ant-btn-color-dangerous):hover { color: var(--acc); }
 .ant-btn-color-primary.ant-btn-variant-solid:not(:disabled):hover { filter: brightness(1.08); }
+/* The header over a column that stays in view: nothing shows through it. */
+.ant-table .ant-table-thead > tr > .ant-table-cell-fix { background: var(--card); }
 .ant-table-cell[style*='text-align: right'] { font-family: var(--num); font-variant-numeric: tabular-nums; }
 .ant-table-wrapper .ant-table-tbody > tr > td { transition: background .15s; }
 .ant-tag.ant-tag-warning { color: var(--acc) !important; background: var(--up2) !important; }
@@ -237,6 +239,8 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
   .hg-nm i.br { display: none; } .hg-nm i:not(.hg-dot) { margin-left: 8px; } .hg-t th, .hg-t td { padding: 0 7px; } .hg-t td.go { width: 24px; padding: 0 8px 0 0; } .hg-duo { gap: 14px 20px; } .hg-tabs button { padding: 7px 8px; }
 }
 @media (max-width: 767px) {
+  /* A notice with buttons: the words first, the buttons under them. */
+  .ant-alert.ant-alert { flex-wrap: wrap; } .ant-alert .ant-alert-section { flex: 1 1 200px; }
   .hg-app, .hg-app.folded { display: block; } .hg-in { padding: 14px 14px 96px; } .hg-sample { padding: 6px 14px; }
   .hg-topbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); } .hg-topbar img { height: 30px; width: auto; display: block; margin-right: auto; } .hg-topbar .hg-sq-btn { width: 44px; height: 44px; }
   .hg-side-menu { position: fixed; inset: 0 auto 0 0; z-index: 101; width: 280px; height: auto; background: var(--bg); transform: translateX(-102%); visibility: hidden; transition: transform .28s var(--ease), visibility 0s .28s; }
@@ -261,6 +265,11 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
   .hg-t.hg-who tr.rw { min-height: 44px; padding: 10px 14px; } .hg-t.hg-who tr.rw td:first-child { grid-row: 1; } .hg-t.hg-who tr.rw td.hg-n { display: block; } .hg-t.hg-who tr.rw td.p:not(:empty) { display: block; grid-column: 1 / 3; }
   .hg-only-phone { display: block; } .hg-copy { width: 100%; } .hg-addr { display: block; max-width: 92px; white-space: normal; font-size: 13px; line-height: 1.3; color: var(--ink2); }
   .hg-who .hg-nm { min-height: 44px; } .hg-who .p > div { line-height: 40px; } .hg-who .p > div + div { margin: 0; } .hg-who .hg-name { text-decoration-color: var(--line2); } .hg-who .p .only-phone { display: inline; } .hg-t.hg-who .fold, .hg-t.hg-who .fold td { display: block; } .hg-who .fold .hg-b { padding: 14px; min-height: 48px; } .hg-who .fold em { margin-left: 0; }
+  /* Calendars: one month, the quick choices above it in rows. Side by side they are wider than a phone. */
+  .ant-picker-dropdown:has(.ant-picker-date-panel) { left: 14px !important; right: 14px !important; max-width: calc(100vw - 28px); } .ant-picker-dropdown .ant-picker-range-arrow { display: none; }
+  .ant-picker-dropdown .ant-picker-panel-layout { flex-direction: column; } .ant-picker-dropdown .ant-picker-presets { max-width: none !important; width: 100%; flex: none; height: auto; overflow: visible; } .ant-picker-dropdown .ant-picker-presets ul { flex: 1; height: auto !important; min-height: 0; display: flex; flex-wrap: wrap; gap: 4px; border-inline-end: 0; border-block-end: 1px solid var(--line); } .ant-picker-dropdown .ant-picker-presets ul li { margin: 0 !important; padding: 10px; }
+  .ant-picker-dropdown :is(.ant-picker-panels, .ant-picker-panels > .ant-picker-panel, .ant-picker-date-panel) { width: 100%; } .ant-picker-dropdown .ant-picker-date-panel .ant-picker-body { padding-inline: 8px; } .ant-picker-dropdown .ant-picker-date-panel .ant-picker-content { width: 100%; }
+  .ant-picker-dropdown .ant-picker-panels > .ant-picker-panel:nth-child(2) { display: none; } .ant-picker-dropdown .ant-picker-panels > .ant-picker-panel:first-child :is(.ant-picker-header-next-btn, .ant-picker-header-super-next-btn) { visibility: visible !important; }
   .hg-nm { min-height: 44px; flex-wrap: wrap; align-content: center; } .hg-nm b { width: calc(100% - 17px); white-space: normal; line-height: 1.35; } .hg-nm i:not(.hg-dot), .hg-nm i.br { display: block; margin: 0 8px 0 0; font-size: 12.5px; } .hg-nm b + i:not(.hg-dot) { margin-left: 16px; }
 }
 @media (min-width: 768px) { .hg-veil { display: none; } }

@@ -8,7 +8,8 @@ export type Staff = {
   id: number;
   code: string;
   name: string;
-  branch: { id: number; code: string; name: string };
+  branch: { id: number; code: string; name: string }; // today
+  next: { date: string; branch: { id: number; code: string; name: string } } | null; // a move that has not begun
   startDate: string | null; // YYYY-MM-DD; null = no limit
   endDate: string | null; // last working day, included
   aliases: OtherCode[];
@@ -34,6 +35,8 @@ export const loadBranches = () => api<Branch[]>('/catalog/branches');
 export const createStaff = (json: StaffBody & { code: string }) => api<{ id: number; retry: Retry; rebuilt: Rebuilt }>('/catalog/staff', { method: 'POST', json });
 export const updateStaff = (id: number, json: StaffBody & { moveDate: string | null }) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}`, { method: 'PUT', json });
 export const deleteStaff = (id: number) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}`, { method: 'DELETE' });
+/** Huỷ lịch chuyển: only before its day. */
+export const cancelMove = (id: number) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}/move`, { method: 'DELETE' });
 export const createBranch = (json: { code: string; name: string }) => api<{ id: number; retry: Retry }>('/catalog/branches', { method: 'POST', json });
 export const renameBranch = (id: number, name: string) => api(`/catalog/branches/${id}`, { method: 'PUT', json: { name } });
 export const deleteBranch = (id: number) => api(`/catalog/branches/${id}`, { method: 'DELETE' });
@@ -41,6 +44,9 @@ export const addOtherCode = (json: { kind: CodeKind; code: string; targetId: num
 export const deleteOtherCode = (id: number) => api(`/catalog/aliases/${id}`, { method: 'DELETE' });
 
 export const fmt = (d: string) => d.split('-').reverse().join('/');
+
+/** "Từ 25/12/2026 chuyển sang CN05", the same words everywhere. */
+export const nextText = (n: { date: string; branch: { code: string } }) => `Từ ${fmt(n.date)} chuyển sang ${n.branch.code}`;
 
 /** left = the last working day is over; soon = the first working day has not come yet. */
 export function staffState(s: Pick<Staff, 'startDate' | 'endDate'>, today: string): 'working' | 'left' | 'soon' {

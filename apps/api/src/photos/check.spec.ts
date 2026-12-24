@@ -1,5 +1,5 @@
 // Every rule that decides Confirm or Draft. Made-up plates and phones.
-import { type Bill, type BillReading, check, dong, type Page, type PageReading } from './check.js';
+import { type Bill, type BillReading, check, dong, type Page, pageBefore, type PageReading } from './check.js';
 
 const DAY = '2026-12-22';
 const SENT = new Date('2026-12-22T22:00:00+07:00');
@@ -165,5 +165,28 @@ describe('a Bill line and its hóa đơn', () => {
     const r = check([sent(p), sent(p, undefined, 2)], [bill(1)]);
     expect(r.lines.map((l) => [l.pagePhotoId, l.billPhotoId, l.reasons.length > 0])).toEqual([[1, 101, false], [1, null, false], [2, null, true], [2, null, true]]);
     expect(r.bills[0].reasons).toEqual([]);
+  });
+});
+
+describe('which page was sent before', () => {
+  const lines = [1, 2, 3, 4].map((r) => line(r));
+  const there = (id: number, first: PageReading, now = first) => ({ id, first, now });
+  const id = (p: PageReading, ...earlier: ReturnType<typeof there>[]) => pageBefore(p, earlier)?.id ?? null;
+  it('the one with the same lines, also under another day', () => {
+    const other = page([7, 8, 9].map((r) => line(r)));
+    expect(id(page(lines), there(1, page(lines, { date: '2026-12-21' })), there(2, other))).toBe(1);
+  });
+  it('the most lines in common, then the same day', () => {
+    expect(id(page(lines), there(1, page(lines.slice(0, 2))), there(2, page(lines, { date: '2026-12-21' })))).toBe(2);
+    expect(id(page(lines), there(1, page(lines)), there(2, page(lines, { date: '2026-12-21' })))).toBe(1);
+  });
+  it('none: another page, or its lines were removed since', () => {
+    expect(id(page(lines), there(1, page([7, 8, 9].map((r) => line(r)))))).toBeNull();
+    expect(id(page(lines), there(1, page(lines, { date: '2026-12-21' }), page([])))).toBeNull();
+  });
+  it('agrees with the check: a page it calls "twice" always has a page before it', () => {
+    const [a, b] = [page(lines, { date: '2026-12-21' }), page(lines)];
+    expect(why(check([sent(a), sent(b, undefined, 2)], [])).slice(4).every((r) => r.includes('page_twice'))).toBe(true);
+    expect(id(b, there(1, a))).toBe(1);
   });
 });

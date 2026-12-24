@@ -5,12 +5,14 @@ import { Page, PageHead } from '../look/Look';
 import { PlusOutlined } from '@ant-design/icons';
 import { BranchModal, type BranchTarget } from '../catalog/BranchModal';
 import {
-  deleteBranch, deleteStaff, filterStaff, fmt, loadBranches, loadStaff, staffState,
+  deleteBranch, deleteStaff, filterStaff, fmt, loadBranches, loadStaff, nextText, staffState,
   type Branch, type Staff, type StaffFilter,
 } from '../catalog/catalog';
 import { StaffModal, type StaffTarget } from '../catalog/StaffModal';
 import { foldSearch } from '../text';
 import { todoChanged } from '../todo';
+import { go } from '../App';
+import { mayOpen, useMe } from '../auth/auth';
 import { StaffLink } from '../search/staffLink';
 
 type Tab = 'staff' | 'branches';
@@ -30,6 +32,7 @@ const Codes = ({ codes }: { codes: { id: number; code: string }[] }) => (
 const Soft = ({ children }: { children: ReactNode }) => <Typography.Text type="secondary">{children}</Typography.Text>;
 
 export function CatalogPage() {
+  const { role } = useMe();
   const { message, modal } = App.useApp();
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -118,7 +121,7 @@ export function CatalogPage() {
         dataSource={shown}
         scroll={{ x: 'max-content' }}
         pagination={{ defaultPageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
-        locale={{ emptyText: 'Không có ai khớp' }}
+        locale={{ emptyText: filter.show !== 'all' && filterStaff(staff, { ...filter, show: 'all' }, today).length ? `Không có ai ở mục này. Người bạn tìm ở mục "${filter.show === 'working' ? 'Đã nghỉ việc' : 'Đang làm'}".` : 'Không có ai khớp' }}
         columns={[
           { title: 'Mã', dataIndex: 'code', sorter: (a, b) => a.code.localeCompare(b.code) },
           { title: 'Họ tên', key: 'name', sorter: (a, b) => a.name.localeCompare(b.name, 'vi'), render: (_, s) => <StaffLink id={s.id}>{s.name}</StaffLink> },
@@ -130,6 +133,7 @@ export function CatalogPage() {
               <span title={s.branch.name}>
                 <b>{s.branch.code}</b>
                 {s.moves[0] && <Soft> · từ {fmt(s.moves[0].date)}, trước đó {s.moves[0].fromBranch}</Soft>}
+                {s.next && <div>{nextText(s.next)}</div>}
               </span>
             ),
           },
@@ -156,6 +160,7 @@ export function CatalogPage() {
           {
             title: '',
             key: 'act',
+            fixed: 'right', // on a phone the table is wider than the screen
             align: 'right',
             render: (_, s) => (
               <Space>
@@ -171,8 +176,9 @@ export function CatalogPage() {
 
   const branchTab = (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setBranchTarget({ branch: null })}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {mayOpen(role, 'sources') && <a onClick={() => go('sources', 'folders=1')}>Thư mục ảnh Google Drive của từng chi nhánh ›</a>}
+        <Button type="primary" icon={<PlusOutlined />} style={{ marginInlineStart: 'auto' }} onClick={() => setBranchTarget({ branch: null })}>
           Thêm chi nhánh
         </Button>
       </div>
@@ -208,6 +214,7 @@ export function CatalogPage() {
           {
             title: '',
             key: 'act',
+            fixed: 'right', // on a phone the table is wider than the screen
             align: 'right',
             render: (_, b) => (
               <Space>

@@ -54,7 +54,7 @@ export function KpiTargetsPage() {
         />
         }
       >
-        Gõ số rồi bấm Enter là lưu. Tháng chưa đặt thì dùng số của tháng trước.
+        Gõ số rồi bấm ra ngoài là lưu. Tháng chưa đặt thì dùng số của tháng trước.
       </PageHead>
 
       <Alert type="info" showIcon title="Số ban đầu là số mẫu. Số bạn sửa chỉ lưu trên trình duyệt này." />

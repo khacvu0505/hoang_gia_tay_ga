@@ -32,7 +32,7 @@ function fakePrisma(opts: { existingFileId?: number; punchInDb?: Date; rebuildFa
   };
   const prisma = {
     uploadFile: { findUnique: async () => (opts.existingFileId ? { id: opts.existingFileId } : null) },
-    staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1 }] },
+    staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1, moves: [] }] },
     branch: { findMany: async () => [{ id: 1, code: 'CN01' }, { id: 2, code: 'CN02' }] },
     codeAlias: { findMany: async () => aliases },
     typeWord: { findMany: async () => [{ word: 'in1', type: 'in' }] },

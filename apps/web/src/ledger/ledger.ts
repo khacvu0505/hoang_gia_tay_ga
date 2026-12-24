@@ -9,12 +9,12 @@ export type Line = { id: number; rowNo: number; plate: string | null; phone: str
 type Branch = { code: string; name: string };
 export type PageRow = { id: number; branch: Branch; byHand: boolean; date: string | null; uploadedAt: string; draft: number; confirmed: number; draftMoney: number; confirmedMoney: number; same: boolean };
 export type LooseBill = Bill & { branch: Branch };
-/** `byHand`: a person types this page from its photo. `twin`: then, another page of the same store and day. */
-export type Page = { id: number; branch: Branch; photoId: number; byHand: boolean; twin: number | null; date: string | null; uploadedAt: string; written: { cash: number | null; transfer: number | null; income: number | null; expense: number | null }; lines: Line[]; freeBills: Bill[] };
+/** `byHand`: a person types this page from its photo. `twin`: then, another page of the same store and day. `sentBefore`: the page this one repeats. */
+export type Page = { id: number; branch: Branch; photoId: number; byHand: boolean; twin: number | null; sentBefore: { id: number; date: string | null; uploadedAt: string } | null; date: string | null; uploadedAt: string; written: { cash: number | null; transfer: number | null; income: number | null; expense: number | null }; lines: Line[]; freeBills: Bill[] };
 export type LineBody = Pick<Line, 'plate' | 'phone' | 'bike' | 'work' | 'cash' | 'transfer'> & { billId: number | null; replaces?: number };
 
-/** Every page that waits, the newest that are done, and the newest hóa đơn without a line (`billsTotal`: how many there are in all). */
-export type Pages = { pages: PageRow[]; bills: LooseBill[]; billsTotal: number };
+/** Every page that waits, the newest that are done, and the newest hóa đơn without a line (`billsTotal`: how many there are in all). `removedBills`: the newest that a person left out. */
+export type Pages = { pages: PageRow[]; bills: LooseBill[]; billsTotal: number; removedBills: LooseBill[] };
 export const loadPages = () => api<Pages>('/ledger/pages');
 /** Work first, then the newest day, then CN01 to CN22. */
 export const inOrder = (pages: PageRow[]) => {
@@ -39,6 +39,7 @@ export const reopenLine = (id: number) => api(`/ledger/lines/${id}/reopen`, { me
 /** Money in đồng. Never revenue by itself: the sổ thu line still has to be approved. */
 export const saveBill = (id: number, bill: Pick<Bill, 'items' | 'notes'>) => api(`/ledger/bills/${id}`, { method: 'PUT', json: bill });
 export const removeBill = (id: number) => api(`/ledger/bills/${id}/remove`, { method: 'POST' });
+export const reopenBill = (id: number) => api(`/ledger/bills/${id}/reopen`, { method: 'POST' });
 export type PhotoKind = 'so_thu' | 'hoa_don';
 /** Which paper a photo shows; it is then read again as that one. */
 export const setPhotoKind = (photoId: number, kind: PhotoKind | 'skip') => api(`/photos/${photoId}/kind`, { method: 'PUT', json: { kind } });
@@ -81,7 +82,11 @@ export const dong = (n: number | null) => (n === null ? '–' : n.toLocaleString
  */
 export const fullDong = (n: number | null) => (n !== null && (n < 10_000 || n % 1000 !== 0) ? n * 1000 : n);
 
-export const pageReasons = (lines: Line[]) => Object.keys(PAGE_REASONS).filter((r) => lines.some((l) => l.status === 'draft' && l.reasons.includes(r))).map((r) => PAGE_REASONS[r]);
+/** `sentBefore`: how the page this one repeats is called, when it is known. */
+export const pageReasons = (lines: Line[], sentBefore: string | null = null) =>
+  Object.keys(PAGE_REASONS)
+    .filter((r) => lines.some((l) => l.status === 'draft' && l.reasons.includes(r)))
+    .map((r) => (r === 'page_twice' && sentBefore ? PAGE_REASONS[r].replace('một trang đã gửi trước', `trang ${sentBefore}`) : PAGE_REASONS[r]));
 export const lineReasons = (l: Pick<Line, 'reasons' | 'bill' | 'near' | 'before'>) =>
   l.reasons
     .filter((r) => !(r in PAGE_REASONS))

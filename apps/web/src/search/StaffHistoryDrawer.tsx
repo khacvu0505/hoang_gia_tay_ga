@@ -4,11 +4,12 @@ import { Alert, Descriptions, Drawer, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { api } from '../api';
+import { nextText } from '../catalog/catalog';
 import { Loading } from '../look/Look';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
 
 type Day = { date: string; status: StatusKey; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
-type History = { staff: { id: number; code: string; name: string; branch: { code: string; name: string } }; days: Day[] };
+type History = { staff: { id: number; code: string; name: string; branch: { code: string; name: string }; next: { date: string; branch: { code: string } } | null }; days: Day[] };
 type Meta = { firstDate: string; lastDate: string } | null;
 
 const DAYS = 14;
@@ -59,6 +60,7 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
           <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered style={{ marginBottom: 16 }}>
             <Descriptions.Item label="Chi nhánh">
               {data.staff.branch.code} – {data.staff.branch.name}
+              {data.staff.next && <div>{nextText(data.staff.next)}</div>}
             </Descriptions.Item>
             <Descriptions.Item label="Khoảng">
               {range ? `${dayjs(range[0]).format('DD/MM')} → ${dayjs(range[1]).format('DD/MM/YYYY')}` : ''} ({days.length} ngày làm)

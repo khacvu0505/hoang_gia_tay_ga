@@ -24,7 +24,7 @@ export function AccountMenu({ compact }: { compact: boolean }) {
         trigger={['click']}
         menu={{
           items: [
-            { type: 'group', label: `${me.name} · ${ROLE_LABEL[me.role]}` },
+            { type: 'group', label: me.name === ROLE_LABEL[me.role] ? me.name : `${me.name} · ${ROLE_LABEL[me.role]}` },
             { key: 'password', label: 'Đổi mật khẩu' },
             { key: 'logout', label: 'Đăng xuất' },
           ],

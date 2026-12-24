@@ -9,6 +9,8 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 > **Bản kịch bản này đi theo code mới ở máy phát triển (từ 23/12, Cần xử lý nằm ngay trong trang Nhập chấm công).** Máy demo đã chốt riêng dùng
 > bản kịch bản **nằm trong máy đó**: các số 206 / 15 / 221 / 219 ở máy đó vẫn đúng cho máy đó.
 
+> **Link cho khách tự xem (từ 24/12):** https://hoang-gia-admin.up.railway.app, vào thẳng, dữ liệu mẫu. Kịch bản này vẫn chạy **trên máy**: link không quét ảnh Drive, không đọc ảnh, không gửi Zalo.
+
 ---
 
 ## 0. Chuẩn bị (30 phút trước)
@@ -135,16 +137,16 @@ gom thành câu hỏi (toàn bộ có **177** dòng: 165 + 12). Số trên thanh
 ## 5. Quy tắc chấm công — "đổi giờ, số đổi ngay" (4 phút)
 
 Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả chi nhánh, trễ sau **07:30**, về sớm trước **17:30**, từ **01/01/2026**
-(Lịch sử phiên bản có 1 dòng). Ô "Từ ngày" tự điền **07/12/2026** (ngày đầu tiên có dữ liệu).
+(bảng "Các lần đổi quy tắc" có 1 dòng). Ô **"Tính từ ngày"** để trống, phải tự chọn (từ 24/12): bấm vào ô rồi chọn **Từ ngày đầu có dữ liệu** là ra **07/12/2026**.
 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
-| Đổi "Trễ nếu vào sau" thành **07:20**, Từ ngày **07/12/2026** | Câu ví dụ: "Vào lúc 07:20 vẫn đúng giờ; vào 07:26 là trễ 6 phút…" |
+| Đổi "Trễ nếu vào sau" thành **07:20** (gõ `7:20` cũng được), Tính từ ngày: **07/12/2026** | Câu ví dụ: "Vào lúc 07:20 vẫn đúng giờ; vào 07:26 là trễ 6 phút…" |
 | **Xem trước** | Sau khi tải 21/12: lượt đi trễ **217 → ?**, về sớm (**85**) và vắng (**65**) không đổi. Số "sau" đọc trên màn hình (chưa đo được vì cần tải file 21/12); riêng 07/12–20/12 là 197 → 597 (+400), phút trễ 4419 → 8368 |
 | **Lưu và tính lại** → xác nhận | "Đã lưu. Đã tính lại từ 07/12/2026 đến 21/12/2026." |
 | Mở **Chấm công** → biểu đồ Trễ và vắng | Đường "Trễ" cao hẳn lên |
-| Về **Quy tắc chấm công**: Lịch sử có 2 dòng (01/01 → 06/12 "Cũ", 07/12 "Đang dùng"). Đặt lại **07:30**, cùng ngày **07/12/2026** → Lưu | Sửa đè phiên bản 07/12, số trở về như cũ (217 lượt trễ) |
-| Thử **Ân hạn = 5 phút** (chỉ Xem trước) | Câu ví dụ: "Vào lúc 07:35 vẫn đúng giờ; vào 07:41 là trễ 11 phút (tính từ 07:30…)" |
+| Về **Quy tắc chấm công**: bảng dưới có 2 dòng (01/01 → 06/12 "Cũ", 07/12 "Đang dùng"). Đặt lại **07:30**, chọn lại ngày **07/12/2026** → Lưu | Sửa đè dòng 07/12, số trở về như cũ (217 lượt trễ) |
+| Thử **Cho phép trễ thêm = 5 phút** (chỉ Xem trước, nhớ chọn ngày) | Câu ví dụ: "Vào lúc 07:35 vẫn đúng giờ; vào 07:41 là trễ 11 phút (tính từ 07:30…)" |
 
 > Nói: "Đổi quy tắc chỉ áp dụng từ ngày chọn; các ngày trước giữ quy tắc cũ, nên báo cáo cũ không bị thay đổi âm thầm."
 
@@ -176,7 +178,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
-| **Chi nhánh, nhân sự** → **Sửa** một người → đổi chi nhánh | Hiện lựa chọn "Chuyển từ CN…: những ngày trước vẫn tính cho CN…" và ngày chuyển → **Huỷ** |
+| **Chi nhánh, nhân sự** → **Sửa** một người → đổi chi nhánh | Hiện lựa chọn "Chuyển từ CN…: những ngày trước vẫn tính cho CN…" và ngày chuyển (chọn được cả ngày sắp tới, có nút **Ngày mai**) → **Huỷ** |
 | **Nhập chấm công** → **"Mã này là của ai?"** | Mã nhiều lượt chấm nhất đứng đầu (**NV900**, 3 lượt): chọn người, hoặc **Người mới** |
 | **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; Sổ thu, hóa đơn: số chi nhánh đã có thư mục và số ảnh đã đọc |
 
@@ -254,7 +256,7 @@ Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, 
 | Mở **Kinh doanh**, tìm dòng **CN01** | Cạnh tên ghi **chưa có sổ** và ngày | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
 | Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét ngay** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
 | **Duyệt sổ thu** → trang CN01 | Dòng 4 nằm **trên cùng**: **Khác số tiền trên hóa đơn (950.000)**; 7 dòng kia **✓ Đã tính** | "Sổ ghi 850, hóa đơn ghi 950, lệch 100 nghìn. App không đoán, nó dừng lại hỏi." |
-| Bấm dòng 4 → xem hai ảnh → sửa thành **950.000** (gõ 950 cũng được) → duyệt | Dòng thành **✓ Đã tính**; tổng cộng lệch với tổng viết trên giấy 100.000 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
+| Bấm dòng 4 → xem hai ảnh → sửa thành **950.000** (gõ 950 cũng được) → duyệt | Dòng thành **✓ Đã tính**; bảng cộng ghi **"Khác tổng ghi trong sổ"**, lệch 100.000 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
 | (Nếu có món đọc sai, thiếu) dòng có hóa đơn → **Sửa hóa đơn** → gõ lại theo ảnh → **Lưu hóa đơn** | Tên món, giá và tổng đổi ngay | "Chữ viết tay khó đọc thì người duyệt gõ lại. Sửa giá hóa đơn không tự cộng tiền, vẫn phải có người duyệt dòng sổ thu." |
 | Dòng 1 → **Xem khách hàng** | **Anh Đức**, 0900 012 384: **3 lần ghé** (CN01 hôm qua có hóa đơn và ảnh; 2 lần cũ gắn nhãn **mẫu**, một lần ở CN17) | "Khách cũ, từng sửa ở chi nhánh khác. Lịch sử là chung cả công ty." |
 | **Khách hàng** → tìm **7083** | Ra khách vừa được tạo từ sổ | "Không ai phải nhập tay. Khách mới tự có khi dòng sổ được duyệt." |
@@ -327,6 +329,8 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 - **Trang trắng / "Không tải được dữ liệu"**: API chưa chạy → Terminal 1 `cd apps/api && pnpm start:dev`, tải lại trang.
 - **Số không khớp kịch bản**: chạy lại `pnpm demo:reset` (gõ `RESET`), tải lại trang.
 - **Lỡ lưu quy tắc sai**: vào Quy tắc chấm công, lưu lại **07:30 / 0 / 17:30 từ 07/12/2026** (cùng ngày bắt đầu sẽ sửa đè).
+  Lỡ lưu quy tắc cho một ngày **sắp tới**: bấm **Xoá** cạnh dòng "Sắp tới".
+- **Bỏ nhầm hóa đơn**: cuối trang Duyệt sổ thu → **Xem hóa đơn đã bỏ** → **Mở lại**.
 - **Máy chiếu hoặc máy tính lỗi**: bản demo chỉ chạy trên máy này (điện thoại không mở được) → dùng ảnh chụp dự phòng trong
   `docs/demo-screenshots/` (chụp lại ngày 20/12 với 22 chi nhánh, sau bước 5 của buổi chạy thử; có thêm `10-chi-tiet-file.png`).
   **Ảnh này là giao diện cũ (trước 23/12), cần chụp lại sau lần chạy thử tới.**

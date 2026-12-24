@@ -6,9 +6,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { type BillReading, check, dong, type PageReading, type Reason } from './check.js';
 
 /** Older photos are settled: they are not compared again when new ones arrive. */
-const WINDOW_DAYS = 14;
+export const WINDOW_DAYS = 14;
 /** The log of a hóa đơn that was only corrected. It says nothing about which line it belongs to, so it does not settle it. */
 export const BILL_EDITED = 'edit';
+/** The log of a hóa đơn that a person took back after removing it. From then on only a person joins it to a line. */
+export const BILL_REOPENED = 'reopen';
 type Tx = Prisma.TransactionClient;
 
 /** The day a person set on the page wins over the day that was read. */
@@ -71,7 +73,7 @@ export class LedgerService {
           include: {
             reads: { where: { error: null }, orderBy: { id: 'asc' }, select: { kind: true, payload: true } },
             page: { include: { lines: { include: { _count: { select: { reviews: true } } } } } },
-            bill: { include: { items: true, _count: { select: { reviews: { where: { action: { not: BILL_EDITED } } } } } } },
+            bill: { include: { items: true, _count: { select: { reviews: { where: { action: { not: BILL_EDITED } } } } }, reviews: { where: { action: BILL_REOPENED }, take: 1, select: { id: true } } } },
           },
         });
         // Only what was read as the paper it is: sorting answers and readings from before a type change do not count.
@@ -83,7 +85,9 @@ export class LedgerService {
           if (p.page?.byHand) return { ...p, first: asReading(p.page), second: null, typed: true };
           return { ...p, first: withDate(p.reads[0].payload as PageReading, p.page?.date), second: (p.reads[1]?.payload ?? null) as PageReading | null, typed: false };
         });
-        const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed').map((p) => ({ ...p, ...withPrices(p.reads[0].payload as BillReading, p.bill?.items) }));
+        /** Waits for a person: it must not be the second paper that lets a line pass by itself. */
+        const reopened = (b: (typeof usable)[number]['bill']) => b !== null && b.status === 'draft' && b.lineId === null && b.reviews.length > 0;
+        const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed' && !reopened(p.bill)).map((p) => ({ ...p, ...withPrices(p.reads[0].payload as BillReading, p.bill?.items) }));
         /** Its price was typed by a person: no longer a second paper that proves the first, so its line is never confirmed by itself. */
         const edited = new Set(bills.filter((b) => b.edited).map((b) => b.id));
 

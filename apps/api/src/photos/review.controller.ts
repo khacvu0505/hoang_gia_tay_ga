@@ -120,4 +120,11 @@ export class ReviewController {
   removeBill(@Param('id', ParseIntPipe) id: number, @CurrentUser() me: Me) {
     return this.review.removeBill(id, { userId: me.id });
   }
+
+  /** Back to waiting, never approved. */
+  @Post('bills/:id/reopen')
+  @HttpCode(200)
+  reopenBill(@Param('id', ParseIntPipe) id: number, @CurrentUser() me: Me) {
+    return this.review.reopenBill(id, { userId: me.id });
+  }
 }

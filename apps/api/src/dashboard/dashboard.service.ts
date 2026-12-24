@@ -1,6 +1,7 @@
 // Read-only queries for the dashboard. Everything comes from mart.* (built by the summary SQL) plus names from core.*.
 // Dates in and out are local Vietnam dates as "YYYY-MM-DD"; times are local "HH:MM".
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { branchOn, staffOn } from '../catalog/branch-on.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkRange, localDate } from '../summary/summary.service.js';
@@ -51,7 +52,7 @@ export class DashboardService {
   async branches() {
     return this.prisma.$queryRaw<{ id: number; code: string; name: string; staffCount: number }[]>`
       SELECT b.id, b.code, b.name, count(s.id)::int AS "staffCount"
-      FROM core.branch b LEFT JOIN core.staff s ON s.branch_id = b.id AND (s.end_date IS NULL OR s.end_date >= ${localDate(new Date())}::date)
+      FROM core.branch b LEFT JOIN ${staffOn(localDate(new Date()))} s ON s.branch_id = b.id AND (s.end_date IS NULL OR s.end_date >= ${localDate(new Date())}::date)
       GROUP BY b.id ORDER BY b.code`;
   }
 
@@ -173,8 +174,9 @@ export class DashboardService {
   async search(q: string) {
     const needle = fold(q ?? '');
     if (needle.length === 0) return { staff: [], branches: [] };
+    const today = localDate(new Date());
     const [staff, branches] = await Promise.all([
-      this.prisma.staff.findMany({ select: { id: true, code: true, name: true, branch: { select: { code: true } } } }),
+      this.prisma.staff.findMany({ select: { id: true, code: true, name: true, branch: { select: { code: true } }, moves: { select: { date: true, fromBranch: { select: { code: true } } } } } }),
       this.prisma.branch.findMany({ select: { id: true, code: true, name: true } }),
     ]);
     const hit = (...xs: string[]) => xs.some((x) => fold(x).includes(needle));
@@ -182,7 +184,7 @@ export class DashboardService {
       staff: staff
         .filter((s) => hit(s.code, s.name))
         .slice(0, 10)
-        .map((s) => ({ id: s.id, code: s.code, name: s.name, branchCode: s.branch.code })),
+        .map((s) => ({ id: s.id, code: s.code, name: s.name, branchCode: branchOn(s, today).now.code })),
       branches: branches.filter((b) => hit(b.code, b.name)).slice(0, 5),
     };
   }
@@ -190,11 +192,13 @@ export class DashboardService {
   /** One person's days in the range, newest first. */
   async staffDays(staffId: number, from: string, to: string) {
     checkRange(from, to);
-    const staff = await this.prisma.staff.findUnique({
+    const found = await this.prisma.staff.findUnique({
       where: { id: staffId },
-      select: { id: true, code: true, name: true, branch: { select: { code: true, name: true } } },
+      select: { id: true, code: true, name: true, branch: { select: { code: true, name: true } }, moves: { select: { date: true, fromBranch: { select: { code: true, name: true } } } } },
     });
-    if (!staff) throw new BadRequestException(`No staff with id ${staffId}.`);
+    if (!found) throw new BadRequestException(`No staff with id ${staffId}.`);
+    const { now, next } = branchOn(found, localDate(new Date()));
+    const staff = { id: found.id, code: found.code, name: found.name, branch: now, next };
     const days = await this.prisma.$queryRaw<
       { date: string; status: string; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean }[]
     >`

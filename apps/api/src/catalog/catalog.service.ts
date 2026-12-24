@@ -4,6 +4,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { localDate, SummaryService } from '../summary/summary.service.js';
+import { branchOn, staffOn } from './branch-on.js';
 import { asDate, BEGINNING, changedFrom, ymd, type AliasInput, type BranchInput, type StaffCreate, type StaffUpdate } from './catalog.input.js';
 
 /** What a rebuild did; the change itself is saved either way. */
@@ -13,11 +14,14 @@ export type StaffRow = {
   id: number;
   code: string;
   name: string;
+  /** Today. */
   branch: { id: number; code: string; name: string };
+  /** A move that is written down but has not begun. */
+  next: { date: string; branch: { id: number; code: string; name: string } } | null;
   startDate: string | null;
   endDate: string | null;
   aliases: { id: number; code: string }[];
-  /** Newest first: until the day before `date` the person worked at `fromBranch`. */
+  /** The ones that have begun, newest first: until the day before `date` the person worked at `fromBranch`. */
   moves: { date: string; fromBranch: string }[];
   /** No punch yet, so the person can be deleted (a typing mistake). */
   canDelete: boolean;
@@ -34,6 +38,7 @@ export type BranchRow = {
 };
 
 const LOCK = 'core.catalog';
+const vn = (d: string) => d.split('-').reverse().join('/');
 const orNull = (d: string | null) => (d === null ? null : asDate(d));
 
 @Injectable()
@@ -50,7 +55,7 @@ export class CatalogService {
     const today = localDate(new Date());
     return this.prisma.$queryRaw<BranchRow[]>`
       SELECT b.id, b.code, b.name,
-             (SELECT count(*)::int FROM core.staff s WHERE s.branch_id = b.id AND (s.end_date IS NULL OR s.end_date >= ${today}::date)) AS "staffCount",
+             (SELECT count(*)::int FROM ${staffOn(today)} s WHERE s.branch_id = b.id AND (s.end_date IS NULL OR s.end_date >= ${today}::date)) AS "staffCount",
              (SELECT to_char(max(d.date), 'YYYY-MM-DD') FROM mart.daily_branch d WHERE d.branch_id = b.id AND d.source_status = 'received') AS "lastDay",
              COALESCE((SELECT json_agg(json_build_object('id', a.id, 'code', a.code) ORDER BY a.code) FROM core.code_alias a WHERE a.branch_id = b.id), '[]') AS aliases,
              NOT (EXISTS (SELECT 1 FROM core.staff s WHERE s.branch_id = b.id)
@@ -102,6 +107,7 @@ export class CatalogService {
   // ---------- staff ----------
 
   async staff(): Promise<StaffRow[]> {
+    const today = localDate(new Date());
     const [rows, punched] = await Promise.all([
       this.prisma.staff.findMany({
         orderBy: { code: 'asc' },
@@ -109,19 +115,24 @@ export class CatalogService {
           id: true, code: true, name: true, startDate: true, endDate: true,
           branch: { select: { id: true, code: true, name: true } },
           aliases: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
-          moves: { select: { date: true, fromBranch: { select: { code: true } } }, orderBy: { date: 'desc' } },
+          moves: { select: { date: true, fromBranch: { select: { id: true, code: true, name: true } } }, orderBy: { date: 'desc' } },
         },
       }),
       this.prisma.$queryRaw<{ id: number }[]>`SELECT DISTINCT staff_id AS id FROM core.punch`,
     ]);
     const has = new Set(punched.map((p) => p.id));
-    return rows.map(({ startDate, endDate, moves, ...s }) => ({
-      ...s,
-      startDate: startDate && ymd(startDate),
-      endDate: endDate && ymd(endDate),
-      moves: moves.map((m) => ({ date: ymd(m.date), fromBranch: m.fromBranch.code })),
-      canDelete: !has.has(s.id),
-    }));
+    return rows.map(({ startDate, endDate, branch, moves, ...s }) => {
+      const { now, next } = branchOn({ branch, moves }, today);
+      return {
+        ...s,
+        branch: now,
+        next,
+        startDate: startDate && ymd(startDate),
+        endDate: endDate && ymd(endDate),
+        moves: moves.map((m) => ({ date: ymd(m.date), fromBranch: m.fromBranch.code })).filter((m) => m.date <= today),
+        canDelete: !has.has(s.id),
+      };
+    });
   }
 
   /** Adds a person, retries error rows that were waiting for this code, then rebuilds from the first working day. */
@@ -141,14 +152,19 @@ export class CatalogService {
     const { name, branchId, moveDate, startDate, endDate } = input;
     const from = await this.prisma.$transaction(async (tx) => {
       await lockFor(tx, LOCK);
-      const old = await tx.staff.findUnique({ where: { id }, select: { branchId: true, startDate: true, endDate: true } });
+      const old = await tx.staff.findUnique({ where: { id }, select: { branchId: true, startDate: true, endDate: true, moves: { select: { date: true, fromBranchId: true } } } });
       if (!old) throw new NotFoundException('Không tìm thấy nhân viên này.');
-      if (branchId !== old.branchId) {
+      const { now, next } = branchOn({ branch: old.branchId, moves: old.moves.map((m) => ({ date: m.date, fromBranch: m.fromBranchId })) }, localDate(new Date()));
+      if (next && branchId !== now) throw new ConflictException(`Người này đã có lịch chuyển chi nhánh từ ngày ${vn(next.date)}. Huỷ lịch đó trước.`);
+      if (next && endDate && endDate < next.date) throw new ConflictException(`Người này có lịch chuyển chi nhánh ngày ${vn(next.date)}, sau ngày làm cuối. Huỷ lịch đó trước.`);
+      const moved = branchId !== now;
+      if (moved) {
+        if (moveDate && endDate && moveDate > endDate) throw new BadRequestException('Ngày chuyển phải trước ngày làm cuối.');
         await this.checkBranch(tx, branchId);
-        await this.saveMove(tx, id, old.branchId, branchId, moveDate);
+        await this.saveMove(tx, id, now, branchId, moveDate);
       }
-      await tx.staff.update({ where: { id }, data: { name, branchId, startDate: orNull(startDate), endDate: orNull(endDate) } });
-      return changedFrom({ branchId: old.branchId, startDate: old.startDate && ymd(old.startDate), endDate: old.endDate && ymd(old.endDate) }, input);
+      await tx.staff.update({ where: { id }, data: { name, ...(moved && { branchId }), startDate: orNull(startDate), endDate: orNull(endDate) } });
+      return changedFrom({ branchId: now, startDate: old.startDate && ymd(old.startDate), endDate: old.endDate && ymd(old.endDate) }, input);
     });
     return { id, rebuilt: from === null ? null : await this.rebuild(from) };
   }
@@ -158,11 +174,10 @@ export class CatalogService {
       await tx.staffMove.deleteMany({ where: { staffId } }); // "always worked there"
       return;
     }
-    if (date > localDate(new Date())) throw new BadRequestException('Ngày chuyển không được sau hôm nay.');
     const last = await tx.staffMove.findFirst({ where: { staffId }, orderBy: { date: 'desc' } });
     const lastDay = last && ymd(last.date);
     if (lastDay && date < lastDay) {
-      throw new BadRequestException(`Người này đã chuyển chi nhánh ngày ${lastDay.split('-').reverse().join('/')}. Chọn ngày sau đó.`);
+      throw new BadRequestException(`Người này đã chuyển chi nhánh ngày ${vn(lastDay)}. Chọn ngày sau đó.`);
     }
     if (last && lastDay === date) {
       // Correcting today's move: the branch before that day stays the same. Back to it = no move at all.
@@ -170,6 +185,20 @@ export class CatalogService {
       return;
     }
     await tx.staffMove.create({ data: { staffId, fromBranchId, date: asDate(date) } });
+  }
+
+  /** Huỷ lịch chuyển: only while its day has not come. After that the person really worked there: a new move is the way back. */
+  async cancelMove(id: number) {
+    const from = await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, LOCK);
+      const today = asDate(localDate(new Date()));
+      const [first] = await tx.staffMove.findMany({ where: { staffId: id, date: { gt: today } }, orderBy: { date: 'asc' } });
+      if (!first) throw new ConflictException('Không còn lịch chuyển nào sắp tới. Tải lại trang để xem.');
+      await tx.staffMove.deleteMany({ where: { staffId: id, date: { gt: today } } });
+      await tx.staff.update({ where: { id }, data: { branchId: first.fromBranchId } });
+      return ymd(first.date);
+    });
+    return { id, rebuilt: await this.rebuild(from) };
   }
 
   /** Only a person without punches (a typing mistake). Someone who left gets a last working day instead. */

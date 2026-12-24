@@ -28,7 +28,7 @@ function fakeDb() {
           const page = t.page.find((x) => x.photoId === p.id) ?? null;
           const bill = t.bill.find((x) => x.photoId === p.id) ?? null;
           // `reviewed` holds the action of the person's log, or true.
-          const counted = (r: Row, not?: string) => ({ ...r, _count: { reviews: r.reviewed && r.reviewed !== not ? 1 : 0 } });
+          const counted = (r: Row, not?: string) => ({ ...r, reviews: r.reviewed === 'reopen' ? [{ id: 1 }] : [], _count: { reviews: r.reviewed && r.reviewed !== not ? 1 : 0 } });
           return { ...p, branch: { code: 'CN01' }, reads, page: page && { ...page, lines: t.line.filter((l) => l.pageId === page.id).map((l) => counted(l)) }, bill: bill && counted({ ...bill, items: Array.isArray(bill.items) ? bill.items : [] }, include?.bill?.include?._count.select.reviews.where.action.not) };
         }),
       updateMany: async ({ where, data }: Row) => t.photo.filter((p) => p.id === where.id && p.kind === where.kind && !p.skipped).forEach((p) => Object.assign(p, data)),
@@ -162,6 +162,17 @@ describe('reading', () => {
       await service.start();
       expect(t.bill[0].status).toBe(status);
     }
+  });
+
+  it('a hóa đơn that was removed and opened again approves nothing: it stays free and its line waits for a person', async () => {
+    const { service, t, photo } = setup({ p: ok(PAGE), b: ok(BILL) });
+    photo('hoa_don', 'b');
+    await service.start();
+    Object.assign(t.bill[0], { reviewed: 'reopen' });
+    photo('so_thu', 'p');
+    await service.start();
+    expect(lines(t)[1]).toEqual([2, 'draft', 'no_bill']);
+    expect(t.bill[0]).toMatchObject({ lineId: null, status: 'draft' });
   });
 
   it('a price a person corrected is compared with the sổ thu, but the line then waits for a person', async () => {

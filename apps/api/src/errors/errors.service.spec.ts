@@ -30,7 +30,7 @@ function fake(opts: { status?: 'open' | 'fixed' | 'ignored' | null; punchExists?
       findUnique: async () => (status === null ? null : { fileId: 3, status }),
       updateMany,
     },
-    staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1 }, { id: 2, code: 'NV002', branchId: 2 }] },
+    staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1, moves: [] }, { id: 2, code: 'NV002', branchId: 2, moves: [] }] },
     branch: { findMany: async () => [{ id: 1, code: 'CN01' }, { id: 2, code: 'CN02' }] },
     codeAlias: { findMany: async () => aliases },
     typeWord: { findMany: async () => [] },
@@ -112,7 +112,7 @@ describe('questions', () => {
     const updateMany = async ({ where, data }: { where: { id: { in: number[] } }; data: unknown }) => (updates.push({ ids: where.id.in, data }), { count: where.id.in.length });
     const prisma = {
       ingestError: { updateMany, count: async () => 0, findMany: async ({ where }: { where: { reason: string | { in: string[] } } }) => OPEN.filter((r) => (typeof where.reason === 'string' ? r.reason === where.reason : where.reason.in.includes(r.reason))) },
-      staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1 }] },
+      staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1, moves: [] }] },
       branch: { findMany: async () => [{ id: 1, code: 'CN01' }] },
       codeAlias: { findMany: async () => aliases },
       typeWord: {

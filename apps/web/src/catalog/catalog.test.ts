@@ -3,7 +3,7 @@ import { filterStaff, rebuildError, retryText, staffState, type Staff } from './
 
 const T = '2026-12-22';
 const s = (id: number, name: string, branchId: number, x: Partial<Staff> = {}): Staff => ({
-  id, name, code: `NV00${id}`, branch: { id: branchId, code: `CN0${branchId}`, name: '' }, startDate: null, endDate: null, aliases: [], moves: [], canDelete: false, ...x,
+  id, name, code: `NV00${id}`, branch: { id: branchId, code: `CN0${branchId}`, name: '' }, startDate: null, endDate: null, aliases: [], next: null, moves: [], canDelete: false, ...x,
 });
 
 it('staffState: both ends are working days', () => {

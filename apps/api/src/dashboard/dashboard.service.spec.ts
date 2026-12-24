@@ -4,6 +4,7 @@
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { branchOn, staffOn } from '../catalog/branch-on.js';
 import { DashboardService, fold } from './dashboard.service.js';
 
 describe('fold', () => {
@@ -31,6 +32,17 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
   const dash = () => new DashboardService(prisma!);
   afterAll(() => prisma?.$disconnect());
 
+  it('the branch of a day: the query and the code agree, and every person who works is counted at one branch', async () => {
+    const people = await prisma!.staff.findMany({ select: { id: true, branchId: true, moves: { select: { date: true, fromBranchId: true } } } });
+    for (const day of [meta!.firstDate, meta!.lastDate, '2099-01-01']) {
+      const rows = await prisma!.$queryRaw<{ id: number; branch_id: number }[]>`SELECT s.id, s.branch_id FROM ${staffOn(day)} s ORDER BY s.id`;
+      expect(rows).toEqual(people.map((p) => ({ id: p.id, branch_id: branchOn({ branch: p.branchId, moves: p.moves.map((m) => ({ date: m.date, fromBranch: m.fromBranchId })) }, day).now })).sort((a, b) => a.id - b.id));
+    }
+    const branches = await dash().branches();
+    expect(branches.length).toBe(await prisma!.branch.count());
+    const [{ n }] = await prisma!.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM core.staff WHERE end_date IS NULL OR end_date >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+    expect(branches.reduce((t, b) => t + b.staffCount, 0)).toBe(n);
+  });
   it('most late of one brand: cut to the limit after the brand, so nobody of a small brand is lost', async () => {
     const { firstDate, lastDate } = meta!;
     const everyone = await prisma!.$queryRaw<{ brand: string; n: number }[]>`

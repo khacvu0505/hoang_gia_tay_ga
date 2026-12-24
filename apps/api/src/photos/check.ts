@@ -148,6 +148,19 @@ function isRepeat(p: PageReading, lines: Line[], earlier: { first: PageReading; 
   return half || (earlier.entries.length > 0 && p.written_income_total !== null && p.written_income_total === earlier.first.written_income_total);
 }
 
+/**
+ * Which page sent before is this one like? For the person who has to choose: the same test as above, on what is there now.
+ * The most lines in common wins, then the same day, then the newest. null = none any more, its lines may have been removed.
+ */
+export function pageBefore<T extends { first: PageReading; now: PageReading }>(page: PageReading, earlier: T[]): T | null {
+  const lines = linesOf(page);
+  const like = earlier
+    .map((e, at) => ({ e, at, entries: linesOf(e.now) }))
+    .filter(({ e, entries }) => isRepeat(page, lines, { first: e.first, entries }))
+    .map((x) => ({ ...x, same: lines.filter((l) => x.entries.some((n) => sameEntry(l, n))).length, day: Number(x.e.first.date === page.date) }));
+  return like.sort((a, b) => b.same - a.same || b.day - a.day || b.at - a.at)[0]?.e ?? null;
+}
+
 /** Line by line against what is there already, one for one: the same, the same customer with another amount, or new. */
 function compare(lines: Line[], there: Line[]): Map<Line, 'already' | 'changed' | 'new_line'> {
   const left = [...there];

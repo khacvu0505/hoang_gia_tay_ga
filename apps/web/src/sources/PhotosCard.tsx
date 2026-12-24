@@ -22,7 +22,7 @@ const at = (d: string) => dayjs(d).format('HH:mm DD/MM/YYYY');
 export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode) => ReactNode }) {
   const [data, setData] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => window.location.hash.endsWith('?folders=1')); // a link that promises the folders opens them
   const wide = Grid.useBreakpoint().md;
 
   const load = useCallback(
@@ -117,6 +117,10 @@ function ReadingStatus({ r }: { r: Extract<Reading, { on: true }> }) {
 }
 
 function Folders({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
+  const wide = Grid.useBreakpoint().md;
+  const folder = (b: Branch) => <FolderCell key={b.folderId} b={b} reload={reload} />;
+  // Branches without a folder first: they are the ones someone comes here for.
+  const branches = [...data.branches].sort((a, b) => Number(a.folderId !== null) - Number(b.folderId !== null));
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <div>
@@ -139,14 +143,15 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
       <Table<Branch>
         size="small"
         rowKey="id"
-        dataSource={data.branches}
+        dataSource={branches}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        scroll={wide ? { x: 'max-content' } : undefined}
         columns={[
-          { title: 'Chi nhánh', key: 'name', render: (_, b) => <BranchName b={b} /> },
-          { title: 'Thư mục', key: 'folder', render: (_, b) => <FolderCell key={b.folderId} b={b} reload={reload} /> },
-          { title: 'Số ảnh', dataIndex: 'photos', align: 'right' },
-          { title: 'Ảnh mới nhất', key: 'last', render: (_, b) => (b.lastAt ? at(b.lastAt) : '–') },
+          { title: 'Chi nhánh', key: 'name', render: (_, b) => <><BranchName b={b} />{!wide && <div style={{ marginTop: 6 }}>{folder(b)}</div>}</> },
+          // On a phone the box and its button stand under the name: beside it, "Lưu" is outside the screen.
+          { title: 'Thư mục', key: 'folder', responsive: ['md'], render: (_, b) => folder(b) },
+          { title: 'Số ảnh', dataIndex: 'photos', align: 'right', responsive: ['md'] },
+          { title: 'Ảnh mới nhất', key: 'last', responsive: ['md'], render: (_, b) => (b.lastAt ? at(b.lastAt) : '–') },
         ]}
       />
     </Space>

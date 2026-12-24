@@ -43,14 +43,14 @@ describe('changedFrom', () => {
   ])('%s', (_n, a, b, want) => expect(changedFrom(a, b)).toBe(want));
 });
 
-type Opts = { staff?: { branchId: number; startDate: Date | null; endDate: Date | null } | null; lastMove?: { id: number; date: Date; fromBranchId: number } | null; owner?: object; alias?: object; counts?: Record<string, number> };
+type Opts = { moves?: { date: Date; fromBranchId: number }[]; staff?: { branchId: number; startDate: Date | null; endDate: Date | null } | null; lastMove?: { id: number; date: Date; fromBranchId: number } | null; owner?: object; alias?: object; counts?: Record<string, number> };
 function fake(o: Opts = {}) {
   const log: unknown[] = [];
   const write = (op: string) => async (args: unknown) => (log.push([op, args]), { id: 50 });
   const tx = {
     $executeRaw: async () => 0,
     staff: {
-      findUnique: async () => (o.staff === undefined ? { branchId: 1, startDate: null, endDate: null, _count: o.counts } : o.staff),
+      findUnique: async () => (o.staff === undefined ? { branchId: 1, startDate: null, endDate: null, moves: o.moves ?? [], _count: o.counts } : o.staff),
       findFirst: async () => o.owner ?? null,
       create: write('staff.create'), update: write('staff.update'), delete: write('staff.delete'),
     },
@@ -60,7 +60,7 @@ function fake(o: Opts = {}) {
       create: write('branch.create'), delete: write('branch.delete'),
     },
     dailyBranch: { deleteMany: write('dailyBranch.deleteMany') },
-    staffMove: { findFirst: async () => o.lastMove ?? null, create: write('move.create'), delete: write('move.delete'), deleteMany: write('move.deleteMany') },
+    staffMove: { findFirst: async () => o.lastMove ?? null, findMany: async ({ where: w }: { where: { date: { gt: Date } } }) => (o.moves ?? []).filter((m) => m.date > w.date.gt), create: write('move.create'), delete: write('move.delete'), deleteMany: write('move.deleteMany') },
     codeAlias: { findFirst: async () => o.alias ?? null, create: write('alias.create') },
   };
   const prisma = { $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
@@ -123,11 +123,40 @@ describe('CatalogService', () => {
     expect(ops(b.log)).toEqual(['move.delete', 'staff.update', 'rebuild']);
   });
 
-  it('refuses a move before the last one or in the future', async () => {
+  it('refuses a move before the last one or after the last working day', async () => {
     const { service, log } = fake({ lastMove: { id: 9, date: d('2026-12-12'), fromBranchId: 3 } });
-    const tomorrow = localDate(new Date(Date.now() + 86_400_000));
-    for (const moveDate of ['2026-12-11', tomorrow]) await expect(service.updateStaff(1, edit({ branchId: 2, moveDate }))).rejects.toBeInstanceOf(BadRequestException);
+    for (const x of [{ moveDate: '2026-12-11' }, { moveDate: '2026-12-20', endDate: '2026-12-19' }]) await expect(service.updateStaff(1, edit({ branchId: 2, ...x }))).rejects.toBeInstanceOf(BadRequestException);
     expect(log).toEqual([]);
+  });
+
+  describe('a move from a day ahead', () => {
+    const day = (n: number) => localDate(new Date(Date.now() + n * 86_400_000));
+    // At branch 1 now, at 2 from tomorrow: core.staff already says 2.
+    const planned = { staff: { branchId: 2, startDate: null, endDate: null, moves: [{ date: d(day(1)), fromBranchId: 1 }] }, moves: [{ date: d(day(1)), fromBranchId: 1 }] };
+    it('is saved like any other move', async () => {
+      const { service, log } = fake();
+      await service.updateStaff(1, edit({ branchId: 2, moveDate: day(1) }));
+      expect(log[0]).toEqual(['move.create', { data: { staffId: 1, fromBranchId: 1, date: d(day(1)) } }]);
+    });
+    it('a new name leaves the plan alone', async () => {
+      const { service, log } = fake(planned);
+      expect(await service.updateStaff(1, edit({ name: 'B' }))).toEqual({ id: 1, rebuilt: null });
+      expect(log).toEqual([['staff.update', { where: { id: 1 }, data: { name: 'B', startDate: null, endDate: null } }]]);
+    });
+    it('no other change of branch, and no last day before it: cancel first', async () => {
+      const { service, log } = fake(planned);
+      for (const x of [{ branchId: 2 }, { branchId: 3, moveDate: day(0) }, { endDate: day(0) }]) await expect(service.updateStaff(1, edit(x))).rejects.toThrow('Huỷ lịch đó trước');
+      expect(log).toEqual([]);
+    });
+    it('cancel: back to the branch of now; not once the day has come', async () => {
+      const { service, log } = fake(planned);
+      await service.cancelMove(1);
+      expect(ops(log)).toEqual(['move.deleteMany', 'staff.update', 'rebuild']);
+      expect(log[1]).toEqual(['staff.update', { where: { id: 1 }, data: { branchId: 1 } }]);
+      const begun = fake({ moves: [{ date: d(day(0)), fromBranchId: 1 }] });
+      await expect(begun.service.cancelMove(1)).rejects.toBeInstanceOf(ConflictException);
+      expect(begun.log).toEqual([]);
+    });
   });
 
   it('delete: only when nothing refers to it', async () => {

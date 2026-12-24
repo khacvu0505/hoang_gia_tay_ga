@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { type Bill, dong, fullDong, inOrder, type Line, isClear, lineReasons, linesToShow, nextWaiting, type Page, type PageRow, pageReasons, totals, waitText, newLine } from './ledger';
 
 const line = (id: number, o: Partial<Line> = {}): Line => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, bill: null, ...o });
-const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, byHand: false, twin: null, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
+const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, byHand: false, twin: null, sentBefore: null, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
 
 it('money in full đồng', () => expect([dong(3_229_000), dong(0), dong(null)]).toEqual(['3.229.000', '0', '–']));
 it('typed as on the paper or in full, it is the same amount', () => {
@@ -19,6 +19,9 @@ it('reasons of the page are said once, those of a line stay on the line', () => 
   const lines = [line(1), line(2, { reasons: ['page_date', 'no_bill', 'new_reason'] })];
   expect(pageReasons(lines)).toHaveLength(1);
   expect(pageReasons([line(1, { status: 'confirmed' })])).toEqual([]);
+  const twice = [line(1, { reasons: ['page_twice'] })];
+  expect(pageReasons(twice)[0]).toContain('giống một trang đã gửi trước.');
+  expect(pageReasons(twice, 'ngày 22/12/2026, gửi lúc 21:05 22/12/2026')[0]).toContain('giống trang ngày 22/12/2026, gửi lúc 21:05 22/12/2026. Nếu đúng');
   expect(lines.map(lineReasons)).toEqual([[], ['Thiếu ảnh hóa đơn', 'new_reason']]);
 });
 

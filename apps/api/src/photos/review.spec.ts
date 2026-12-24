@@ -268,6 +268,19 @@ describe('undo and remove', () => {
     expect(t.bills[0].status).toBe('removed');
     await expect(t.service.removeBill(12, owner)).rejects.toThrow('đã được xử lý');
   });
+  it('a removed hóa đơn waits again, without a line and not approved, and it is logged; twice is refused', async () => {
+    const t = setup();
+    await expect(t.service.reopenBill(11, owner)).rejects.toThrow('đã được mở lại');
+    await t.service.removeBill(11, owner);
+    await t.service.reopenBill(11, owner);
+    expect(t.bills[0]).toMatchObject({ status: 'draft', lineId: null, reasons: ['not_in_ledger'] });
+    expect(t.logs.map((l) => [l.billId, l.userId, l.action])).toEqual([[11, 7, 'remove'], [11, 7, 'reopen']]);
+    await expect(t.service.reopenBill(11, owner)).rejects.toThrow('đã được mở lại');
+    await expect(t.service.reopenBill(99, owner)).rejects.toThrow('Không tìm thấy');
+    // A person can join it like any other.
+    await t.service.confirm(1, input({ billId: 11 }), owner);
+    expect(t.bills[0]).toMatchObject({ status: 'confirmed', lineId: 1 });
+  });
   it('changing the day is logged on the lines already counted', async () => {
     const t = setup();
     await t.service.confirm(1, input(), owner);
@@ -382,11 +395,20 @@ it('a line with another amount than on the page sent before shows that amount; a
   const line = (id: number, o: Row) => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: [], customerId: null, bill: null, ...o });
   // The customer paid twice on the first page: 100 and 180. The second photo says 100 and 280.
   const lines = [line(1, { status: 'removed', reasons: ['already'] }), line(2, { cash: 280_000, reasons: ['changed'] })];
+  const first = [line(11, { status: 'confirmed' }), line(12, { status: 'confirmed', cash: 180_000 })];
+  const sent = new Date('2026-12-20T05:05:00Z');
+  const asked: Row[] = [];
   const db = {
-    ledgerPage: { findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN01', name: '' }, photoId: 5, date: new Date('2026-12-20'), photo: { uploadedAt: new Date() }, lines }) },
-    ledgerLine: { findMany: async () => [line(11, { status: 'confirmed' }), line(12, { status: 'confirmed', cash: 180_000 })] },
+    ledgerPage: {
+      findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN01', name: '' }, photoId: 5, date: new Date('2026-12-20'), writtenIncome: 380_000, photo: { uploadedAt: new Date('2026-12-20T14:00:00Z') }, lines }),
+      findMany: async ({ where }: Row) => (asked.push(where), [{ id: 8, date: new Date('2026-12-20'), writtenIncome: 280_000, photo: { uploadedAt: sent }, lines: first }]),
+    },
+    ledgerLine: { findMany: async () => [...first] },
     repairBill: { findMany: async () => [] },
   };
   const page = await new ReviewService(db as unknown as PrismaService, {} as Drive).page(1);
   expect(page.lines.map((l) => l.before)).toEqual([null, { id: 12, amount: 180_000 }]);
+  // The page itself is named, looked for in the same store, two weeks back.
+  expect(page.sentBefore).toEqual({ id: 8, date: '2026-12-20', uploadedAt: sent });
+  expect(asked).toMatchObject([{ branchId: 1, id: { not: 1 }, photo: { uploadedAt: { gte: new Date('2026-12-06T14:00:00Z') } } }]);
 });

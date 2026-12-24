@@ -48,6 +48,12 @@ export class CatalogController {
     return this.catalog.updateStaff(id, parseStaffUpdate(body));
   }
 
+  /** Huỷ lịch chuyển chi nhánh, before its day. */
+  @Delete('staff/:id/move')
+  cancelMove(@Param('id', ParseIntPipe) id: number) {
+    return this.catalog.cancelMove(id);
+  }
+
   @Delete('staff/:id')
   removeStaff(@Param('id', ParseIntPipe) id: number) {
     return this.catalog.removeStaff(id);

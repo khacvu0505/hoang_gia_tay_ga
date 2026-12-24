@@ -95,7 +95,8 @@ const TYPE_WORDS = new Map<string, 'in' | 'out'>([
 export const wordKey = (text: string) => text.trim().normalize('NFC').toLowerCase();
 
 export type Lookup = {
-  staff: Map<string, { id: number; branchId: number }>;
+  /** `branchAt`: for someone who changed branch, the one of that moment. */
+  staff: Map<string, { id: number; branchId: number; branchAt?: (at: Date) => number }>;
   branches: Map<string, number>;
   /** Words someone explained on Cần xử lý, by wordKey. */
   words?: Map<string, 'in' | 'out'>;
@@ -127,10 +128,10 @@ export function checkRows(records: RawRecord[], mapping: Mapping, lookup: Lookup
     const staff = lookup.staff.get(staffCode);
     if (!staff) return fail('unknown_staff');
 
-    // The branch where the punch happened. Empty → the staff's home branch.
+    // The branch where the punch happened. Empty → the staff's home branch that day.
     const branchCode = get(payload, 'branch_code');
-    const branchId = branchCode ? lookup.branches.get(branchCode) : staff.branchId;
-    if (branchId === undefined) return fail('unknown_branch');
+    const given = branchCode ? lookup.branches.get(branchCode) : null;
+    if (given === undefined) return fail('unknown_branch');
 
     const punchAt = parseLocalTime(timeText);
     if (!punchAt) return fail('bad_time');
@@ -142,6 +143,7 @@ export function checkRows(records: RawRecord[], mapping: Mapping, lookup: Lookup
     if (seen.has(key)) return fail('duplicate');
     seen.add(key);
 
+    const branchId = given ?? staff.branchAt?.(punchAt) ?? staff.branchId;
     good.push({ rowNo, staffId: staff.id, branchId, punchAt, type });
   });
 

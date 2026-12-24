@@ -92,9 +92,11 @@ export function MonthWave({
                 {m === values.length - 1 ? `${m + 1}/${month}` : m + 1}
               </text>
             ))}
-            <text x="0" y={B - 6}>
-              đáy hình: {lo > 0 ? money(Math.round(lo)) : '0'}
-            </text>
+            {lo > 0 && (
+              <text x="0" y={B - 6}>
+                đáy hình: {money(Math.round(lo))}
+              </text>
+            )}
             {level !== null && (
               <text x={W} y={under ? yn - 10 : yn + 19} textAnchor="end">
                 cần {money(level)}

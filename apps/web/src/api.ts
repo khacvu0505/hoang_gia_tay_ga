@@ -14,9 +14,12 @@ export class ApiError extends Error {
     public status: number,
     public body: { message?: string | string[]; reason?: string; fileId?: number } & Record<string, unknown>,
   ) {
-    super(Array.isArray(body.message) ? body.message.join(', ') : (body.message ?? `HTTP ${status}`));
+    super(Array.isArray(body.message) ? body.message.join(', ') : (body.message ?? `Hệ thống đang gặp lỗi (mã ${status}). Hãy thử lại sau vài phút.`));
   }
 }
+
+/** Nothing came back: no internet, or the server is off. */
+export const NO_NETWORK = 'Không kết nối được với hệ thống. Hãy kiểm tra mạng rồi thử lại.';
 
 /** The login ended or is missing: the login page takes over. */
 export const LOGGED_OUT = 'hg:logged-out';
@@ -31,13 +34,15 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     ...rest,
     headers,
     body: json === undefined ? rest.body : JSON.stringify(json),
+  }).catch(() => {
+    throw new Error(NO_NETWORK); // the browser says "Failed to fetch"
   });
   const text = await res.text();
   let body: unknown = null;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {
-    body = { message: text };
+    body = res.ok ? { message: text } : null; // a page of the hosting company, in English
   }
   if (res.status === 401 && path !== '/auth/login') loggedOut();
   if (!res.ok) throw new ApiError(res.status, (body ?? {}) as ApiError['body']);

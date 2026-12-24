@@ -1,5 +1,7 @@
 // One plain sentence for every request that changes something. A test fails when a new route has none.
+import { branchOn } from '../catalog/branch-on.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { localDate } from '../summary/summary.service.js';
 
 /** The values worth comparing, with the words the pages use. Only what is named here is ever kept. */
 export type Row = Record<string, string | null>;
@@ -17,8 +19,10 @@ const count = (v: unknown) => (Array.isArray(v) ? v.length : 1);
 const shop = async (db: PrismaService, id: unknown) => (typeof id === 'number' && id > 0 ? ((await db.branch.findUnique({ where: { id }, select: { code: true } }))?.code ?? null) : null);
 
 const staff: Look<Row> = async (db, { id }) => {
-  const s = await db.staff.findUnique({ where: { id }, select: { code: true, name: true, startDate: true, endDate: true, branch: { select: { code: true } } } });
-  return s && { Mã: s.code, Tên: s.name, 'Chi nhánh': s.branch.code, 'Ngày vào làm': day(s.startDate), 'Ngày nghỉ việc': day(s.endDate) };
+  const s = await db.staff.findUnique({ where: { id }, select: { code: true, name: true, startDate: true, endDate: true, branch: { select: { code: true } }, moves: { select: { date: true, fromBranch: { select: { code: true } } } } } });
+  if (!s) return null;
+  const { now, next } = branchOn(s, localDate(new Date()));
+  return { Mã: s.code, Tên: s.name, 'Chi nhánh': now.code, 'Lịch chuyển': next && `sang ${next.branch.code} từ ${vn(next.date)}`, 'Ngày vào làm': day(s.startDate), 'Ngày nghỉ việc': day(s.endDate) };
 };
 const branch: Look<Row> = async (db, { id }) => {
   const b = await db.branch.findUnique({ where: { id }, select: { code: true, name: true } });
@@ -73,11 +77,19 @@ export const ACTIONS: Record<string, Action> = {
   'DELETE /catalog/branches/:id': { row: branch, say: (c) => `xóa chi nhánh ${named(c.row)}` },
   'POST /catalog/staff': { row: staff, say: (c) => `thêm nhân viên ${named(c.row)}` },
   'PUT /catalog/staff/:id': { row: staff, say: (c) => `sửa nhân viên ${named(c.row)}` },
+  'DELETE /catalog/staff/:id/move': { row: staff, say: (c) => `huỷ lịch chuyển chi nhánh của ${named(c.row)}` },
   'DELETE /catalog/staff/:id': { row: staff, say: (c) => `xóa nhân viên ${named(c.row)}` },
   'POST /catalog/aliases': { say: (c) => `thêm mã phụ ${str(c.body.code)} cho ${c.body.kind === 'branch' ? 'chi nhánh' : 'nhân viên'}` },
   'DELETE /catalog/aliases/:id': { about: alias, say: (c) => `xóa mã phụ ${c.about ?? ''}` },
 
   'POST /rules': { row: rule, about: (db, c) => shop(db, c.body.branchId), say: (c) => `sửa quy tắc chấm công của ${c.about ?? 'tất cả chi nhánh'}` },
+  'DELETE /rules/:id': {
+    about: async (db, { id }) => {
+      const r = await db.rule.findUnique({ where: { id }, select: { validFrom: true, branch: { select: { code: true } } } });
+      return r && `${r.branch?.code ?? 'tất cả chi nhánh'} từ ${day(r.validFrom)}`;
+    },
+    say: (c) => `xóa quy tắc chấm công sắp tới của ${c.about ?? ''}`,
+  },
   'POST /closures': { say: (c) => `thêm lịch nghỉ ${c.body.branchIds ? `${count(c.body.branchIds)} chi nhánh` : 'tất cả chi nhánh'}, ${vn(c.body.dateFrom)} đến ${vn(c.body.dateTo)}` },
   'PUT /closures/:id': { row: closure, say: (c) => `sửa lịch nghỉ ${off(c.row)}` },
   'DELETE /closures/:id': { row: closure, say: (c) => `xóa lịch nghỉ ${off(c.row)}` },
@@ -107,6 +119,7 @@ export const ACTIONS: Record<string, Action> = {
   'POST /ledger/lines/:id/reopen': { about: onLine, say: (c) => `mở lại 1 dòng sổ thu ${c.about ?? ''}` },
   'PUT /ledger/bills/:id': { about: onBill, say: (c) => `sửa 1 hóa đơn ${c.about ?? ''}` },
   'POST /ledger/bills/:id/remove': { about: onBill, say: (c) => `bỏ 1 hóa đơn ${c.about ?? ''}` },
+  'POST /ledger/bills/:id/reopen': { about: onBill, say: (c) => `mở lại 1 hóa đơn ${c.about ?? ''}` },
 
   'POST /customers': { say: (c) => `thêm khách ${str(c.body.phone)}` },
   'PUT /customers/:id': { about: customer, say: (c) => `đổi tên khách ${c.about ?? ''}` },

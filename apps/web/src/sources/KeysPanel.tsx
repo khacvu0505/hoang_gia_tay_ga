@@ -75,7 +75,7 @@ export function KeysPanel() {
           { title: 'Khoá', key: 'key', render: (_, k) => <code>…{k.lastChars}</code> },
           { title: 'Tạo lúc', key: 'at', render: (_, k) => at(k.createdAt) },
           { title: 'Dùng gần nhất', key: 'used', render: (_, k) => (k.lastUsedAt ? at(k.lastUsedAt) : <Typography.Text type="secondary">chưa dùng</Typography.Text>) },
-          { title: '', key: 'act', align: 'right', render: (_, k) => (k.revokedAt ? <Tag style={{ marginInlineEnd: 0 }}>Đã tắt</Tag> : <a onClick={() => revoke(k)}>Tắt</a>) },
+          { title: '', key: 'act', fixed: 'right', align: 'right', render: (_, k) => (k.revokedAt ? <Tag style={{ marginInlineEnd: 0 }}>Đã tắt</Tag> : <a onClick={() => revoke(k)}>Tắt</a>) },
         ]}
       />
       <Collapse

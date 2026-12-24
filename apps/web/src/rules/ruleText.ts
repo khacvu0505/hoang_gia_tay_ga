@@ -15,6 +15,6 @@ export function ruleExample(lateAfter: string, graceMin: number, earlyBefore: st
   const lateBy = sample - toMin(lateAfter);
   return (
     `Vào lúc ${toHHMM(line)} vẫn đúng giờ; vào ${toHHMM(sample)} là trễ ${lateBy} phút (tính từ ${lateAfter}` +
-    `${graceMin ? `, ân hạn ${graceMin} phút chỉ quyết định có tính trễ hay không` : ''}). Ra trước ${earlyBefore} là về sớm.`
+    `${graceMin ? `; cho phép trễ thêm ${graceMin} phút, quá số đó thì tính trễ từ đầu` : ''}). Ra trước ${earlyBefore} là về sớm.`
   );
 }
