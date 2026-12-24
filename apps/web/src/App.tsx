@@ -163,7 +163,7 @@ export function App() {
     <OpenStaffCtx.Provider value={setStaffId}>
       <div className={`hg-app${small ? ' folded' : ''}${!wide && menuOpen ? ' menu-open' : ''}`}>
         {/* The log has no line of its own in the menu: it is a part of Kết nối phần mềm. */}
-        <Sidebar page={page === 'log' ? 'sources' : page} role={me.role} counts={counts} folded={small} canFold={wide} foldKey={IS_MAC ? '⌘B' : 'Ctrl+B'} onFold={fold} onGo={open} onSearch={search} onAsk={canAsk ? askAi : undefined} />
+        <Sidebar page={page} role={me.role} counts={counts} folded={small} canFold={wide} foldKey={IS_MAC ? '⌘B' : 'Ctrl+B'} onFold={fold} onGo={open} onSearch={search} onAsk={canAsk ? askAi : undefined} />
         <div className="hg-veil" onClick={() => setMenuOpen(false)} />
         <main className="hg-main">
           <div className="hg-topbar">

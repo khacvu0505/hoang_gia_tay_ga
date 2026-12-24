@@ -124,10 +124,6 @@ export function SourcesPage() {
             label: 'Dành cho kỹ thuật viên',
             children: (
               <Space orientation="vertical" size={16} style={{ display: 'flex' }}>
-                <div>
-                  <a onClick={() => go('log')}>Nhật ký hệ thống ›</a>
-                  <div style={{ color: 'var(--ink2)' }}>Có lỗi gì, vì sao, và ai vừa sửa gì.</div>
-                </div>
                 <Card size="small" title="Khoá cho máy chấm công tự gửi">
                   <KeysPanel />
                 </Card>

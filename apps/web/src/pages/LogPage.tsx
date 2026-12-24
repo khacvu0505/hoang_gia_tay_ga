@@ -1,9 +1,8 @@
-// Nhật ký hệ thống, for the developer: is it well now, what broke, who changed what. Opened from Kết nối phần mềm.
+// Nhật ký hệ thống, for the developer: is it well now, what broke, who changed what. In the menu under Thiết lập, owner only.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, DatePicker, Input, Select } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
-import { go } from '../App';
 import { loadUsers } from '../auth/auth';
 import { type Action, type Filter, KIND, loadActions, loadProblems, loadStatus, type Problem, refused, sizeOf, type State, time } from '../log/log';
 import { pageName, ProblemDrawer } from '../log/ProblemDrawer';
@@ -58,7 +57,6 @@ export function LogPage() {
   return (
     <Page>
       <PageHead
-        above={<a onClick={() => go('sources')}>‹ Kết nối phần mềm</a>}
         title="Nhật ký hệ thống"
         actions={
           <Button icon={<ReloadOutlined />} loading={busy} onClick={() => void load()}>
@@ -66,7 +64,7 @@ export function LogPage() {
           </Button>
         }
       >
-        Dành cho kỹ thuật viên. Giữ 90 ngày.
+        Có lỗi gì, vì sao, và ai vừa sửa gì. Giữ 90 ngày.
       </PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} description="Nếu cả trang đều lỗi, xem log của máy chủ." />}
 
