@@ -89,7 +89,7 @@ GOOGLE_DRIVE_KEY_FILE=../../.dev-tools/drive-key.json
 OPENAI_API_KEY=...
 ```
 
-3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh (sổ thu và hóa đơn để chung trong đó), bấm **Quét ngay** (kết quả từng lần nằm ở **Lịch sử quét ảnh** cùng chỗ đó). Đọc xong thì xem ở **Duyệt sổ thu**. Drive đang lỗi mà cần gấp: **Duyệt sổ thu → Tải ảnh lên**. Phần đọc ảnh đang lỗi: bấm **Gõ tay sổ thu** dưới ảnh đó.
+3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh (sổ thu và hóa đơn để chung trong đó), bấm **Quét tất cả chi nhánh** (kết quả từng lần nằm ở **Lịch sử quét ảnh** cùng chỗ đó). Đọc xong thì xem ở **Duyệt sổ thu**. Drive đang lỗi mà cần gấp: **Duyệt sổ thu → Tải ảnh lên**. Phần đọc ảnh đang lỗi: bấm **Gõ tay sổ thu** dưới ảnh đó.
 
 - Hai khóa này là **bí mật**: không dán vào chat, không đưa lên git.
 - Có `OPENAI_API_KEY` thì ảnh (có số điện thoại, biển số khách) được gửi sang OpenAI. Mỗi máy có dữ liệu riêng nên máy nào cũng đọc lại và **tốn tiền lại**; mức trần 10 USD một tháng cũng tính riêng từng máy.

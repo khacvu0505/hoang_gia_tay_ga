@@ -10,7 +10,7 @@ import { CustomerModal } from '../customers/CustomerModal';
 import { type CustomerRow, digits, isPhone, linkOf, loadCustomers, PAGE_SIZE, phoneText, readLink } from '../customers/customers';
 import { vndExact } from '../sales/sales';
 
-/** `#/customers?id=5` opens that customer, `?plate=30940` the visits of that plate without a phone. */
+/** `#/customers?id=5` opens that customer, `?plate=10002` the visits of that plate without a phone. */
 const readOpen = () => readLink(window.location.hash);
 const keyOf = (c: CustomerRow) => linkOf(c.id, c.plates[0]);
 const none = <Typography.Text type="secondary">không có</Typography.Text>;

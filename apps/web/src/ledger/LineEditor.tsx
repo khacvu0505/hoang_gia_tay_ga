@@ -1,8 +1,9 @@
 // One line of the sổ thu, opened: correct what was read, join the right hóa đơn, then approve or leave it out.
 import { useState } from 'react';
-import { App, Button, Col, Form, Input, InputNumber, type InputNumberProps, Row, Select, Space, Typography } from 'antd';
-import { foldSearch } from '../text';
-import { addLine, type Bill, billLabel, confirmLine, dong, fullDong, type Line, type LineBody, removeLine, reopenLine, saveBill } from './ledger';
+import { App, Button, Col, DatePicker, Form, Input, InputNumber, type InputNumberProps, Row, Select, Space, Typography } from 'antd';
+import dayjs from 'dayjs';
+import { DAY_FORMATS, foldSearch } from '../text';
+import { addLine, type Bill, billFix, billLabel, confirmLine, dong, fullDong, type Line, type LineBody, removeLine, reopenLine, saveBill } from './ledger';
 import { BillPhoto } from './Photo';
 
 type Values = Omit<LineBody, 'cash' | 'transfer'> & { cash: number | null; transfer: number | null };
@@ -25,7 +26,7 @@ function MoneyInput({ value = null, onChange, ...rest }: Omit<InputNumberProps<n
 }
 
 /** `reload` shows new data but keeps this line open, with what was typed. `newOn`: the page this line is typed for; it is not saved yet. */
-export function LineEditor({ line, freeBills, newOn, onDone, reload }: { line: Line; freeBills: Bill[]; newOn?: number; onDone: () => Promise<void>; reload: () => Promise<void> }) {
+export function LineEditor({ line, freeBills, pageDate, newOn, onDone, reload }: { line: Line; freeBills: Bill[]; pageDate: string | null; newOn?: number; onDone: () => Promise<void>; reload: () => Promise<void> }) {
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<Values>();
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export function LineEditor({ line, freeBills, newOn, onDone, reload }: { line: L
   if (line.status !== 'draft')
     return (
       <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-        {line.bill && <BillView bill={line.bill} onSaved={reload} />}
+        {line.bill && <BillView bill={line.bill} pageDate={pageDate} onSaved={reload} />}
         <Button loading={busy} onClick={() => void run(() => reopenLine(line.id), `Đã mở lại dòng ${line.rowNo}.`)}>
           Mở lại để sửa
         </Button>
@@ -81,7 +82,7 @@ export function LineEditor({ line, freeBills, newOn, onDone, reload }: { line: L
           </Form.Item>
         </Col>
         <Col xs={12} sm={8}>
-          <Form.Item name="phone" label="Số điện thoại" rules={[{ validator: async (_, v) => { if (digits(v) && !/^0[35789]\d{8}$/.test(digits(v))) throw new Error('10 số, bắt đầu bằng 0'); } }]}>
+          <Form.Item name="phone" label="Số điện thoại" rules={[{ validator: async (_, v) => { if (digits(v) && !/^0[35789]\d{8}$/.test(digits(v))) throw new Error('10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09'); } }]}>
             <Input inputMode="tel" maxLength={16} />
           </Form.Item>
         </Col>
@@ -113,7 +114,7 @@ export function LineEditor({ line, freeBills, newOn, onDone, reload }: { line: L
           </Col>
         )}
       </Row>
-      {bill && <BillView key={bill.id} bill={bill} onSaved={reload} />}
+      {bill && <BillView key={bill.id} bill={bill} pageDate={pageDate} onSaved={reload} />}
       <Space wrap style={{ marginTop: 4 }}>
         <Button type="primary" htmlType="submit" loading={busy}>
           {line.before ? 'Dùng số mới' : newOn === undefined ? 'Duyệt dòng này' : `Lưu dòng ${line.rowNo}`}
@@ -139,8 +140,8 @@ export function LineEditor({ line, freeBills, newOn, onDone, reload }: { line: L
   );
 }
 
-/** The photo beside what was read from it, to compare. Amounts in đồng. `onSaved` = it may be corrected here. */
-export function BillView({ bill, amount = dong, onSaved }: { bill: Bill; amount?: (n: number) => string; onSaved?: () => Promise<void> }) {
+/** The photo beside what was read from it, to compare. Amounts in đồng. `onSaved` = it may be corrected here. `pageDate`: the day of the sổ thu page it is shown on. */
+export function BillView({ bill, amount = dong, pageDate = null, onSaved }: { bill: Bill; amount?: (n: number) => string; pageDate?: string | null; onSaved?: () => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const facts = [bill.date?.split('-').reverse().join('/'), bill.plate, bill.phone, bill.bike, bill.customerName].filter(Boolean).join(' · ');
   return (
@@ -150,7 +151,7 @@ export function BillView({ bill, amount = dong, onSaved }: { bill: Bill; amount?
         <Typography.Text strong>Hóa đơn số {bill.serial ?? '?'}</Typography.Text>
         <div>{facts}</div>
         {editing && onSaved ? (
-          <BillForm bill={bill} onClose={() => setEditing(false)} onSaved={onSaved} />
+          <BillForm bill={bill} pageDate={pageDate} onClose={() => setEditing(false)} onSaved={onSaved} />
         ) : (
           <>
             <table className="hg-am">
@@ -181,17 +182,21 @@ export function BillView({ bill, amount = dong, onSaved }: { bill: Bill; amount?
 }
 
 /** Not a form element: it can sit inside the form of its line, and Enter must not approve that line. Prices in đồng. */
-function BillForm({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void; onSaved: () => Promise<void> }) {
+function BillForm({ bill, pageDate, onClose, onSaved }: { bill: Bill; pageDate: string | null; onClose: () => void; onSaved: () => Promise<void> }) {
   const { message } = App.useApp();
   const [items, setItems] = useState(() => bill.items.map((i) => ({ no: i.no, work: i.work ?? '', price: i.amount })));
   const [notes, setNotes] = useState(bill.notes ?? '');
+  const [date, setDate] = useState(bill.date);
+  const [plate, setPlate] = useState(bill.plate ?? '');
   const [busy, setBusy] = useState(false);
   const change = (no: number, to: { work?: string; price?: number | null }) => setItems((all) => all.map((i) => (i.no === no ? { ...i, ...to } : i)));
 
   async function save() {
+    const fix = billFix(bill, date, plate);
+    if (typeof fix === 'string') return void message.error(fix);
     setBusy(true);
     try {
-      await saveBill(bill.id, { items: items.map((i) => ({ no: i.no, work: i.work.trim() || null, amount: fullDong(i.price) })), notes: notes.trim() || null });
+      await saveBill(bill.id, { ...fix, items: items.map((i) => ({ no: i.no, work: i.work.trim() || null, amount: fullDong(i.price) })), notes: notes.trim() || null });
       message.success('Đã lưu hóa đơn.');
       onClose();
       await onSaved();
@@ -205,6 +210,16 @@ function BillForm({ bill, onClose, onSaved }: { bill: Bill; onClose: () => void;
   const noEnter = (e: { preventDefault: () => void }) => e.preventDefault();
   return (
     <Space orientation="vertical" size={8} style={{ width: '100%', marginTop: 4 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}>
+        {/* Opens on the month of the page, not on the month that was read: that one is often the mistake (12/2016), and a day picked there is wrong too. */}
+        <DatePicker aria-label="Ngày trên hóa đơn" style={{ flex: '1 1 130px' }} format={DAY_FORMATS} placeholder="Ngày" disabled={busy} value={date ? dayjs(date) : null} disabledDate={(d) => d.isAfter(dayjs(), 'day') || d.isBefore(dayjs().subtract(1, 'year'), 'day')} defaultPickerValue={dayjs(pageDate ?? undefined)} onChange={(d) => setDate(d ? d.format('YYYY-MM-DD') : null)} />
+        <Input aria-label="Biển số trên hóa đơn" style={{ flex: '1 1 110px', width: 110 }} inputMode="numeric" maxLength={12} placeholder="Biển số" disabled={busy} value={plate} onChange={(e) => setPlate(e.target.value)} />
+      </div>
+      {pageDate && date !== pageDate && (
+        <Button size="small" disabled={busy} onClick={() => setDate(pageDate)}>
+          Dùng ngày của trang sổ: {dayjs(pageDate).format('DD/MM/YYYY')}
+        </Button>
+      )}
       {items.map((i, n) => (
         <div key={i.no} style={{ display: 'flex', gap: 8 }}>
           <Input.TextArea aria-label={`Món ${n + 1}`} autoSize maxLength={1000} disabled={busy} placeholder="Chưa đọc được, xem ảnh và gõ lại" value={i.work} onPressEnter={noEnter} onChange={(e) => change(i.no, { work: e.target.value })} />

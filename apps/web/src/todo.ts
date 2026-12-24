@@ -37,7 +37,7 @@ export function usePhotoHealth(): Health | null {
   return h;
 }
 
-/** Lines waiting on Duyệt sổ thu. `any` = false: no photo was read yet, so the menu does not show the page. */
+/** Sổ thu pages (not lines) waiting on Duyệt sổ thu. `any` = false: no photo was read yet, so the menu does not show the page. */
 export function useLedgerCount(): { todo: number; any: boolean } {
   const [c, setC] = useState({ todo: 0, any: false });
   useEffect(() => {

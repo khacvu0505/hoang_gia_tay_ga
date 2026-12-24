@@ -36,7 +36,7 @@ function setup(tree: Record<string, DriveFile[] | DriveError>) {
     branch: { findUnique: async ({ where }: { where: { id: number } }) => (where.id < 10 ? { id: where.id } : null) },
     photo: {
       findMany: async ({ where }: { where: { OR: [{ driveId: { in: string[] } }, { sha256: { in: string[] } }] } }) =>
-        rows.filter((r) => where.OR[0].driveId.in.includes(r.driveId!) || where.OR[1].sha256.in.includes(r.sha256)),
+        rows.filter((r) => where.OR[0].driveId.in.includes(r.driveId!) || where.OR[1].sha256.in.includes(r.sha256)).map((r) => ({ ...r, branch: { code: `CN0${r.branchId}` } })),
       createMany: async ({ data }: { data: Row[] }) => (rows.push(...data), { count: data.length }),
     },
   };
@@ -71,6 +71,7 @@ describe('scan', () => {
     const r = await service.scan(NOW);
     expect(rows.map((x) => x.driveId)).toEqual(['early']);
     expect(r.problems.map((p) => [p.branch, p.file])).toEqual([['CN01', 'late.jpg'], ['CN02', 'other.jpg']]);
+    expect(r.problems.map((p) => p.why)).toEqual(['Trùng với ảnh chi nhánh này đã gửi.', 'Trùng với ảnh đã gửi ở CN01.']);
   });
   it('a picture already uploaded by hand is passed over without a word', async () => {
     const { service, rows } = setup({ cn1: both(1), cn2: both(2), s1: [file('a')] });
@@ -93,6 +94,21 @@ describe('scan', () => {
     const r = await service.scan(NOW);
     expect(rows.map((x) => [x.driveId, x.kind])).toEqual([['a', null], ['b', null], ['c', 'hoa_don']]);
     expect(r.problems.map((p) => p.why)).toEqual(['Ảnh trong thư mục "anh cu" không được đọc. Hãy để ảnh ngay trong thư mục chi nhánh.']);
+  });
+});
+
+describe('scan of one branch', () => {
+  it('only its folder, and not in the history, or a planned scan of all would seem done', async () => {
+    const { service, rows, scans } = setup({ cn1: both(1), cn2: both(2), s1: [file('a')], h2: [file('b')] });
+    expect(await service.scanBranch(2)).toEqual({ folders: 1, added: 1, problems: [] });
+    expect([rows.map((r) => r.driveId), scans]).toEqual([['b'], []]);
+  });
+  it('tries once more; without a folder it says so', async () => {
+    const { service, since } = setup({ cn1: new DriveError('hỏng'), cn2: both(2) });
+    service.retryBranchMs = 0;
+    expect((await service.scanBranch(1)).problems).toMatchObject([{ branch: 'CN01', why: 'hỏng' }]);
+    expect(since.length).toBeLessThanOrEqual(2);
+    await expect(service.scanBranch(99)).rejects.toThrow('chưa có thư mục');
   });
 });
 

@@ -25,6 +25,15 @@ export class PhotosController {
     return this.photos.setFolder(branchId, parseFolder(body));
   }
 
+  /** New photos of one branch: looked for, read and compared, the other branches are left alone. */
+  @Post('folders/:branchId/scan')
+  @HttpCode(200)
+  async scanBranch(@Param('branchId', ParseIntPipe) branchId: number) {
+    const found = await this.photos.scanBranch(branchId);
+    void this.reading.start(branchId);
+    return found;
+  }
+
   /** Body { kind: "so_thu" | "hoa_don" | "skip" }: a person says which paper it is; then it is read as that. */
   @AlsoAccountant()
   @Put(':id/kind')
@@ -34,7 +43,7 @@ export class PhotosController {
     return done;
   }
 
-  /** Quét ngay. Reading takes minutes, so it goes on in the background. */
+  /** Quét tất cả chi nhánh. Reading takes minutes, so it goes on in the background. */
   @AlsoAccountant()
   @Post('scan')
   @HttpCode(200)

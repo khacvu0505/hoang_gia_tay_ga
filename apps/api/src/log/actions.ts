@@ -105,13 +105,14 @@ export const ACTIONS: Record<string, Action> = {
   'DELETE /sources/keys/:id': { about: async (db, { id }) => (await db.apiKey.findUnique({ where: { id }, select: { name: true } }))?.name ?? null, say: (c) => `thu hồi khóa máy chấm công "${c.about ?? ''}"` },
 
   'PUT /photos/folders/:branchId': { row: folder, about: (db, c) => shop(db, Number(c.p.branchId)), say: (c) => `đổi thư mục ảnh của ${c.about ?? ''}` },
+  'POST /photos/folders/:branchId/scan': { about: (db, c) => shop(db, Number(c.p.branchId)), say: (c) => `bấm quét ảnh của ${c.about ?? ''}, thêm ${str(c.result.added) || 0} ảnh` },
   'PUT /photos/:id/kind': { say: (c) => `xếp loại 1 ảnh: ${c.body.kind === 'so_thu' ? 'sổ thu' : c.body.kind === 'hoa_don' ? 'hóa đơn' : 'bỏ qua'}` },
   'POST /photos/scan': { say: (c) => `bấm quét ảnh, thêm ${str(c.result.added) || 0} ảnh` },
   'POST /ledger/uploads': { say: (c) => (c.result.added === false ? 'tải lên 1 ảnh đã có' : 'tải lên 1 ảnh sổ thu, hóa đơn') },
   'POST /ledger/photos/:id/type': { say: 'bắt đầu gõ tay 1 trang sổ thu' },
   'POST /ledger/pages/:id/lines': { about: onPage, say: (c) => `gõ thêm 1 dòng sổ thu ${c.about ?? ''}` },
   'POST /ledger/pages/:id/untype': { about: onPage, say: (c) => `thôi gõ tay trang sổ thu ${c.about ?? ''}` },
-  'PUT /ledger/pages/:id/date': { row: async (db, { id }) => ({ ngày: day((await db.ledgerPage.findUnique({ where: { id }, select: { date: true } }))?.date) }), about: onPage, say: (c) => `đổi ngày trang sổ thu ${c.about?.split(',')[0] ?? ''}` },
+  'PUT /ledger/pages/:id/date': { row: async (db, { id }) => ({ ngày: day((await db.ledgerPage.findUnique({ where: { id }, select: { date: true } }))?.date) }), about: onPage, say: (c) => `đổi ngày trang sổ thu ${c.about?.split(',')[0] ?? ''}${c.result.counted ? `, ${str(c.result.counted)} dòng khớp tự được tính` : ''}` },
   'POST /ledger/lines/confirm': { about: onLine, say: (c) => `duyệt ${count(c.body.ids)} dòng sổ thu ${c.about ?? ''}` },
   'POST /ledger/lines/:id/confirm': { about: onLine, say: (c) => `sửa và duyệt 1 dòng sổ thu ${c.about ?? ''}` },
   'POST /ledger/lines/remove': { about: onLine, say: (c) => `bỏ ${count(c.body.ids)} dòng sổ thu ${c.about ?? ''}` },
@@ -136,7 +137,7 @@ export const ACTIONS: Record<string, Action> = {
 export const NOT_LOGGED = ['POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
-export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
+export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
 
 export function changesOf(was: Row | null, now: Row | null): Change[] {
   return Object.keys({ ...was, ...now })

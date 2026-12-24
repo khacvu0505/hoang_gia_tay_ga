@@ -23,13 +23,13 @@ Read only: **no migration, no new rows in `core.customer`**. The 3 lines of toda
 
 1. API `customers.sql.ts`: the list = phone customers UNION ALL approved lines with `customer_id IS NULL AND plate IS NOT NULL`, grouped by plate. `id` and `phone` may be null; same order, search and paging.
 2. API `GET /customers/plate/:plate` (4-5 digits), same shape as `GET /customers/:id`; `alsoAt` in both directions. Same rights as the page today.
-3. Web: list (table and phone), drawer, link `#/customers?plate=30940`, "Xem khách hàng" on an approved sổ thu line without a phone.
+3. Web: list (table and phone), drawer, link `#/customers?plate=10002`, "Xem khách hàng" on an approved sổ thu line without a phone.
 4. Tests: fixed rows (two branches one plate, a phone customer with the same plate, draft and removed lines, search, paging), web helpers. Chrome with made-up answers.
 5. `docs/HANDOFF.md`, `docs/he-thong.html`, `docs/demo-script.md` where they say "khách = số điện thoại".
 
 ## Not changed
 
-- A line without a phone still waits for a person ("Thiếu số điện thoại"); it is not approved by itself.
+- ~~A line without a phone still waits for a person.~~ Changed the same day by `2026-12-24-auto-approve-matching-lines.md`: a missing phone does not hold a line back. It counts, makes no customer, and is shown here by plate.
 - Adding a customer by hand still needs a phone. Revenue.
 
 Also built: the plate in `/customers/plate/…` is cut in Nhật ký hệ thống (`log/mask.ts`).

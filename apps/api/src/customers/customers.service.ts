@@ -34,7 +34,7 @@ export function parsePlate(plate: string): string {
 export function parseCustomer(body: unknown): CustomerInput {
   const b = (body ?? {}) as Record<string, unknown>;
   const phone = compact(b.phone);
-  if (!phone || !isPhone(phone)) throw new BadRequestException('Số điện thoại chưa đúng (10 số, bắt đầu bằng 0).');
+  if (!phone || !isPhone(phone)) throw new BadRequestException('Số điện thoại chưa đúng (10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09).');
   const hasPlate = compact(b.plate) !== null;
   if (!hasPlate && textOf(b.bike)) throw new BadRequestException('Có loại xe thì cần thêm biển số.');
   return { phone, name: textOf(b.name), vehicle: hasPlate ? parseBike(b) : null };

@@ -74,7 +74,7 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
           )}
           {ready > 0 && (
             <Button size="small" loading={busy} style={{ margin: '6px 12px 6px 0' }} onClick={() => void scan()}>
-              Quét ngay
+              Quét tất cả chi nhánh
             </Button>
           )}
           Ảnh không tự về? <a onClick={() => go('ledger', 'upload=1')}>Tải ảnh lên bằng tay ›</a>
@@ -224,6 +224,7 @@ function BranchName({ b }: { b: Branch }) {
 function FolderCell({ b, reload }: { b: Branch; reload: () => Promise<void> }) {
   const { message, modal } = App.useApp();
   const [link, setLink] = useState('');
+  const { busy: scanning, scan } = useScan(reload);
   const [busy, setBusy] = useState(false);
 
   async function save(value: string | null) {
@@ -241,7 +242,10 @@ function FolderCell({ b, reload }: { b: Branch; reload: () => Promise<void> }) {
 
   if (b.folderId)
     return (
-      <Space size={12}>
+      <Space size={12} wrap>
+        <Button size="small" loading={scanning} aria-label={`Quét chi nhánh ${b.code}`} onClick={() => void scan(b)}>
+          Quét chi nhánh này
+        </Button>
         <a href={`https://drive.google.com/drive/folders/${b.folderId}`} target="_blank" rel="noreferrer">
           Mở trên Drive
         </a>

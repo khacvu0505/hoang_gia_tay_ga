@@ -16,7 +16,7 @@ describe('what the page may send', () => {
   it('a bike, a name, a page number', () => {
     expect(parseBike({ plate: '2841' })).toEqual({ plate: '2841', bike: null });
     expect(() => parseBike({})).toThrow('Biển số');
-    expect(parsePlate('02194')).toBe('02194');
+    expect(parsePlate('01234')).toBe('01234');
     for (const p of ['219', '59X1', '%']) expect(() => parsePlate(p)).toThrow('Biển số');
     expect([parseName({ name: ' A ' }), parseName({ name: ' ' }), parseName(null)]).toEqual(['A', null, null]);
     expect([parsePage(undefined), parsePage('3')]).toEqual([1, 3]);
@@ -69,12 +69,12 @@ describe('saving', () => {
   });
   it('visits without a phone, by plate: every bike type on them, and the customers with that plate', async () => {
     const t = setup();
-    const line = (id: number, bike: string | null, cash: number) => ({ id, plate: '30940', bike, work: null, cash, transfer: null, bill: null, page: { date: new Date('2026-12-21'), photoId: 7, branch: { code: 'CN01', name: 'A' } } });
+    const line = (id: number, bike: string | null, cash: number) => ({ id, plate: '10002', bike, work: null, cash, transfer: null, bill: null, page: { date: new Date('2026-12-21'), photoId: 7, branch: { code: 'CN01', name: 'A' } } });
     t.ledgerLine.findMany.mockResolvedValueOnce([line(2, 'Honda150', 200), line(1, 'SH', 50), line(3, null, 1)]);
-    t.vehicle.findMany.mockResolvedValueOnce([{ plate: '30940', bike: 'SH', customer: { id: 9, phone: '0911222333', name: null } }]);
-    expect(await t.service.byPlate('30940')).toMatchObject({ id: null, phone: null, name: null, paid: 251, vehicles: [{ plate: '30940', bike: 'Honda150, SH', alsoAt: [{ id: 9, phone: '0911222333', name: null, bike: 'SH' }] }], visits: [{ id: 2, date: '2026-12-21' }, { id: 1 }, { id: 3 }] });
-    expect(t.ledgerLine.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'confirmed', customerId: null, plate: '30940' } }));
-    await expect(t.service.byPlate('30940')).rejects.toMatchObject({ status: 404 });
+    t.vehicle.findMany.mockResolvedValueOnce([{ plate: '10002', bike: 'SH', customer: { id: 9, phone: '0911222333', name: null } }]);
+    expect(await t.service.byPlate('10002')).toMatchObject({ id: null, phone: null, name: null, paid: 251, vehicles: [{ plate: '10002', bike: 'Honda150, SH', alsoAt: [{ id: 9, phone: '0911222333', name: null, bike: 'SH' }] }], visits: [{ id: 2, date: '2026-12-21' }, { id: 1 }, { id: 3 }] });
+    expect(t.ledgerLine.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'confirmed', customerId: null, plate: '10002' } }));
+    await expect(t.service.byPlate('10002')).rejects.toMatchObject({ status: 404 });
   });
   it('only a customer without any line can be deleted; an unknown one is 404', async () => {
     const t = setup();
@@ -133,12 +133,12 @@ describe.skipIf(!prisma)('the list (read-only)', () => {
     const more = {
       ...rows,
       // 5, 6: one plate, two days · 7: same plate as customer 1 · 8: draft · 9: removed · 10: no plate
-      line: Prisma.sql`(SELECT * FROM ${rows.line} a UNION ALL SELECT * FROM (VALUES (5, NULL::int, 1, 'confirmed', 200000, 750000, '30940', 'Honda150'), (6, NULL, 2, 'confirmed', 50000, NULL, '30940', 'SH'), (7, NULL, 1, 'confirmed', 10000, NULL, '28413', NULL), (8, NULL, 2, 'draft', 1, NULL, '55555', NULL), (9, NULL, 2, 'removed', 1, NULL, '55555', NULL), (10, NULL, 2, 'confirmed', 1, NULL, NULL, NULL)) b)`,
+      line: Prisma.sql`(SELECT * FROM ${rows.line} a UNION ALL SELECT * FROM (VALUES (5, NULL::int, 1, 'confirmed', 200000, 750000, '10002', 'Honda150'), (6, NULL, 2, 'confirmed', 50000, NULL, '10002', 'SH'), (7, NULL, 1, 'confirmed', 10000, NULL, '28413', NULL), (8, NULL, 2, 'draft', 1, NULL, '55555', NULL), (9, NULL, 2, 'removed', 1, NULL, '55555', NULL), (10, NULL, 2, 'confirmed', 1, NULL, NULL, NULL)) b)`,
     };
     const ask = async (q: string, page = 1) => prisma!.$queryRaw<CustomerRow[]>(customerListSql(q, page, more));
     const list = await ask('');
-    expect(list.map((c) => c.id ?? c.plates[0])).toEqual([3, 2, 1, '30940', '28413']);
-    expect(list[3]).toEqual({ id: null, phone: null, name: null, plates: ['30940'], bikes: ['Honda150, SH'], visits: 2, paid: 1_000_000, lastVisit: '2026-12-20', total: 5 });
+    expect(list.map((c) => c.id ?? c.plates[0])).toEqual([3, 2, 1, '10002', '28413']);
+    expect(list[3]).toEqual({ id: null, phone: null, name: null, plates: ['10002'], bikes: ['Honda150, SH'], visits: 2, paid: 1_000_000, lastVisit: '2026-12-20', total: 5 });
     expect((await ask('284.13')).map((c) => c.id)).toEqual([1, null]);
     expect((await ask('hoa')).map((c) => c.id)).toEqual([3]);
     expect(await ask('55555')).toEqual([]);

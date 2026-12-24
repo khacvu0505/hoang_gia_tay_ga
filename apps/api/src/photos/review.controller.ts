@@ -110,7 +110,7 @@ export class ReviewController {
     return this.review.reopen(id, { userId: me.id });
   }
 
-  /** Body { items: [{ no, work, amount }], notes }, money in đồng. */
+  /** Body { items: [{ no, work, amount }], notes, date?, plate? }, money in đồng. No date or plate = not touched. */
   @Put('bills/:id')
   editBill(@Param('id', ParseIntPipe) id: number, @Body() body: unknown, @CurrentUser() me: Me) {
     return this.review.editBill(id, parseBill(body), { userId: me.id });

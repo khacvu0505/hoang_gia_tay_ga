@@ -1,4 +1,4 @@
-// Duyệt sổ thu: the lines the software was not sure of. Nothing here counts as revenue until a person approves it.
+// Duyệt sổ thu: the lines the software was not sure of. Lines that match count by themselves; the ones here count once a person approves them.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Card, Col, DatePicker, Row, Select, Space, Table, type TableColumnsType, Tag, theme, Typography } from 'antd';
 import { Loading, Page as Sheet, PageHead } from '../look/Look';
@@ -7,7 +7,7 @@ import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
 import { linkOf } from '../customers/customers';
-import { confirmLines, inOrder, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, newLine, nextWaiting, type Page, type PageRow, type Pages, pageReasons, removeBill, removeLines, reopenBill, setPageDate, setPhotoKind, dong, totals, untypePage, waitText } from '../ledger/ledger';
+import { autoShown, autoText, confirmLines, dong, elsewhereText, hasTotals, inOrder, isClear, type Line, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, newLine, nextWaiting, notes, type Page, pageReasons, plateText, type PageRow, type Pages, unprovedText, removeBill, removeLines, reopenBill, setPageDate, setPhotoKind, totals, untypePage } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { PhotoTrouble } from '../ledger/PhotoTrouble';
@@ -132,7 +132,7 @@ function List({ only }: { only: string | null }) {
           </Button>
         }
       >
-        Những dòng phần mềm chưa chắc chắn. Chỉ dòng đã duyệt mới được tính tiền.
+        Dòng khớp với hóa đơn thì tự tính tiền. Dòng lệch hoặc thiếu thì chờ duyệt.
       </PageHead>
       <PhotoTrouble onOpen={() => setUpload(true)} />
       {upload && (
@@ -279,11 +279,11 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
       return lines.find((l) => l.status === 'draft' && !isClear(l))?.id ?? null; // settled: on to the next one that needs a look
     });
   };
-  async function run(work: () => Promise<unknown>, done: string) {
+  async function run<T>(work: () => Promise<T>, done: string | ((r: T) => string)) {
     setBusy(true);
     try {
-      await work();
-      message.success(done);
+      const r = await work();
+      message.success(typeof done === 'string' ? done : done(r));
       await after();
     } catch (e) {
       message.error((e as Error).message);
@@ -312,6 +312,11 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
           <div>
             <b>{dong(clear.reduce((t, l) => t + moneyOf(l), 0))}</b> đồng sẽ được tính vào ngày <b>{fmt(page.date)}</b>. Hãy xem ngày này có đúng với sổ không.
           </div>
+          {page.elsewhere.map((e) => (
+            <div key={`${e.branch}${e.pageId}`} style={{ marginTop: 8, color: token.colorWarningText }}>
+              {elsewhereText(e)}
+            </div>
+          ))}
           {noPhoto > 0 && <div style={{ marginTop: 8 }}>{noPhoto} dòng chưa có ảnh hóa đơn. Tiền vẫn tính theo sổ thu.</div>}
         </>
       ),
@@ -411,7 +416,7 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                   value={page.date ? dayjs(page.date) : null}
                   disabledDate={(d) => d.isAfter(dayjs(), 'day')}
                   onChange={(d) => {
-                    if (d) void run(() => setPageDate(page.id, d.format('YYYY-MM-DD')), 'Đã lưu ngày của trang sổ.');
+                    if (d) void run(() => setPageDate(page.id, d.format('YYYY-MM-DD')), (r) => (r.counted ? `Đã lưu ngày. ${r.counted} dòng khớp hóa đơn đã tự được tính.` : 'Đã lưu ngày của trang sổ.'));
                   }}
                 />
               </Space>
@@ -420,6 +425,11 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                   Trang gửi trước: <a onClick={openOld}>{oldName} ›</a>
                 </div>
               )}
+              {page.elsewhere.map((e) => (
+                <div key={`${e.branch}${e.pageId}`} style={{ color: token.colorWarningText }}>
+                  {elsewhereText(e)} {e.pageId !== null && <a onClick={() => toPage(e.pageId!, only, page.id)}>Xem trang của {e.branch} ›</a>}
+                </div>
+              ))}
               {page.byHand ? (
                 page.lines.length > 0 && (
                   <div style={{ color: 'var(--ink2)' }}>
@@ -428,8 +438,13 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                 )
               ) : dropped ? (
                 <div style={{ color: 'var(--ink2)' }}>Đã bỏ cả trang này, không tính vào doanh thu. Bỏ nhầm thì bấm vào từng dòng để mở lại.</div>
+              ) : !hasTotals(page) ? (
+                <div style={{ color: 'var(--ink2)' }}>
+                  Cộng các dòng: tiền mặt <b>{dong(totals(page)[0].sum)}</b>, chuyển khoản <b>{dong(totals(page)[1].sum)}</b>, tổng thu <b>{dong(totals(page)[2].sum)}</b>.
+                  {unprovedText(lines, page.elsewhere) && <div style={{ marginTop: 6, color: token.colorWarningText }}>{unprovedText(lines, page.elsewhere)}</div>}
+                </div>
               ) : wrong.length === 0 ? (
-                <div style={{ color: 'var(--ink2)' }}>✓ Cộng khớp với sổ: {dong(page.written.income)}</div>
+                <div style={{ color: 'var(--ink2)' }}>✓ Cộng khớp với sổ: {dong(page.written.income ?? totals(page)[2].sum)}</div>
               ) : (
                 <table className="hg-am" style={{ color: doubt ? token.colorWarningText : 'var(--ink2)' }}>
                   <thead>
@@ -473,7 +488,7 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                 expandRowByClick: true,
                 expandedRowKeys: open === null ? [] : [open],
                 onExpand: (yes, l) => setOpen(yes ? l.id : null),
-                expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />,
+                expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} pageDate={page.date} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />,
               }}
               onRow={(l) => ({ style: { cursor: 'pointer', opacity: l.status === 'removed' ? 0.5 : 1 } })}
               columns={[
@@ -507,7 +522,7 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
             {page.byHand && page.date && (
               <div style={{ marginTop: 16 }}>
                 <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Dòng {next.rowNo}</h3>
-                <LineEditor key={next.rowNo} line={next} newOn={page.id} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />
+                <LineEditor key={next.rowNo} line={next} newOn={page.id} pageDate={page.date} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />
                 {/* Under the empty line: above it, it looks like the next step after the first line. */}
                 {settled && <div style={{ marginTop: 20 }}><NextPage id={page.id} only={only} quiet /></div>}
               </div>
@@ -544,14 +559,21 @@ function NextPage({ id, only, quiet }: { id: number; only: string | null; /** An
 
 function State({ l }: { l: Line }) {
   const { token } = theme.useToken();
-  const why = lineReasons(l);
+  const { look, know } = notes(l);
   return (
     // Long words may break, or the table gets wider than a phone.
     <div style={{ overflowWrap: 'anywhere' }}>
       <div>{l.work ?? (l.isBill ? 'Bill' : '')}</div>
       {l.status === 'confirmed' && <span style={{ color: 'var(--ink2)' }}>✓ Đã tính</span>}
       {l.status === 'removed' && <Typography.Text type="secondary">{l.reasons.includes('already') ? 'Đã có ở trang gửi trước, không tính lại' : 'Đã bỏ'}</Typography.Text>}
-      {l.status === 'draft' && (why.length ? <span style={{ color: isClear(l) ? 'var(--ink2)' : token.colorWarningText }}>{why.join('. ')}</span> : <span style={{ color: token.colorWarningText }}>{waitText(l)}</span>)}
+      {l.status === 'draft' && look.map((w) => <div key={w} style={{ color: token.colorWarningText }}>{w}</div>)}
+      {l.status === 'draft' && know.map((w) => <div key={w} style={{ color: 'var(--ink2)' }}>{w}</div>)}
+      {l.unsurePlate && <div style={{ color: token.colorWarningText }}>{plateText(l)}</div>}
+      {l.status !== 'removed' && autoShown(l).map((a) => (
+        <div key={a.on + a.what} style={{ color: 'var(--ink2)' }}>
+          {autoText(a)}
+        </div>
+      ))}
       {l.bill && l.bill.photoId !== null && (
         <div>
           <PhotoLink photoId={l.bill.photoId}>Xem ảnh hóa đơn</PhotoLink>

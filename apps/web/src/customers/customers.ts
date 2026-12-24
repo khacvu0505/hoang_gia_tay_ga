@@ -12,7 +12,7 @@ export type NewCustomer = { phone: string; name?: string; plate?: string; bike?:
 
 export const PAGE_SIZE = 20; // same as the API
 export const loadCustomers = (q: string, page: number) => api<{ total: number; customers: CustomerRow[] }>(`/customers?q=${encodeURIComponent(q.slice(0, 100))}&page=${page}`);
-/** Who is open, as in the address: "id=5", or "plate=30940" for the visits without a phone. */
+/** Who is open, as in the address: "id=5", or "plate=10002" for the visits without a phone. */
 export const linkOf = (id: number | null, plate: string | null | undefined) => (id !== null ? `id=${id}` : `plate=${plate ?? ''}`);
 export function readLink(hash: string): string | null {
   const q = new URLSearchParams(hash.split('?')[1]);

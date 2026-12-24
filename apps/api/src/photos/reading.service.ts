@@ -3,8 +3,9 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { LogService } from '../log/log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnDay } from '../reports/schedule.js';
+import { type BillReading, doubtful } from './check.js';
 import { Drive, DriveError } from './drive.js';
-import { LedgerService } from './ledger.service.js';
+import { LedgerService, WINDOW_DAYS } from './ledger.service.js';
 import type { PhotoKind } from '../generated/prisma/client.js';
 import { pictureOf } from './picture.js';
 import { costUsd, MODEL, Reader, ReaderAgain, ReaderBusy, ReaderStop, SORT_MODEL, sortedKind } from './reader.js';
@@ -20,20 +21,24 @@ const DEFAULT_LIMIT_USD = 10;
 /** A sổ thu page is read twice: most of its lines have no hóa đơn to compare with. */
 const NEEDED = { so_thu: 2, hoa_don: 1 } as const;
 
-/** How far one photo is. Without a kind yet: the sorting answers. With one: only the readings as that kind, so a changed photo is read again. */
-export function progress(kind: PhotoKind | null, reads: { kind: PhotoKind | null; error: string | null }[]) {
+/** How far one photo is. Without a kind yet: the sorting answers. With one: only the readings as that kind, so a changed photo is read again. `once`: one reading more than usual. */
+export function progress(kind: PhotoKind | null, reads: { kind: PhotoKind | null; error: string | null }[], once = false) {
   const mine = reads.filter((r) => r.kind === kind);
   const good = mine.filter((r) => r.error === null).length;
-  return { good, missing: Math.max(0, (kind ? NEEDED[kind] : 1) - good), gaveUp: mine.length - good >= MAX_FAILURES };
+  return { good, missing: Math.max(0, (kind ? NEEDED[kind] : 1) + Number(once) - good), gaveUp: mine.length - good >= MAX_FAILURES };
 }
+
+/** Which branches to read for. */
+type Scope = 'all' | ReadonlySet<number>;
+const both = (a: Scope, b: Scope | null): Scope => (b === null ? a : a === 'all' || b === 'all' ? 'all' : new Set([...a, ...b]));
 
 @Injectable()
 export class ReadingService {
   private readonly log = new Logger('Reading');
   private running: Promise<void> | null = null;
   private problem: string | null = null;
-  /** Asked while a run was busy: look once more after it, the new photo may have come too late for that run. */
-  private more = false;
+  /** Asked while a run was busy: look once more after it, the new photo may have come too late for that run. null = nobody asked. */
+  private more: Scope | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -55,14 +60,15 @@ export class ReadingService {
     return Number.isFinite(n) && n > 0 ? n : 0; // a typing mistake must not mean "no limit"
   }
 
-  /** Starts in the background; asking again while it runs makes it look once more at the end. */
-  start(): Promise<void> {
+  /** Starts in the background, for one branch or for all; asking again while it runs makes it look once more at the end. */
+  start(branchId?: number): Promise<void> {
     if (!this.on) return Promise.resolve();
+    const scope: Scope = branchId === undefined ? 'all' : new Set([branchId]);
     if (this.running) {
-      this.more = true;
+      this.more = both(scope, this.more);
       return this.running;
     }
-    this.running = this.runAll()
+    this.running = this.runAll(scope)
       .catch((e: unknown) => {
         this.problem = e instanceof ReaderStop ? e.message : 'Đọc ảnh bị lỗi, sẽ thử lại ở lần quét sau.';
         this.log.error((e as Error).message);
@@ -104,15 +110,18 @@ export class ReadingService {
     return used.reduce((t, u) => t + costUsd(u.model, u._sum.tokensIn ?? 0, u._sum.tokensOut ?? 0), 0);
   }
 
-  private async runAll(): Promise<void> {
+  private async runAll(first: Scope): Promise<void> {
+    let scope = first;
     let retried = false;
     for (;;) {
-      this.more = false;
-      const lost = await this.run();
+      this.more = null;
+      const lost = await this.run(scope);
       if (lost && !retried) {
         retried = true;
         await this.pause(RETRY_MS);
-      } else if (!this.more) {
+        scope = both(scope, this.more);
+      } else if (this.more) scope = lost ? both(scope, this.more) : this.more;
+      else {
         if (lost) throw new ReaderStop(lost);
         return;
       }
@@ -123,25 +132,54 @@ export class ReadingService {
 
   /** A photo whose page a person typed has nothing missing: it is not read any more. */
   private async photos() {
+    const again = await this.doubted();
     const rows = await this.prisma.photo.findMany({
       where: { skipped: false },
       orderBy: [{ uploadedAt: 'asc' }, { id: 'asc' }],
       select: { id: true, branchId: true, kind: true, driveId: true, mimeType: true, filename: true, uploadedAt: true, branch: { select: { code: true } }, reads: { select: { kind: true, error: true } }, file: { select: { photoId: true } }, page: { select: { byHand: true } }, bill: { select: { id: true } } },
     });
-    return rows.map(({ reads, page, bill, file, ...p }) => ({ ...p, ...progress(p.kind, reads), ...(page?.byHand && { missing: 0, gaveUp: false }), saved: Boolean(page ?? bill), onDrive: !file }));
+    return rows.map(({ reads, page, bill, file, ...p }) => ({ ...p, ...progress(p.kind, reads, again.has(p.id)), ...(page?.byHand && { missing: 0, gaveUp: false }), saved: Boolean(page ?? bill), onDrive: !file }));
+  }
+
+  /** Photos a person was asked about, looked at again with today's rule and the answer that is there already: no new call, and nobody has to click. */
+  private async sortAgain(): Promise<void> {
+    const reads = await this.prisma.photoRead.findMany({ where: { kind: null, error: null, photo: { skipped: false, kind: null } }, orderBy: { id: 'asc' }, select: { photoId: true, payload: true } });
+    for (const r of reads) {
+      const kind = sortedKind(r.payload as object | null);
+      if (kind) await this.prisma.photo.updateMany({ where: { id: r.photoId, kind: null, skipped: false }, data: { kind } });
+    }
+  }
+
+  /** Branches with lines that still wait: compared again with today's rules, from what was read already. A new rule would not reach them otherwise. */
+  private async waiting(): Promise<number[]> {
+    const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
+    const pages = await this.prisma.ledgerPage.findMany({ where: { byHand: false, photo: { skipped: false, uploadedAt: { gte: since } }, lines: { some: { status: 'draft' } } }, distinct: ['branchId'], select: { branchId: true } });
+    return pages.map((p) => p.branchId);
+  }
+
+  /** New hóa đơn whose day cannot be right: read once more, because a wrong day hides them from their month. What is saved already is not read again. */
+  private async doubted(): Promise<Set<number>> {
+    const reads = await this.prisma.photoRead.findMany({
+      where: { kind: 'hoa_don', error: null, photo: { skipped: false, kind: 'hoa_don', bill: null } },
+      orderBy: { id: 'asc' },
+      select: { photoId: true, payload: true, photo: { select: { uploadedAt: true } } },
+    });
+    const first = new Map(reads.toReversed().map((r) => [r.photoId, r]));
+    return new Set([...first.values()].filter((r) => doubtful((r.payload as BillReading).date, r.photo.uploadedAt)).map((r) => r.photoId));
   }
 
   /** Answers with why some photos were not read although nothing is wrong with them: worth another try. null = all done. */
-  private async run(): Promise<string | null> {
+  private async run(scope: Scope): Promise<string | null> {
     this.problem = null;
+    const wanted = (branchId: number) => scope === 'all' || scope.has(branchId);
     let stop: unknown = null;
     let lost = 0;
     let why: string | null = null;
     /** Drive is away: only its photos wait. The ones uploaded by hand are there for just that moment. */
     let driveLost = 0;
     let driveAway = false;
-    const each = async (kinds: 'unsorted' | 'sorted') => {
-      const jobs = (await this.photos()).filter((p) => (p.kind === null) === (kinds === 'unsorted') && p.missing > 0 && !p.gaveUp).flatMap((p) => Array<typeof p>(p.missing).fill(p));
+    const each = async (kinds: 'unsorted' | 'sorted' | 'doubted') => {
+      const jobs = (await this.photos()).filter((p) => wanted(p.branchId) && (p.kind === null) === (kinds === 'unsorted') && p.missing > 0 && !p.gaveUp && (kinds !== 'doubted' || (p.kind === 'hoa_don' && p.good > 0))).flatMap((p) => Array<typeof p>(p.missing).fill(p));
       const worker = async () => {
         for (let p = jobs.shift(); p && !stop; p = jobs.shift()) {
           if (driveAway && p.onDrive) continue;
@@ -162,13 +200,16 @@ export class ReadingService {
       };
       await Promise.all(Array.from({ length: AT_ONCE }, worker));
     };
+    await this.sortAgain();
     await each('unsorted');
     if (!stop) await each('sorted');
+    if (!stop) await each('doubted');
 
     // Also after a stop: what was read is paid for, so it is used. A page whose second reading keeps failing goes on with one.
     const photos = await this.photos();
     const ready = new Set(photos.filter((p) => p.kind && (p.missing === 0 || (p.good > 0 && p.gaveUp))).map((p) => p.id));
-    for (const branchId of new Set(photos.filter((p) => ready.has(p.id) && !p.saved).map((p) => p.branchId))) {
+    const fresh = photos.filter((p) => ready.has(p.id) && !p.saved).map((p) => p.branchId);
+    for (const branchId of new Set([...fresh, ...(await this.waiting())].filter(wanted))) {
       // One branch must not hold up the others; its readings are kept and tried again next time.
       await this.ledger.process(branchId, ready).catch((e: unknown) => (stop ??= e));
     }

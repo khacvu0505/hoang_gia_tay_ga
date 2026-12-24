@@ -44,10 +44,13 @@ const SORT_SCHEMA = obj({ type: { type: 'string', enum: ['so_thu', 'hoa_don', 'o
 const SORT_PROMPT =
   'This photo should show one paper of a Vietnamese motorbike shop. It may be rotated. so_thu = the daily income book: a wide table, one row per customer, with the printed title "SỔ THU". hoa_don = a repair bill for one customer, with a printed table headed "TÊN HÀNG & QUY CÁCH" and "THÀNH TIỀN". other = anything else, or not readable. printed_so_thu = the printed title "SỔ THU" is really visible. printed_item_table = the printed heading "TÊN HÀNG & QUY CÁCH" is really visible. Do not guess.';
 
-/** The type, only when the printed words say the same. null = a person has to say: a hóa đơn taken for a sổ thu would add money twice. */
+/**
+ * The type, only when the printed words do not say otherwise. null = a person has to say: a hóa đơn taken for a sổ thu would add money twice.
+ * A hóa đơn is always a printed form. A sổ thu can be a plain notebook with its title written by hand (CN01, 24/12), so its printed title is not asked for.
+ */
 export function sortedKind(payload: object | null): PhotoKind | null {
   const p = (payload ?? {}) as { type?: unknown; printed_so_thu?: unknown; printed_item_table?: unknown };
-  if (p.type === 'so_thu' && p.printed_so_thu === true && p.printed_item_table === false) return 'so_thu';
+  if (p.type === 'so_thu' && p.printed_item_table === false) return 'so_thu';
   if (p.type === 'hoa_don' && p.printed_item_table === true && p.printed_so_thu === false) return 'hoa_don';
   return null;
 }

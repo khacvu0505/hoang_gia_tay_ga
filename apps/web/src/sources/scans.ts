@@ -28,4 +28,27 @@ export function scanReasons(s: Scan): string[] {
   return lines;
 }
 
+/** So many reasons fit in a message; the rest is in the history. */
+const SAID = 3;
+/** What to say after someone pressed the button: how many came in, and for what did not, how many and exactly why. */
+export function scanSaid(r: { added: number; problems: Problem[] }, branch?: string): { type: 'success' | 'warning'; text: string } {
+  const got = r.added ? `Nhận thêm ${r.added} ảnh mới.` : 'Không có ảnh mới.';
+  const same = new Map<string, { p: Problem; n: number }>();
+  for (const p of r.problems) {
+    const key = `${p.branch} ${p.file === null} ${p.why}`;
+    same.set(key, { p, n: (same.get(key)?.n ?? 0) + 1 });
+  }
+  const whys = [...same.values()].map(({ p, n }) => {
+    const at = branch ? '' : `${p.branch}: `;
+    // About the whole folder.
+    if (p.file === null) return at + p.why;
+    const why = p.why[0].toLowerCase() + p.why.slice(1);
+    return why.startsWith('trùng') ? `${at}${n} ảnh bị ${why.replace(/\.$/, '')}, nên không nhận.` : `${at}${n} tệp không nhận: ${why}`;
+  });
+  // The folder could not be opened: "no new photos" would hide the real reason.
+  const away = r.problems.some((p) => p.away !== undefined);
+  const parts = [...(r.added || !away ? [got] : []), ...whys.slice(0, SAID), ...(whys.length > SAID ? [`Còn ${whys.length - SAID} lý do khác${branch ? '' : ', xem Lịch sử quét'}.`] : [])];
+  return { type: whys.length ? 'warning' : 'success', text: (branch ? `${branch}: ` : '') + parts.join(' ') };
+}
+
 export const scanTime = (s: Scan) => `${dayjs(s.at).format('HH:mm DD/MM')}, ${s.auto ? 'tự động' : 'bấm tay'}`;

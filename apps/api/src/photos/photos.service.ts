@@ -139,6 +139,17 @@ export class PhotosService {
     return { id, ...result };
   }
 
+  /** One branch, for a person who waits for it. Not in the history: that says whether the planned scans of all branches ran. */
+  async scanBranch(branchId: number): Promise<ScanResult> {
+    const first = await this.scan(new Date(), [branchId]);
+    if (!first.folders) throw new NotFoundException('Chi nhánh này chưa có thư mục ảnh.');
+    if (!first.problems.some((p) => p.away !== undefined)) return first;
+    await new Promise<void>((done) => void setTimeout(done, this.retryBranchMs).unref());
+    return this.scan(new Date(), [branchId]);
+  }
+  /** Replaced in tests. */
+  retryBranchMs = RETRY_BUTTON;
+
   /** Safe to run again at any time: a photo already noted is skipped. One branch failing does not stop the others. */
   async scan(now = new Date(), only?: number[]): Promise<ScanResult> {
     const result: ScanResult = { folders: 0, added: 0, problems: [] };
@@ -171,10 +182,11 @@ export class PhotosService {
     if (!photos.length) return 0;
     const known = await this.prisma.photo.findMany({
       where: { OR: [{ driveId: { in: photos.map((x) => x.id) } }, { sha256: { in: photos.map((x) => x.sha256Checksum!) } }] },
-      select: { driveId: true, sha256: true },
+      select: { driveId: true, sha256: true, branchId: true, branch: { select: { code: true } } },
     });
     const ids = new Set(known.map((k) => k.driveId));
-    const pictures = new Set(known.map((k) => k.sha256));
+    /** Each picture we have, and the other branch that sent it (null = this one). */
+    const pictures = new Map(known.map((k) => [k.sha256, k.branchId === branchId ? null : k.branch.code]));
     // Uploaded by hand while Drive did not work: fine that it comes now, nobody has to look at it.
     const byHand = new Set(known.filter((k) => k.driveId === null).map((k) => k.sha256));
     // Oldest first: of two equal pictures the first one sent is kept.
@@ -183,10 +195,11 @@ export class PhotosService {
       .filter((x) => {
         if (ids.has(x.id) || byHand.has(x.sha256Checksum!)) return false;
         if (pictures.has(x.sha256Checksum!)) {
-          note(x.name, 'Ảnh này đã gửi rồi.');
+          const other = pictures.get(x.sha256Checksum!);
+          note(x.name, other ? `Trùng với ảnh đã gửi ở ${other}.` : 'Trùng với ảnh chi nhánh này đã gửi.');
           return false;
         }
-        pictures.add(x.sha256Checksum!);
+        pictures.set(x.sha256Checksum!, null);
         return true;
       });
     if (!fresh.length) return 0;

@@ -1,7 +1,8 @@
 // Duyệt sổ thu with a small fake database: what counts as revenue, who may touch it, and that every step is logged.
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { type Drive, DriveError } from './drive.js';
-import { type LineInput, parseBill, parseDate, parseIds, parseLine, parseRowNo, ReviewService } from './review.service.js';
+import type { LedgerService } from './ledger.service.js';
+import { corrected, type LineInput, parseBill, parseDate, parseIds, parseLine, parseRowNo, ReviewService } from './review.service.js';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -9,14 +10,16 @@ function setup() {
   const pages: Row[] = [{ id: 1, branchId: 1, date: new Date('2026-12-20') }, { id: 2, branchId: 2, date: null }];
   const line = (id: number, pageId: number, o: Row = {}): Row => ({ id, pageId, rowNo: id, plate: '10001', phone: '0900000001', bike: 'Vision', work: 'Nhớt', isBill: false, cash: 180_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, vehicleId: null, confirmedAt: null, ...o });
   const lines: Row[] = [line(1, 1), line(2, 1, { plate: '10002', phone: '9000000002' }), line(3, 1, { cash: null }), line(4, 2)];
-  const bill = (id: number, branchId: number, lineId: number | null, o: Row = {}): Row => ({ id, branchId, photoId: id, lineId, status: 'draft', reasons: [], customerName: null, notes: null, writtenTotal: null, items: [{ no: 1, work: null, amount: 300_000 }, { no: 2, work: 'Nhớt', amount: 100_000 }], ...o });
+  const bill = (id: number, branchId: number, lineId: number | null, o: Row = {}): Row => ({ id, branchId, photoId: id, lineId, status: 'draft', reasons: [], customerName: null, notes: null, date: null, plate: '10002', writtenTotal: null, items: [{ no: 1, work: null, amount: 300_000 }, { no: 2, work: 'Nhớt', amount: 100_000 }], ...o });
   const bills: Row[] = [bill(11, 1, null, { customerName: 'Chị A' }), bill(12, 1, 2), bill(13, 2, null)];
   const customers: Row[] = [];
   const vehicles: Row[] = [];
   const logs: Row[] = [];
+  /** What the software filled in by itself. */
+  const autos: Row[] = [];
   let id = 100;
   const add = (t: Row[], r: Row) => (t.push({ id: ++id, ...r }), t.at(-1)!);
-  const full = (l: Row) => ({ ...l, page: pages.find((p) => p.id === l.pageId)!, bill: bills.find((b) => b.lineId === l.id) ?? null });
+  const full = (l: Row) => ({ ...l, page: pages.find((p) => p.id === l.pageId)!, bill: bills.filter((b) => b.lineId === l.id).map((b) => ({ ...b, reviews: autos.filter((a) => a.billId === b.id) }))[0] ?? null });
   const inStore = (l: Row, w: Row) => w.page?.branchId === undefined || full(l).page.branchId === w.page.branchId;
   const unused = (key: string) => (r: Row, w: Row) => r.id === w.id && (r.byHand ?? false) === w.byHand && !lines.some((l) => l[key] === r.id);
   const drop = (t: Row[], match: (r: Row, w: Row) => boolean) => async ({ where }: Row) => void t.splice(0, t.length, ...t.filter((r) => !match(r, where)));
@@ -35,7 +38,7 @@ function setup() {
     },
     ledgerPage: {
       findFirst: async ({ where: w }: Row) => pages.find((p) => p.id === w.id && (w.branchId === undefined || p.branchId === w.branchId)) ?? null,
-      findUniqueOrThrow: async ({ where: w }: Row) => ({ ...pages.find((p) => p.id === w.id)!, lines: lines.filter((l) => l.pageId === w.id && l.status === 'confirmed') }),
+      findUniqueOrThrow: async ({ where: w }: Row) => ({ ...pages.find((p) => p.id === w.id)!, lines: lines.filter((l) => l.pageId === w.id && l.status !== 'removed').map(full) }),
       update: async ({ where: w, data }: Row) => Object.assign(pages.find((p) => p.id === w.id)!, data),
     },
     ledgerLine: {
@@ -43,10 +46,11 @@ function setup() {
       findUniqueOrThrow: async ({ where: w }: Row) => full(lines.find((l) => l.id === w.id)!),
       findMany: async ({ where: w }: Row) => lines.filter((l) => w.id.in.includes(l.id) && inStore(l, w)).map(full),
       update: async ({ where: w, data }: Row) => Object.assign(lines.find((l) => l.id === w.id)!, data),
+      count: async ({ where: w }: Row) => lines.filter((l) => l.pageId === w.pageId && l.status === w.status).length,
     },
     repairBillItem: { update: async ({ where: { billId_no: k }, data }: Row) => Object.assign(bills.find((b) => b.id === k.billId)!.items.find((i: Row) => i.no === k.no)!, data) },
     repairBill: {
-      findUniqueOrThrow: async ({ where: w }: Row) => structuredClone({ ...bills.find((b) => b.id === w.id)!, line: lines.find((l) => l.id === bills.find((b) => b.id === w.id)!.lineId) ?? null }),
+      findUniqueOrThrow: async ({ where: w }: Row) => structuredClone({ ...bills.find((b) => b.id === w.id)!, line: lines.filter((l) => l.id === bills.find((b) => b.id === w.id)!.lineId).map((l) => ({ ...l, page: full(l).page }))[0] ?? null }),
       findFirst: async ({ where: w }: Row) => bills.find((b) => b.id === w.id && (w.branchId === undefined || b.branchId === w.branchId) && (!w.status || b.status === w.status) && (!w.OR || w.OR.some((o: Row) => o.lineId === b.lineId))) ?? null,
       update: async ({ where: w, data }: Row) => Object.assign(bills.find((b) => b.id === w.id)!, data),
       updateMany: async ({ where: w, data }: Row) => {
@@ -65,7 +69,7 @@ function setup() {
       update: async ({ where: w, data }: Row) => Object.assign(vehicles.find((v) => v.id === w.id)!, data),
       deleteMany: drop(vehicles, unused('vehicleId')),
     },
-    reviewLog: { create: async ({ data }: Row) => add(logs, data), createMany: async ({ data }: Row) => data.forEach((d: Row) => add(logs, d)) },
+    reviewLog: { create: async ({ data }: Row) => add(data.action === 'auto' ? autos : logs, data), createMany: async ({ data }: Row) => data.forEach((d: Row) => add(logs, d)) },
     photoFile: { findUnique: async () => null },
     photo: { findFirst: async ({ where: w }: Row) => (w.branchId === 2 ? null : { id: w.id, driveId: w.id === 9 ? 'gone' : 'x', mimeType: w.id === 8 ? 'image/svg+xml' : 'image/jpeg' }) },
   };
@@ -88,7 +92,8 @@ function setup() {
     ledgerLine: { ...db.ledgerLine, create: async ({ data }: Row) => ({ ...add(lines, { status: 'draft', plate: null, phone: null, bike: null, work: null, cash: null, transfer: null, ...data }) }) },
   };
   const drive = { download: vi.fn(async (d: string): Promise<Buffer | null> => (d === 'gone' ? null : Buffer.from('img'))) };
-  return { service: new ReviewService(db as unknown as PrismaService, drive as unknown as Drive), pages, lines, bills, customers, vehicles, logs, drive, photos, typing: () => Object.assign(db, typing) };
+  const ledger = { process: vi.fn(async () => {}) };
+  return { service: new ReviewService(db as unknown as PrismaService, drive as unknown as Drive, ledger as unknown as LedgerService), ledger, pages, lines, bills, customers, vehicles, logs, autos, drive, photos, typing: () => Object.assign(db, typing) };
 }
 const owner = { userId: 7 };
 const input = (o: Partial<LineInput> = {}): LineInput => ({ plate: '10001', phone: '0900000001', bike: 'Vision', work: 'Nhớt', cash: 180_000, transfer: null, billId: null, ...o });
@@ -298,7 +303,7 @@ it('the list: an old page that still waits is never pushed out by newer ones tha
   // Reads the filters the way the database does, so a wrong one is found here.
   const open = (p: Row, w: Row) => w.OR.some((o: Row) => (o.lines.some ? p.lines.some((l: Row) => l.status === o.lines.some.status) : p.byHand === o.byHand && p.lines.length === 0));
   const findMany = async ({ where: w, take }: Row) => all.filter((p) => (w.NOT ? !open(p, w.NOT) : open(p, w))).sort((a, b) => b.id - a.id).slice(0, take);
-  const service = new ReviewService({ ledgerPage: { findMany }, repairBill: { findMany: async () => [], count: async () => 412 } } as unknown as PrismaService, {} as Drive);
+  const service = new ReviewService({ ledgerPage: { findMany }, repairBill: { findMany: async () => [], count: async () => 412 } } as unknown as PrismaService, {} as Drive, {} as LedgerService);
   const { pages, billsTotal } = await service.list();
   expect(pages.slice(0, 3).map((p) => [p.id, p.draft])).toEqual([[500, 1], [2, 0], [1, 1]]);
   expect([pages.length, new Set(pages.map((p) => p.id)).size, pages.at(-1)!.id, billsTotal]).toEqual([303, 303, 110, 412]);
@@ -358,6 +363,82 @@ describe('correcting a hóa đơn', () => {
     expect(t.lines[1].reasons).toEqual(['bill_amount', 'bill_total']);
     expect(t.customers).toEqual([]);
   });
+  it('day and plate: the warnings follow, the line still waits, and what is left out is not touched', async () => {
+    const t = setup(); // page 1 is of 20/12, line 2 has plate 10002
+    Object.assign(t.bills[1], { date: new Date('2026-02-24'), plate: '10003' });
+    t.lines[1].reasons = ['page_total', 'bill_date', 'bill_plate'];
+    const edit = (o: Row) => t.service.editBill(12, { items: same, notes: null, ...o }, owner);
+    await edit({ date: new Date('2026-12-20') });
+    expect(t.bills[1]).toMatchObject({ date: new Date('2026-12-20'), plate: '10003', status: 'draft', reasons: ['page_total', 'bill_plate'] });
+    expect(t.lines[1]).toMatchObject({ status: 'draft', cash: 180_000, reasons: ['page_total', 'bill_plate'] });
+    expect(t.logs).toMatchObject([{ billId: 12, action: 'edit', changes: { date: ['2026-02-24', '2026-12-20'] } }]);
+    t.lines[1].reasons = ['bill_plate'];
+    await edit({ plate: '10002' });
+    expect(t.lines[1].reasons).toEqual(['bill_edited']);
+    await edit({ date: new Date('2026-12-19') });
+    expect(t.lines[1].reasons).toEqual(['bill_date']);
+    await edit({ date: null });
+    expect([t.bills[1].date, t.lines[1].reasons]).toEqual([null, ['bill_edited']]);
+    await edit({});
+    expect(t.logs).toHaveLength(4);
+  });
+  it('a day the software was not sure of: filled in by a person, the warning goes, also on a hóa đơn without a line', async () => {
+    const t = setup();
+    for (const b of t.bills) b.reasons = ['bill_date_unsure', 'not_in_ledger'];
+    t.lines[1].reasons = ['bill_date_unsure'];
+    const input = { items: same, notes: null, date: new Date('2026-12-20') };
+    await t.service.editBill(12, input, owner);
+    await t.service.editBill(11, input, owner);
+    expect([t.lines[1].reasons, t.bills[1].reasons, t.bills[0].reasons]).toEqual([['bill_edited'], ['bill_edited'], ['not_in_ledger']]);
+  });
+  it('approving fills what could not be read on the hóa đơn; a day that came from the page moves with it', async () => {
+    const t = setup();
+    Object.assign(t.bills[0], { plate: null, bike: null, date: null });
+    await t.service.confirm(1, input({ billId: 11 }), owner);
+    expect(t.bills[0]).toMatchObject({ plate: '10001', bike: 'Vision', date: new Date('2026-12-20') });
+    expect(t.autos).toMatchObject([{ billId: 11, action: 'auto', changes: { plate: [null, '10001'], bike: [null, 'Vision'], date: [null, '2026-12-20'] } }]);
+    await t.service.setDate(1, new Date('2026-12-21'), owner);
+    expect(t.bills[0].date).toEqual(new Date('2026-12-21'));
+    // A day that was read stays.
+    const u = setup();
+    Object.assign(u.bills[0], { date: new Date('2026-12-20') });
+    await u.service.confirm(1, input({ billId: 11 }), owner);
+    await u.service.setDate(1, new Date('2026-12-21'), owner);
+    expect(u.bills[0].date).toEqual(new Date('2026-12-20'));
+  });
+  it('what the software corrected is told from the first reading to now, until a person changes it', () => {
+    const logs = [{ changes: { plate: ['10007', '10001'], date: [null, '2026-12-21'] } }, { changes: { bike: ['V 100', 'W100'] } }];
+    expect(corrected('bill', logs, { plate: '10001', bike: 'W100', phone: null, date: '2026-12-21' })).toEqual([
+      { on: 'bill', what: 'plate', from: '10007', to: '10001' },
+      { on: 'bill', what: 'bike', from: 'V 100', to: 'W100' },
+      { on: 'bill', what: 'date', from: null, to: '2026-12-21' },
+    ]);
+    expect(corrected('bill', logs, { plate: '10008' })).toEqual([]);
+    expect(corrected('bill', [...logs, { changes: { plate: ['10001', '10007'] } }], { plate: '10007' })).toEqual([]);
+  });
+  it('after the day is chosen the rules run once more and say how many lines count now; a failure there does not lose the day', async () => {
+    const t = setup();
+    t.ledger.process.mockImplementationOnce(async () => void (t.lines[0].status = 'confirmed'));
+    expect(await t.service.setDate(1, new Date('2026-12-21'), owner)).toEqual({ id: 1, counted: 1 });
+    expect(t.ledger.process).toHaveBeenCalledWith(1, new Set());
+    expect(await t.service.setDate(1, new Date('2026-12-21'), owner)).toEqual({ id: 1, counted: 0 });
+    expect(t.ledger.process).toHaveBeenCalledTimes(1);
+    t.ledger.process.mockRejectedValueOnce(new Error('x'));
+    expect(await t.service.setDate(1, new Date('2026-12-22'), owner)).toEqual({ id: 1, counted: 0 });
+    expect(t.pages[0].date).toEqual(new Date('2026-12-22'));
+  });
+  it('another day for the page: the warning about the day of the hóa đơn comes and goes', async () => {
+    const t = setup();
+    Object.assign(t.bills[1], { date: new Date('2026-12-21') });
+    t.lines[1].reasons = ['no_phone', 'bill_date'];
+    await t.service.setDate(1, new Date('2026-12-21'), owner);
+    expect([t.lines[1].reasons, t.bills[1].reasons, t.lines[0].reasons]).toEqual([['no_phone'], ['no_phone'], ['page_date']]);
+    await t.service.setDate(1, new Date('2026-12-22'), owner);
+    expect(t.lines[1].reasons).toEqual(['no_phone', 'bill_date']);
+    t.lines[1].reasons = ['bill_date'];
+    await t.service.setDate(1, new Date('2026-12-21'), owner);
+    expect(t.lines[1]).toMatchObject({ status: 'draft', reasons: ['page_date'] });
+  });
   it('a line already approved keeps its money', async () => {
     const t = setup();
     await t.service.confirm(2, input({ billId: 12 }), owner);
@@ -375,24 +456,58 @@ describe('correcting a hóa đơn', () => {
   it('an empty box = nothing written, 0 = free, only whole thousands', () => {
     expect(parseBill({ items: [{ no: 1, work: '  ', amount: 0 }, { no: 2, work: ' Nhớt ' }, { no: 3, work: null, amount: 5000 }], notes: '' })).toEqual({ items: [{ no: 1, work: null, amount: 0 }, { no: 2, work: 'Nhớt', amount: null }, { no: 3, work: null, amount: 5000 }], notes: null });
     const one = (o: object) => ({ items: [{ no: 1, work: 'x', amount: null, ...o }] });
+    const now = Date.parse('2026-12-24T03:00:00Z');
+    const extra = (o: object) => parseBill({ items: [], notes: null, ...o }, now);
+    expect([extra({ date: '2026-12-21', plate: ' 100.02 ' }), extra({ date: null, plate: '' }), extra({})]).toEqual([{ items: [], notes: null, date: new Date('2026-12-21'), plate: '10002' }, { items: [], notes: null, date: null, plate: null }, { items: [], notes: null }]);
+    expect(() => extra({ date: '2016-12-21' })).toThrow('Ngày của hóa đơn đang là 21/12/2016, đã quá 1 năm. Hãy xem lại năm.');
+    expect('date' in extra({}) || 'plate' in extra({})).toBe(false);
+    for (const o of [{ date: '2026-12-25' }, { date: '2016-12-11' }, { date: '2026-02-31' }, { date: 5 }, { plate: '123' }, { plate: '59X1' }, { plate: 5 }]) expect(() => extra(o)).toThrow();
     for (const bad of [null, {}, { items: 'x' }, { items: [null] }, one({ no: 0 }), one({ work: 5 }), one({ work: 'x'.repeat(1001) }), one({ amount: 1500 }), one({ amount: -1000 }), one({ amount: '5' }), one({ amount: 600_000_000 }), { items: [...one({}).items, ...one({}).items] }]) expect(() => parseBill(bad)).toThrow();
   });
 });
 
 it('a line asked about because of its phone shows the known one; a completely different phone is not a question any more', async () => {
-  const line = (id: number, plate: string, phone: string, status = 'draft') => ({ id, rowNo: id, plate, phone, bike: null, work: null, isBill: false, cash: 1000, transfer: null, status, reasons: ['page_date', 'other_phone'], customerId: null, bill: null });
+  const line = (id: number, plate: string, phone: string, status = 'draft') => ({ id, rowNo: id, plate, phone, bike: null, work: null, isBill: false, cash: 1000, transfer: null, status, reasons: ['page_date', 'other_phone'], customerId: null, bill: null, reviews: [] });
   const lines = [line(1, '10001', '0900000001'), line(2, '10002', '0900000002'), line(3, '10003', '0900000003')];
   const db = {
     ledgerPage: { findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN01', name: '' }, photoId: 5, date: null, photo: { uploadedAt: new Date() }, lines }) },
     repairBill: { findMany: async () => [] },
     vehicle: { findMany: async () => [{ plate: '10001', bike: 'Vision', customer: { phone: '0900000007' } }, { plate: '10002', bike: null, customer: { phone: '0911222333' } }, { plate: '10003', bike: null, customer: { phone: '0900000009' } }, { plate: '10003', bike: null, customer: { phone: '0900000003' } }] },
   };
-  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive).page(1);
+  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).page(1);
   expect(page.lines.map((l) => [l.near, l.reasons])).toEqual([[{ phone: '0900000007', bike: 'Vision' }, ['page_date', 'other_phone']], [null, ['page_date']], [null, ['page_date']]]);
 });
 
+it('waiting lines whose hóa đơn came in at another branch say where; other money or a line that counts does not', async () => {
+  const line = (id: number, o: Row = {}) => ({ id, rowNo: id, plate: `1000${id}`, phone: null, bike: null, cash: 100_000, transfer: 50_000, status: 'draft', reasons: ['no_total'], customerId: null, bill: null, reviews: [], ...o });
+  const lines = [line(1), line(2), line(3), line(4, { status: 'confirmed' }), line(5, { plate: null })];
+  const there = (id: number, total: number) => ({ id, plate: `1000${id}`, writtenTotal: total, items: [{ amount: total }], branch: { code: 'CN21' }, line: { page: { id: 9, date: new Date('2026-12-23') } } });
+  const asked: Row[] = [];
+  const findMany = async ({ where }: Row) => (where.branchId === 1 ? [] : (asked.push(where), [there(1, 150_000), there(2, 150_000), there(3, 90_000), there(4, 150_000)]));
+  const db = { ledgerPage: { findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN02', name: '' }, photoId: 5, date: null, photo: { uploadedAt: new Date() }, lines }) }, repairBill: { findMany } };
+  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).page(1);
+  expect(page.elsewhere).toEqual([{ branch: 'CN21', pageId: 9, date: '2026-12-23', lineIds: [1, 2] }]);
+  expect(asked[0]).toMatchObject({ branchId: { not: 1 }, status: { not: 'removed' }, plate: { in: ['10001', '10002', '10003'] } });
+});
+
+it('the number in the menu is the pages that wait, not their lines or loose hóa đơn', async () => {
+  const asked: Row[] = [];
+  const db = { ledgerPage: { count: async ({ where }: Row) => (asked.push(where), where.OR || where.lines ? 2 : 9) }, repairBill: { count: async () => 7 } };
+  expect(await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).count()).toEqual({ todo: 2, any: true });
+  expect(JSON.stringify(asked[0])).toContain('"status":"draft"');
+});
+
+it('a plate that differs in one digit is asked about until a person approves the line', async () => {
+  const bill = { id: 1, photoId: 6, plate: '10007', date: null, items: [], reviews: [], reasons: [], writtenTotal: null };
+  const line = (o: Row) => ({ id: 1, rowNo: 1, plate: '10001', phone: null, bike: null, cash: 1, transfer: null, status: 'confirmed', reasons: [], customerId: null, bill, reviews: [], ...o });
+  const lines = [line({}), line({ reviews: [{ action: 'confirm', changes: {} }] }), line({ status: 'draft', reasons: ['bill_plate'] }), line({ plate: '10007' }), line({ plate: '10099' }), line({ bill: null }), line({ bill: { ...bill, plate: '10001', reviews: [{ changes: { plate: ['10007', '10001'] } }] } }), line({ bill: { ...bill, plate: '10001', reviews: [{ changes: { plate: [null, '10001'] } }] } })];
+  const db = { ledgerPage: { findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN01', name: '' }, photoId: 5, date: null, photo: { uploadedAt: new Date() }, lines }) }, repairBill: { findMany: async () => [] } };
+  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).page(1);
+  expect(page.lines.map((l) => l.unsurePlate)).toEqual(['10007', null, null, null, null, null, '10007', null]);
+});
+
 it('a line with another amount than on the page sent before shows that amount; a line left out there does not get in the way', async () => {
-  const line = (id: number, o: Row) => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: [], customerId: null, bill: null, ...o });
+  const line = (id: number, o: Row) => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: [], customerId: null, bill: null, reviews: [], ...o });
   // The customer paid twice on the first page: 100 and 180. The second photo says 100 and 280.
   const lines = [line(1, { status: 'removed', reasons: ['already'] }), line(2, { cash: 280_000, reasons: ['changed'] })];
   const first = [line(11, { status: 'confirmed' }), line(12, { status: 'confirmed', cash: 180_000 })];
@@ -406,7 +521,7 @@ it('a line with another amount than on the page sent before shows that amount; a
     ledgerLine: { findMany: async () => [...first] },
     repairBill: { findMany: async () => [] },
   };
-  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive).page(1);
+  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).page(1);
   expect(page.lines.map((l) => l.before)).toEqual([null, { id: 12, amount: 180_000 }]);
   // The page itself is named, looked for in the same store, two weeks back.
   expect(page.sentBefore).toEqual({ id: 8, date: '2026-12-20', uploadedAt: sent });

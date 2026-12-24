@@ -26,7 +26,7 @@ export function CustomerModal({ phone, onClose, onSaved }: { phone: string; onCl
   return (
     <Modal open title="Thêm khách hàng" okText="Lưu" cancelText="Huỷ" confirmLoading={saving} onOk={form.submit} onCancel={onClose}>
       <Form<NewCustomer> form={form} layout="vertical" requiredMark={false} disabled={saving} initialValues={{ phone }} onFinish={(v) => void save(v)}>
-        <Form.Item name="phone" label="Số điện thoại" extra="Mỗi số là một khách. Lưu xong không đổi được số." rules={[{ validator: async (_, v) => { if (!isPhone(v)) throw new Error('Số điện thoại cần đủ 10 số, bắt đầu bằng 0'); } }]}>
+        <Form.Item name="phone" label="Số điện thoại" extra="Mỗi số là một khách. Lưu xong không đổi được số." rules={[{ validator: async (_, v) => { if (!isPhone(v)) throw new Error('Số điện thoại cần đủ 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09'); } }]}>
           <Input inputMode="tel" maxLength={16} autoFocus />
         </Form.Item>
         <Form.Item name="name" label="Tên khách">

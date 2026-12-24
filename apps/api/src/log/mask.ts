@@ -7,7 +7,7 @@ const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/\b(sk|hg)[-_][\w-]{12,}/g, '$1-***'], // OpenAI keys, our own keys for machines
   [/\bbot\d+:[\w-]+/gi, 'bot***'],
   [/([?&](?:key|token|access_token|password|secret)=)[^&\s"]+/gi, '$1***'],
-  [/(\/plate\/)\d+/g, '$1***'], // GET /customers/plate/30940
+  [/(\/plate\/)\d+/g, '$1***'], // GET /customers/plate/10002
   // Database and JSON errors repeat the values they stumbled over.
   [/Key \(([^)]+)\)=\([^)]*\)/g, 'Key ($1)=(…)'],
   [/Failing row contains \(.*\)/gs, 'Failing row contains (…)'],

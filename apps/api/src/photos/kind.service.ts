@@ -1,6 +1,7 @@
 // A person says which paper a photo shows: the app was not sure, or it was sorted wrong. Nothing a person has settled is thrown away here.
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { PhotoKind } from '../generated/prisma/client.js';
+import { AUTO } from './ledger.service.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -26,8 +27,8 @@ export class KindService {
         const p = await tx.photo.findUniqueOrThrow({
           where: { id: photoId },
           include: {
-            page: { include: { lines: { select: { id: true, customerId: true, vehicleId: true, _count: { select: { reviews: true } } } } } },
-            bill: { include: { _count: { select: { reviews: true } } } },
+            page: { include: { lines: { select: { id: true, customerId: true, vehicleId: true, _count: { select: { reviews: { where: { action: { not: AUTO } } } } } } } } },
+            bill: { include: { _count: { select: { reviews: { where: { action: { not: AUTO } } } } } } },
           },
         });
         if (kind !== null && p.kind === kind && !p.skipped) return;

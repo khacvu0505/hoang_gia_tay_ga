@@ -1,16 +1,17 @@
 // Duyệt sổ thu: a person settles the lines the rules could not. Only here can a person turn a Draft into revenue; every step is logged.
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { LedgerLine, Prisma, RepairBill } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { almostSame, isPhone, pageBefore } from './check.js';
+import { almostSame, isPhone, oneOff, pageBefore } from './check.js';
 import { Drive, DriveError } from './drive.js';
 import { pictureOf } from './picture.js';
-import { asReading, BILL_EDITED, BILL_REOPENED, dayOf, keepCustomer, WINDOW_DAYS } from './ledger.service.js';
+import { asReading, AUTO, BILL_EDITED, BILL_REOPENED, dayOf, keepCustomer, LedgerService, logAuto, WINDOW_DAYS } from './ledger.service.js';
 
 type Tx = Prisma.TransactionClient;
 export type LineInput = { plate: string | null; phone: string | null; bike: string | null; work: string | null; cash: number | null; transfer: number | null; billId: number | null; replaces?: number | null };
-export type BillInput = { items: { no: number; work: string | null; amount: number | null }[]; notes: string | null };
+/** `date`, `plate`: left out = not touched, null = not written on the paper. */
+export type BillInput = { items: { no: number; work: string | null; amount: number | null }[]; notes: string | null; date?: Date | null; plate?: string | null };
 type Who = { userId: number };
 
 const MAX_DONG = 500_000_000;
@@ -21,6 +22,8 @@ const MAX_BILL_TEXT = 1000;
 const SHOWN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 /** Reasons that point to a page sent before. */
 const SENT_BEFORE = ['page_twice', 'already', 'changed', 'new_line'];
+/** Written without the province part. */
+const PLATE = /^\d{4,5}$/;
 const NOT_FOUND = 'Không tìm thấy mục này.';
 /** Approving means comparing with the picture, so sample rows without one are not shown here. */
 const FROM_PHOTO = { photoId: { not: null } };
@@ -30,6 +33,10 @@ const OPEN_PAGE = { OR: [{ lines: { some: { status: 'draft' as const } } }, { by
 export const DONE_SHOWN = 300;
 /** To take one back that was removed by mistake: that is noticed soon. */
 const REMOVED_SHOWN = 100;
+/** Also the approvals of a person: after one, nothing about the line is unsure any more. */
+const BY_ANYONE = { where: { action: { in: [AUTO, 'confirm'] } }, orderBy: { id: 'asc' as const }, select: { action: true, changes: true } };
+/** The logs of what the software filled in or corrected. */
+const BY_SOFTWARE = { where: { action: AUTO }, orderBy: { id: 'asc' as const }, select: { changes: true } };
 const ymd = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 // ---------- what the page sends ----------
@@ -58,8 +65,8 @@ export function parseLine(body: unknown): LineInput {
 /** The number of a new line, next to its content. */
 export const parseRowNo = (body: unknown): number => idOf((body as { rowNo?: unknown } | null | undefined)?.rowNo);
 /** What a hóa đơn says, corrected against its photo. Money in đồng; null = nothing written, 0 = free. */
-export function parseBill(body: unknown): BillInput {
-  const { items, notes } = (body ?? {}) as { items?: unknown; notes?: unknown };
+export function parseBill(body: unknown, now = Date.now()): BillInput {
+  const { items, notes, date, plate } = (body ?? {}) as { items?: unknown; notes?: unknown; date?: unknown; plate?: unknown };
   if (!Array.isArray(items) || items.length > 100) throw new BadRequestException('Nội dung hóa đơn chưa đúng.');
   const out = items.map((x: unknown) => {
     const i = (x ?? {}) as { no?: unknown; work?: unknown; amount?: unknown };
@@ -68,7 +75,14 @@ export function parseBill(body: unknown): BillInput {
     return { no: idOf(i.no), work: textOf(i.work, MAX_BILL_TEXT), amount };
   });
   if (new Set(out.map((i) => i.no)).size !== out.length) throw new BadRequestException('Nội dung hóa đơn chưa đúng.');
-  return { items: out, notes: textOf(notes, MAX_BILL_TEXT) };
+  const cleanPlate = textOf(plate)?.replace(/[\s.-]/g, '') || null;
+  if (cleanPlate !== null && !PLATE.test(cleanPlate)) throw new BadRequestException('Biển số cần 4 hoặc 5 số cuối.');
+  return {
+    items: out,
+    notes: textOf(notes, MAX_BILL_TEXT),
+    ...(date !== undefined && { date: date === null ? null : dayWithin(date, 'hóa đơn', now) }),
+    ...(plate !== undefined && { plate: cleanPlate }),
+  };
 }
 export function parseIds(body: unknown): number[] {
   const ids = (body as { ids?: unknown } | null | undefined)?.ids;
@@ -76,42 +90,44 @@ export function parseIds(body: unknown): number[] {
   return [...new Set(ids.map(idOf))];
 }
 /** Not in the future, and not a year typed wrong. */
-export function parseDate(body: unknown, now = Date.now()): Date {
-  const text = (body as { date?: unknown } | null | undefined)?.date;
+export const parseDate = (body: unknown, now = Date.now()): Date => dayWithin((body as { date?: unknown } | null | undefined)?.date, 'trang sổ', now);
+function dayWithin(text: unknown, of: string, now: number): Date {
   const day = dayOf(typeof text === 'string' ? text : null);
   if (!day) throw new BadRequestException('Ngày chưa đúng.');
   const age = now + 7 * 3_600_000 - day.getTime();
-  if (age < 0) throw new BadRequestException('Ngày của trang sổ không thể ở tương lai.');
-  if (age > 366 * 86_400_000) throw new BadRequestException('Ngày của trang sổ đã quá 1 năm.');
+  if (age < 0) throw new BadRequestException(`Ngày của ${of} không thể ở tương lai.`);
+  if (age > 366 * 86_400_000) throw new BadRequestException(`Ngày của ${of} đang là ${ymd(day)!.split('-').reverse().join('/')}, đã quá 1 năm. Hãy xem lại năm.`);
   return day;
 }
 
 /** What still stops this line from being counted, in words; null = nothing. A phone or a plate may be missing: then no customer or bike is made. */
 function stops(l: Pick<LineInput, 'plate' | 'phone' | 'cash' | 'transfer'>): string | null {
   if (!((l.cash ?? 0) + (l.transfer ?? 0) > 0)) return 'chưa có số tiền';
-  if (l.phone !== null && !isPhone(l.phone)) return 'số điện thoại chưa đúng (10 số, bắt đầu bằng 0)';
-  if (l.plate !== null && !/^\d{4,5}$/.test(l.plate)) return 'biển số cần 4 hoặc 5 số cuối';
+  if (l.phone !== null && !isPhone(l.phone)) return 'số điện thoại chưa đúng (10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09)';
+  if (l.plate !== null && !PLATE.test(l.plate)) return 'biển số cần 4 hoặc 5 số cuối';
   return null;
 }
 
 @Injectable()
 export class ReviewService {
+  private readonly log = new Logger('Review');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly drive: Drive,
+    private readonly ledger: LedgerService,
   ) {}
 
   // ---------- look ----------
 
-  /** For the menu: `any` = there is something to show at all. */
+  /** For the menu: `todo` = sổ thu pages that still wait, however many lines, as in the list (user, 25/12). `any` = there is something to show at all. */
   async count() {
-    const [draft, loose, pages, bills] = await Promise.all([
-      this.prisma.ledgerLine.count({ where: { status: 'draft', page: FROM_PHOTO } }),
-      this.prisma.repairBill.count({ where: { status: 'draft', lineId: null, ...FROM_PHOTO } }),
+    const [todo, pages, bills] = await Promise.all([
+      this.prisma.ledgerPage.count({ where: { ...FROM_PHOTO, ...OPEN_PAGE } }),
       this.prisma.ledgerPage.count({ where: FROM_PHOTO }),
       this.prisma.repairBill.count({ where: FROM_PHOTO }),
     ]);
-    return { todo: draft + loose, any: pages + bills > 0 };
+    return { todo, any: pages + bills > 0 };
   }
 
   /** Every page that still waits, however old, and the newest that are done. `billsTotal`: `bills` holds only the newest of them. `removedBills`: the newest a person left out. */
@@ -141,7 +157,7 @@ export class ReviewService {
   async page(id: number) {
     const p = await this.prisma.ledgerPage.findFirst({
       where: { id, ...FROM_PHOTO },
-      include: { branch: { select: { code: true, name: true } }, photo: { select: { uploadedAt: true } }, lines: { orderBy: { rowNo: 'asc' }, include: { bill: { include: { items: { orderBy: { no: 'asc' } } } } } } },
+      include: { branch: { select: { code: true, name: true } }, photo: { select: { uploadedAt: true } }, lines: { orderBy: { rowNo: 'asc' }, include: { reviews: BY_ANYONE, bill: { include: { items: { orderBy: { no: 'asc' } }, reviews: BY_SOFTWARE } } } } },
     });
     if (!p) throw new NotFoundException(NOT_FOUND);
     // Hóa đơn of this store that no line has yet: the person can pick the right one.
@@ -149,6 +165,7 @@ export class ReviewService {
     const alike = await this.alike(p.lines);
     const before = await this.before(p);
     const sentBefore = await this.sentBefore(p);
+    const elsewhere = await this.elsewhere(p);
     // Typing a page that was read already from another photo would count its money twice. A day can have two pages, so it is only said.
     const twin = p.byHand && p.date ? await this.prisma.ledgerPage.findFirst({ where: { branchId: p.branchId, date: p.date, id: { not: id }, lines: { some: { status: { not: 'removed' } } }, ...FROM_PHOTO }, select: { id: true } }) : null;
     return {
@@ -158,13 +175,15 @@ export class ReviewService {
       byHand: p.byHand,
       twin: twin?.id ?? null,
       sentBefore,
+      elsewhere,
       date: ymd(p.date),
       uploadedAt: p.photo!.uploadedAt,
       written: { cash: p.writtenCash, transfer: p.writtenTransfer, income: p.writtenIncome, expense: p.writtenExpense },
-      lines: p.lines.map(({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill }) => {
+      lines: p.lines.map(({ id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons, customerId, bill, reviews: logs }) => {
+        const reviews = logs.filter((r) => r.action !== 'confirm');
         const near = alike.get(id) ?? null;
         // Asked about when the photo was read, but no known phone is close to it now: nothing to compare.
-        return { id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons: near ? reasons : reasons.filter((r) => r !== 'other_phone'), near, before: before.get(id) ?? null, customerId, bill: bill && billView(bill) };
+        return { id, rowNo, plate, phone, bike, work, isBill, cash, transfer, status, reasons: near ? reasons : reasons.filter((r) => r !== 'other_phone'), near, before: before.get(id) ?? null, customerId, bill: bill && billView(bill), unsurePlate: bill && reviews.length === logs.length && status !== 'removed' && !reasons.includes('bill_plate') ? otherPlate(plate, bill) : null, auto: [...corrected('line', reviews, { plate, phone, bike }), ...(bill ? corrected('bill', bill.reviews, { plate: bill.plate, phone: bill.phone, bike: bill.bike, date: ymd(bill.date) }) : [])] };
       }),
       freeBills: free.map(billView),
     };
@@ -219,6 +238,33 @@ export class ReviewService {
     const page = read({ ...p, lines: p.lines.map((l) => ({ ...l, status: 'draft' as const })) });
     const found = pageBefore(page, others.map((o) => ({ id: o.id, date: ymd(o.date), uploadedAt: o.photo!.uploadedAt, first: read(o), now: read(o) })));
     return found && { id: found.id, date: found.date, uploadedAt: found.uploadedAt };
+  }
+
+  /**
+   * Waiting lines without a hóa đơn, whose hóa đơn (same plate, same money) came in at another branch: the same picture is only taken once,
+   * so without this the page would say it was never sent. By the page it is on there; approving both would count the money twice.
+   */
+  private async elsewhere(p: { branchId: number; photo: { uploadedAt: Date } | null; lines: (LedgerLine & { bill: unknown })[] }): Promise<{ branch: string; pageId: number | null; date: string | null; lineIds: number[] }[]> {
+    const amount = (l: LedgerLine) => (l.cash ?? 0) + (l.transfer ?? 0);
+    const asked = p.lines.filter((l) => l.status === 'draft' && !l.bill && l.plate && amount(l) > 0);
+    if (!asked.length) return [];
+    const [at, window] = [p.photo!.uploadedAt.getTime(), WINDOW_DAYS * 86_400_000];
+    const bills = await this.prisma.repairBill.findMany({
+      where: { branchId: { not: p.branchId }, status: { not: 'removed' }, plate: { in: asked.map((l) => l.plate!) }, photo: { uploadedAt: { gte: new Date(at - window), lte: new Date(at + window) } } },
+      orderBy: { id: 'asc' },
+      include: { items: true, branch: { select: { code: true } }, line: { select: { page: { select: { id: true, date: true } } } } },
+    });
+    const out = new Map<string, { branch: string; pageId: number | null; date: string | null; lineIds: number[] }>();
+    for (const l of asked) {
+      const b = bills.find((x) => x.plate === l.plate && billTotal(x) === amount(l));
+      if (!b) continue;
+      const page = b.line?.page;
+      const key = `${b.branch.code} ${page?.id ?? ''}`;
+      const found = out.get(key) ?? { branch: b.branch.code, pageId: page?.id ?? null, date: ymd(page?.date ?? null), lineIds: [] };
+      found.lineIds.push(l.id);
+      out.set(key, found);
+    }
+    return [...out.values()];
   }
 
   async image(photoId: number): Promise<{ data: Buffer; type: string }> {
@@ -287,17 +333,36 @@ export class ReviewService {
 
   // ---------- settle ----------
 
-  /** The day the money belongs to. Lines already counted move with it, so that is logged on them. */
+  /** The day the money belongs to. Lines already counted move with it, so that is logged on them. Then lines that waited only for the day count: `counted`. */
   async setDate(id: number, date: Date, who: Who) {
-    const page = await this.prisma.ledgerPage.findFirst({ where: { id }, select: { branchId: true } });
+    const page = await this.prisma.ledgerPage.findFirst({ where: { id }, select: { branchId: true, byHand: true, date: true } });
     if (!page) throw new NotFoundException(NOT_FOUND);
+    const same = ymd(page.date) === ymd(date);
     await this.locked(page.branchId, async (tx) => {
-      const p = await tx.ledgerPage.findUniqueOrThrow({ where: { id }, include: { lines: { where: { status: 'confirmed' }, select: { id: true } } } });
+      const p = await tx.ledgerPage.findUniqueOrThrow({ where: { id }, include: { lines: { where: { status: { not: 'removed' } }, include: { bill: { include: { reviews: BY_SOFTWARE } } } } } });
       if (ymd(p.date) === ymd(date)) return;
       await tx.ledgerPage.update({ where: { id }, data: { date } });
-      await tx.reviewLog.createMany({ data: p.lines.map((l) => ({ lineId: l.id, userId: who.userId, action: 'fix', changes: { date: [ymd(p.date), ymd(date)] } })) });
+      await tx.reviewLog.createMany({ data: p.lines.filter((l) => l.status === 'confirmed').map((l) => ({ lineId: l.id, userId: who.userId, action: 'fix', changes: { date: [ymd(p.date), ymd(date)] } })) });
+      for (const l of p.lines) {
+        // A hóa đơn that got its day from this page moves with it.
+        if (l.status === 'confirmed' && l.bill && ymd(l.bill.date) === ymd(p.date) && corrected('bill', l.bill.reviews, { date: ymd(l.bill.date) }).length) {
+          await tx.repairBill.update({ where: { id: l.bill.id }, data: { date } });
+          await logAuto(tx, { billId: l.bill.id }, { date: ymd(p.date) }, { date: ymd(date) });
+        }
+        // "Khác ngày trên hóa đơn" was about the old day.
+        if (l.status !== 'draft' || !l.bill) continue;
+        const differs = otherDay(l.bill.date, date);
+        if (differs === l.reasons.includes('bill_date')) continue;
+        const reasons = differs ? [...l.reasons, 'bill_date'] : l.reasons.filter((r) => r !== 'bill_date');
+        await this.warn(tx, l.id, l.bill.id, reasons.length ? reasons : ['page_date']);
+      }
     });
-    return { id };
+    if (page.byHand || same) return { id, counted: 0 };
+    const confirmed = () => this.prisma.ledgerLine.count({ where: { pageId: id, status: 'confirmed' } });
+    const before = await confirmed();
+    // The day is saved either way: the same rules run again with the next photos.
+    await this.ledger.process(page.branchId, new Set()).catch((e: unknown) => this.log.error((e as Error).message));
+    return { id, counted: Math.max(0, (await confirmed()) - before) };
   }
 
   /** Lưu và duyệt: the corrected line counts from now on. */
@@ -374,12 +439,18 @@ export class ReviewService {
     return old.bill?.id ?? null;
   }
 
-  /** Words and prices the AI could not read, or read wrong. Never revenue by itself: that is the sổ thu line, and a person still has to approve it. */
+  /** The warnings of a waiting line and of its hóa đơn are always the same. */
+  private async warn(tx: Tx, lineId: number, billId: number, reasons: string[]) {
+    await tx.ledgerLine.update({ where: { id: lineId }, data: { reasons } });
+    await tx.repairBill.update({ where: { id: billId }, data: { reasons } });
+  }
+
+  /** Words, prices, day and plate the AI could not read, or read wrong. Never revenue by itself: that is the sổ thu line, and a person still has to approve it. */
   async editBill(id: number, input: BillInput, who: Who) {
     const found = await this.prisma.repairBill.findFirst({ where: { id, ...FROM_PHOTO }, select: { branchId: true } });
     if (!found) throw new NotFoundException(NOT_FOUND);
     await this.locked(found.branchId, async (tx) => {
-      const bill = await tx.repairBill.findUniqueOrThrow({ where: { id }, include: { items: true, line: true } });
+      const bill = await tx.repairBill.findUniqueOrThrow({ where: { id }, include: { items: true, line: { include: { page: { select: { date: true } } } } } });
       if (bill.status === 'removed') throw new ConflictException('Hóa đơn này đã bị bỏ. Tải lại trang để xem.');
       const changes: Record<string, [string | number | null, string | number | null]> = {};
       let priced = false;
@@ -397,16 +468,29 @@ export class ReviewService {
         await tx.repairBill.update({ where: { id }, data: { notes: input.notes } });
         changes.notes = [bill.notes, input.notes];
       }
-      if (priced && bill.line?.status === 'draft') {
-        // The warnings about its price are about the old price. The line keeps waiting, whatever the new one is.
-        const { cash, transfer, reasons: old } = bill.line;
+      const dated = input.date !== undefined && ymd(input.date) !== ymd(bill.date);
+      const plated = input.plate !== undefined && input.plate !== bill.plate;
+      if (dated) changes.date = [ymd(bill.date), ymd(input.date!)];
+      if (plated) changes.plate = [bill.plate, input.plate!];
+      if (dated || plated) {
+        const data = { ...(dated && { date: input.date }), ...(plated && { plate: input.plate }) };
+        await tx.repairBill.update({ where: { id }, data });
+        Object.assign(bill, data);
+      }
+      if ((priced || dated || plated) && bill.line?.status === 'draft') {
+        // The warnings about what was corrected are about the old value. The line keeps waiting, whatever the new one is.
+        const { cash, transfer, plate, page, reasons: old } = bill.line;
+        const about = [...(priced ? ['bill_amount', 'bill_total', 'bill_unread'] : []), ...(dated ? ['bill_date', 'bill_date_unsure'] : []), ...(plated ? ['bill_plate'] : []), 'bill_edited'];
+        const reasons = old.filter((r) => !about.includes(r));
         const total = billTotal(bill);
-        const reasons = old.filter((r) => !['bill_amount', 'bill_total', 'bill_edited'].includes(r));
-        if (total !== (cash ?? 0) + (transfer ?? 0)) reasons.push('bill_amount');
-        if (bill.writtenTotal !== null && total !== bill.writtenTotal) reasons.push('bill_total');
-        if (!reasons.length) reasons.push('bill_edited');
-        await tx.ledgerLine.update({ where: { id: bill.line.id }, data: { reasons } });
-        await tx.repairBill.update({ where: { id }, data: { reasons } });
+        if (priced && total === null) reasons.push('bill_unread');
+        else if (priced && total !== (cash ?? 0) + (transfer ?? 0)) reasons.push('bill_amount');
+        if (priced && total !== null && bill.writtenTotal !== null && total !== bill.writtenTotal) reasons.push('bill_total');
+        if (dated && otherDay(bill.date, page.date)) reasons.push('bill_date');
+        if (plated && bill.plate !== plate) reasons.push('bill_plate');
+        await this.warn(tx, bill.line.id, id, reasons.length ? reasons : ['bill_edited']);
+      } else if (dated && bill.reasons.includes('bill_date_unsure')) {
+        await tx.repairBill.update({ where: { id }, data: { reasons: bill.reasons.filter((r) => r !== 'bill_date_unsure') } });
       }
       // Its own action: the nightly job may still join a hóa đơn that was only corrected.
       if (Object.keys(changes).length) await tx.reviewLog.create({ data: { billId: id, userId: who.userId, action: BILL_EDITED, changes } });
@@ -461,7 +545,12 @@ export class ReviewService {
       if (!bill) throw new ConflictException(`${at}hóa đơn này đã gắn với dòng khác.`);
       name = bill.customerName;
       if (bill.lineId === null) await chose(bill.id, null, line.id);
-      await tx.repairBill.update({ where: { id: bill.id }, data: { lineId: line.id, status: 'confirmed', reasons: [] } });
+      // The person says it is this visit: what could not be read on the hóa đơn is what the line says.
+      const was = { plate: bill.plate, bike: bill.bike, date: ymd(bill.date) };
+      const filled = { plate: bill.plate ?? input.plate, bike: bill.bike ?? input.bike };
+      const date = bill.date ?? line.page.date;
+      await tx.repairBill.update({ where: { id: bill.id }, data: { lineId: line.id, status: 'confirmed', reasons: [], ...filled, date } });
+      await logAuto(tx, { billId: bill.id }, was, { ...filled, date: ymd(date) });
     }
     const { billId, ...fields } = input;
     const owner = input.phone ? await keepCustomer(tx, { phone: input.phone, plate: input.plate, bike: input.bike, name }) : { customerId: null, vehicleId: null };
@@ -499,6 +588,24 @@ export class ReviewService {
 
 /** Every line was on a page sent before: nothing to do here. */
 export const isSame = (lines: { status: string; reasons: string[] }[]) => lines.length > 0 && lines.every((l) => l.status === 'removed' && l.reasons.includes('already'));
+
+/** As in `check`: a day nobody knows speaks against nothing. */
+const otherDay = (bill: Date | null, page: Date | null) => bill !== null && page !== null && ymd(bill) !== ymd(page);
+
+/** The plate read on the hóa đơn, when the sổ thu went first although it says another one. */
+function otherPlate(plate: string | null, bill: { plate: string | null; reviews: { changes: Prisma.JsonValue }[] }): string | null {
+  if (oneOff(plate, bill.plate)) return bill.plate;
+  return plate === bill.plate ? (corrected('bill', bill.reviews, { plate: bill.plate })[0]?.from ?? null) : null;
+}
+
+/** What the software filled in (`from` null) or corrected and nobody changed since: from what was read to what is there now. */
+export function corrected(on: 'line' | 'bill', logs: { changes: Prisma.JsonValue }[], now: Record<string, string | null>) {
+  return Object.entries(now).flatMap(([what, to]) => {
+    const steps = logs.flatMap((l) => (l.changes as Record<string, [string | null, string | null]> | null)?.[what] ? [(l.changes as Record<string, [string | null, string | null]>)[what]] : []);
+    const from = steps[0]?.[0] ?? null;
+    return steps.length && to !== null && steps.at(-1)![1] === to && from !== to ? [{ on, what, from, to }] : [];
+  });
+}
 
 /** The items added up; the written total only when no item has a price. */
 const billTotal = (b: { items: { amount: number | null }[]; writtenTotal: number | null }) => (b.items.some((i) => i.amount !== null) ? b.items.reduce((t, i) => t + (i.amount ?? 0), 0) : b.writtenTotal);

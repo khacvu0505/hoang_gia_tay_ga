@@ -31,7 +31,7 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
    - Chép giấy theo **`docs/demo-papers.md`**, ngày trên giấy = **hôm qua**. Chụp JPG.
    - Reset xóa luôn link thư mục: vào **Kết nối phần mềm → Thư mục ảnh**, dán lại link của CN01 và CN02.
    - Thư mục của hai chi nhánh chỉ có ảnh demo: **dời ảnh thật của khách ra ngoài trước**, vì app đọc mọi ảnh gửi trong 7 ngày gần nhất.
-   - Đưa ảnh **bộ A (CN02)** lên Drive → **Quét ngay** → chờ đọc xong. **Bộ B (CN01) chưa đưa lên**, để làm trước mặt khách.
+   - Đưa ảnh **bộ A (CN02)** lên Drive → **Quét tất cả chi nhánh** → chờ đọc xong. **Bộ B (CN01) chưa đưa lên**, để làm trước mặt khách.
 8. Tắt thông báo máy, phóng to trình duyệt 110–125% nếu chiếu.
 
 ---
@@ -205,7 +205,7 @@ Chỉ có khi máy demo đã chạy `pnpm --filter api db:migrate`, có `OPENAI_
 
 Mở **Thiết lập → Thông báo**: bật/tắt, chọn 1–3 giờ gửi mỗi ngày, thêm người nhận bằng mã 6 số. Nếu đã nối bot: bấm **Gửi thử ngay** cho khách thấy tin tới điện thoại. Chưa nối thì nói rõ là chưa gửi thật.
 
-**Lưu ý:** tin chỉ nói về **chấm công của hôm nay**. Dữ liệu mẫu dừng ở ngày 20 hoặc 21/12, nên bấm Gửi thử ngày khác sẽ ra "Chưa có chấm công hôm nay". Mẫu dưới đây là tin app viết ra cho ngày 20/12 (dữ liệu mẫu), phần so với tháng trước để trống vì chỉ có số sau khi nạp sổ thu mẫu các tháng trước:
+**Lưu ý:** tin chỉ nói về **chấm công của hôm nay**. Dữ liệu mẫu dừng ở ngày 20 hoặc 21/12, nên bấm Gửi thử ngày khác sẽ ra "Chưa có chấm công hôm nay". Mẫu dưới đây là tin app viết ra cho ngày 20/12 (dữ liệu mẫu), phần so với tháng trước để trống vì chỉ có số sau khi nạp sổ thu mẫu các tháng trước (chưa nạp thì tin chỉ ghi "Thu …", không có dòng so sánh):
 
 ```
 [Hoàng Gia] Sáng 20/12
@@ -254,10 +254,10 @@ Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, 
 | Làm | Kỳ vọng thấy | Nói |
 | --- | --- | --- |
 | Mở **Kinh doanh**, tìm dòng **CN01** | Cạnh tên ghi **chưa có sổ** và ngày | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
-| Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét ngay** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
+| Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét tất cả chi nhánh** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
 | **Duyệt sổ thu** → trang CN01 | Dòng 4 nằm **trên cùng**: **Khác số tiền trên hóa đơn (950.000)**; 7 dòng kia **✓ Đã tính** | "Sổ ghi 850, hóa đơn ghi 950, lệch 100 nghìn. App không đoán, nó dừng lại hỏi." |
 | Bấm dòng 4 → xem hai ảnh → sửa thành **950.000** (gõ 950 cũng được) → duyệt | Dòng thành **✓ Đã tính**; bảng cộng ghi **"Khác tổng ghi trong sổ"**, lệch 100.000 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
-| (Nếu có món đọc sai, thiếu) dòng có hóa đơn → **Sửa hóa đơn** → gõ lại theo ảnh → **Lưu hóa đơn** | Tên món, giá và tổng đổi ngay | "Chữ viết tay khó đọc thì người duyệt gõ lại. Sửa giá hóa đơn không tự cộng tiền, vẫn phải có người duyệt dòng sổ thu." |
+| (Nếu ngày, biển số hoặc món đọc sai, thiếu) dòng có hóa đơn → **Sửa hóa đơn** → gõ lại theo ảnh, ngày thì bấm **Dùng ngày của trang sổ** → **Lưu hóa đơn** | Ngày, biển số, tên món, giá và tổng đổi ngay | "Chữ viết tay khó đọc thì người duyệt gõ lại. Sửa giá hóa đơn không tự cộng tiền, vẫn phải có người duyệt dòng sổ thu." |
 | Dòng 1 → **Xem khách hàng** | **Anh Đức**, 0900 012 384: **3 lần ghé** (CN01 hôm qua có hóa đơn và ảnh; 2 lần cũ gắn nhãn **mẫu**, một lần ở CN17) | "Khách cũ, từng sửa ở chi nhánh khác. Lịch sử là chung cả công ty." |
 | **Khách hàng** → tìm **7083** | Ra khách vừa được tạo từ sổ | "Không ai phải nhập tay. Khách mới tự có khi dòng sổ được duyệt." |
 | **Thêm khách hàng**: số `0900 199 999`, tên bất kỳ | Mở luôn trang khách, chưa có lần ghé nào | "Vẫn thêm tay được khi cần." |

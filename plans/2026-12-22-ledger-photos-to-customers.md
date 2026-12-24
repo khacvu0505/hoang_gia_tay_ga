@@ -168,6 +168,31 @@ This differs from "cheap model first does not pay" in the trial below: there, an
 
 **Known weak points:** gpt-6-luna read 7/7 hóa đơn amounts, but 13/23 plates and 19/23 phones over both papers, on 8 photos. Names of parts are weak with every model.
 
+**Small trial 24/12 (user's ok): the cheap model first did not pay on these photos.** The 7 real hóa đơn of CN01 (21/12) and CN06 (23/12), gpt-6-luna once each, the app's own
+prompt, $0.0078 in all, compared with the first gpt-6.2-sol reading; matching with the rules of 24/12, nothing saved.
+
+| | gpt-6-luna | gpt-6.2-sol |
+|---|---|---|
+| Total right | 6/7 | 7/7 |
+| Plate right | 2/7 (4 left empty, 1 wrong) | 5/7 |
+| Day right | 0/7 | 3/7 |
+| Linked with no warning | **0/7** | 6/7 (the 7th has a real difference in money) |
+| Cost of one hóa đơn, direct | ~$0.0011 (about 1,900 tokens out) | ~$0.0076 (about 460) |
+
+So all 7 would be read again: about 15% dearer than the strong model alone. It pays only when under about 85% are read again. Small sample, and at least two of the photos are
+small screenshots (about 870 pixels wide). The overnight batch at half price does not depend on this.
+
+**Second small trial 24/12 (user's ok): gpt-6.1-terra is not good enough either.** Same 7 hóa đơn once, and the 2 sổ thu pages twice each, $0.069 in all, nothing saved.
+- Hóa đơn: total 6/7 (one left empty), plate 3/7, day 2/7, linked with no warning **2/7** (gpt-6.2-sol 6/7). About $0.0057 each against $0.0076: only 25% cheaper,
+  because it writes about twice the tokens. As a first reader it pays only when under about 25% are read again; here 4 or 5 of 7 would be.
+- Sổ thu: every amount right in all 4 readings, page of CN01 the same as gpt-6.2-sol; on the page of CN06 one plate was wrong or empty in both readings and another differed
+  between them, so 2 of 4 lines would wait. About $0.0071 a reading against $0.0121.
+- **Claude Sonnet 5.6 (effort medium), same photos and prompts, $0.175 in all, nothing saved: reads about as well, costs more.** Hóa đơn: total 7/7, plate 6/7 (gpt-6.2-sol 5/7),
+  day 3/7 (same), linked with no warning 5/7 (6/7; the one lost had its plate left empty). Sổ thu: every amount right in 4 readings, and it read right twice the one plate of CN06
+  that gpt-6.2-sol read wrong twice. A hóa đơn ~$0.0148 against $0.0076, a sổ thu reading ~$0.0177 against $0.0121. A photo is about 50% more tokens in, and about twice as many
+  out for a hóa đơn, so even with short answers it stays dearer. A good spare if OpenAI is not possible, or a second opinion on the sổ thu. One run on 9 photos.
+- Kept: gpt-6.2-sol for both papers. The way to pay less is the batch (50%) or a background request (30–40% per the OpenAI price page 24/12, conditions not read).
+
 **Order of work:**
 1. Real photos of one branch, about 3 days, sổ thu and all hóa đơn of the same day.
 2. Trial script, no app change. Pass mark: no wrong link, at least 80% linked without a person. It also gives the real share of second reads.

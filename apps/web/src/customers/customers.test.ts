@@ -8,8 +8,8 @@ it('phones and plates as people type them', () => {
 });
 
 it('the address of a customer, and of visits without a phone', () => {
-  expect([linkOf(5, '30940'), linkOf(null, '02194')]).toEqual(['id=5', 'plate=02194']);
-  expect(['#/customers?id=5', '#/customers?plate=02194', '#/customers', '#/customers?plate=../x', '#/customers?id=x'].map(readLink)).toEqual(['id=5', 'plate=02194', null, null, null]);
+  expect([linkOf(5, '10002'), linkOf(null, '01234')]).toEqual(['id=5', 'plate=01234']);
+  expect(['#/customers?id=5', '#/customers?plate=01234', '#/customers', '#/customers?plate=../x', '#/customers?id=x'].map(readLink)).toEqual(['id=5', 'plate=01234', null, null, null]);
 });
 
 it('a phone is shown in groups; anything else as it is', () => {
