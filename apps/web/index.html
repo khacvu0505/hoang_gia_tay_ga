@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a1113" />
+    <!-- Before the app loads: the right colours at once, no white flash. Same key as src/theme.tsx. -->
+    <script>
+      document.documentElement.dataset.m = localStorage.getItem('hg.theme') === 'light' ? 'light' : 'dark';
+      document.documentElement.style.background = document.documentElement.dataset.m === 'light' ? '#eef2f1' : '#0a1113';
+    </script>
     <style>
       body { margin: 0; }
       @media (max-width: 575px) { .hide-on-phone { display: none; } }
-      /* Be Vietnam Pro has no fixed-width digits: number columns (right-aligned cells) use the system font with
-         tabular digits so values line up. antd sets column alignment only as an inline style. Keep in sync with DATA_FONT. */
-      .ant-table-cell[style*="text-align: right"] {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-        font-variant-numeric: tabular-nums;
-      }
     </style>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e20600'/%3E%3Ctext x='16' y='21.5' font-family='Arial,sans-serif' font-size='14' font-weight='700' fill='white' text-anchor='middle'%3EHG%3C/text%3E%3C/svg%3E" />
     <title>Hoàng Gia · Quản trị (bản demo)</title>

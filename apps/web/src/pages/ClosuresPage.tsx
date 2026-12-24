@@ -1,9 +1,11 @@
 // Lịch nghỉ chi nhánh: set the days a branch (or every branch) is closed — Tết, a staff trip, repairs.
 // On those days its staff are not counted absent and the branch is not "chưa gửi". Saving rebuilds the summary.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App, AutoComplete, Button, Card, Col, DatePicker, Form, Radio, Row, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { Page, PageHead } from '../look/Look';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
+import { foldSearch, DAY_FORMATS } from '../text';
 import {
   createClosure,
   dayCount,
@@ -29,10 +31,12 @@ const rebuiltText = (r: Rebuilt) => (r ? ` Đã tính lại chấm công từ ${
 
 export function ClosuresPage() {
   const { message, modal } = App.useApp();
+  const half = useRef<Dayjs | null>(null); // first day chosen, last day not yet
   const [form] = Form.useForm<FormValues>();
   const [closures, setClosures] = useState<Closure[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
+  const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<Closure | null>(null);
@@ -149,16 +153,9 @@ export function ClosuresPage() {
   const filterOption = (input: string, o?: { label: string }) => (o?.label ?? '').toLowerCase().includes(input.toLowerCase());
 
   return (
-    <Space orientation="vertical" size={24} style={{ width: '100%' }}>
-      <div>
-        <Typography.Title level={3} style={{ marginBottom: 4 }}>
-          Lịch nghỉ chi nhánh
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          Đặt những ngày chi nhánh đóng cửa: Tết, nghỉ lễ, đi du lịch, sửa cửa hàng… Ngày nghỉ thì nhân viên không bị tính vắng và chi nhánh
-          không bị báo "chưa gửi dữ liệu". Đặt cho ngày đã qua cũng được: số liệu sẽ được tính lại.
-        </Typography.Text>
-      </div>
+    <Page>
+      <PageHead title="Lịch nghỉ chi nhánh">Đặt những ngày chi nhánh đóng cửa: Tết, nghỉ lễ, đi du lịch, sửa cửa hàng… Ngày nghỉ thì nhân viên không bị tính vắng và chi nhánh
+          không bị báo "chưa gửi dữ liệu". Đặt cho ngày đã qua cũng được: số liệu sẽ được tính lại.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} closable onClose={() => setErr(null)} />}
 
       <Row gutter={[16, 16]}>
@@ -180,6 +177,9 @@ export function ClosuresPage() {
                 >
                   <Select
                     mode="multiple"
+                    open={picking} // closes after each choice: left open it covers the days and the button
+                    onOpenChange={setPicking}
+                    onSelect={() => setPicking(false)}
                     maxCount={editing ? 1 : undefined}
                     showSearch={{ filterOption }}
                     placeholder="Gõ mã hoặc tên chi nhánh"
@@ -190,10 +190,18 @@ export function ClosuresPage() {
               <Form.Item
                 name="dates"
                 label="Từ ngày – đến ngày"
-                extra="Nghỉ 1 ngày: chọn cùng một ngày hai lần."
+                extra="Nghỉ 1 ngày: chỉ cần chọn ngày đó rồi bấm ra ngoài."
                 rules={[{ required: true, message: 'Chọn ngày nghỉ' }]}
               >
-                <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder={['Từ ngày', 'Đến ngày']} />
+                <DatePicker.RangePicker
+                  format={DAY_FORMATS}
+                  onCalendarChange={(v) => (half.current = v?.[0] && !v[1] ? v[0] : null)}
+                  onOpenChange={(open) => {
+                    // Only the first day was chosen: that is a closure of one day.
+                    if (!open && half.current) form.setFieldValue('dates', [half.current, half.current]);
+                    half.current = null;
+                  }}
+                  style={{ width: '100%' }} placeholder={['Từ ngày', 'Đến ngày']} />
               </Form.Item>
               <Form.Item
                 name="reason"
@@ -203,7 +211,7 @@ export function ClosuresPage() {
                   { max: MAX_REASON, message: `Tối đa ${MAX_REASON} ký tự` },
                 ]}
               >
-                <AutoComplete options={REASON_SUGGESTIONS.map((r) => ({ value: r }))} placeholder="Ví dụ: Tết, Đi du lịch" maxLength={MAX_REASON} />
+                <AutoComplete options={REASON_SUGGESTIONS.map((r) => ({ value: r }))} filterOption={(input, o) => foldSearch.filterOption(input, { label: o?.value })} placement="topLeft" placeholder="Ví dụ: Tết, Đi du lịch" maxLength={MAX_REASON} />
               </Form.Item>
               <Space>
                 <Button type="primary" loading={saving} onClick={() => void save()}>
@@ -263,7 +271,7 @@ export function ClosuresPage() {
                         <b>{c.branch.code}</b> <Typography.Text type="secondary">{c.branch.name}</Typography.Text>
                       </span>
                     ) : (
-                      <Tag color="blue">Tất cả chi nhánh</Tag>
+                      <Tag>Tất cả chi nhánh</Tag>
                     ),
                 },
                 {
@@ -296,6 +304,6 @@ export function ClosuresPage() {
           </Card>
         </Col>
       </Row>
-    </Space>
+    </Page>
   );
 }

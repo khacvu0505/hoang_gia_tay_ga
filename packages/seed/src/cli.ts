@@ -1,10 +1,12 @@
 // Writes the demo files into packages/seed/out/. Never touches the database.
-// Usage: pnpm --filter @hoanggia/seed gen [--seed 42] [--from 2026-12-07] [--days 14] [--bad 0.05]
+// Usage: pnpm --filter @hoanggia/seed gen [--seed 42] [--from 2026-12-07] [--days 14] [--bad 0.05] [--sales-to 2026-12-22]
+// The sổ thu runs from the 1st of the month to --sales-to (default: yesterday in Vietnam), so it is another file every day.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generate, toCsv, toSeedSql, type Options } from './generate.ts';
+import { generateHistory, generateSales, toHistorySql, toSalesSql } from './sales.ts';
 
 const { values } = parseArgs({
   options: {
@@ -12,6 +14,7 @@ const { values } = parseArgs({
     from: { type: 'string', default: '2026-12-07' },
     days: { type: 'string', default: '14' },
     bad: { type: 'string', default: '0.05' },
+    'sales-to': { type: 'string', default: new Date(Date.now() + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 10) },
   },
 });
 
@@ -38,7 +41,12 @@ const nextFrom = new Date(Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000).toISO
 const next = generate({ ...base, seed: base.seed + 1, from: nextFrom, days: 1 });
 const nextName = `attendance_${nextFrom}.csv`;
 
+const sales = generateSales(values['sales-to']);
+const history = generateHistory(values['sales-to']);
+
 const files: Record<string, string> = {
+  'sales.sql': toSalesSql(sales),
+  'sales-history.sql': toHistorySql(history),
   'seed.sql': toSeedSql(main.branches, main.staff, '2026-01-01'),
   [mainName]: toCsv(main.rows),
   [nextName]: toCsv(next.rows),
@@ -66,3 +74,6 @@ console.log(
     ` early ${count(main.truth, (d) => d.early)}, missing out ${count(main.truth, (d) => d.missingOut)}`,
 );
 console.log(`${nextName}: ${next.rows.length} rows, ${next.errors.length} bad`);
+const lines = sales.flatMap((p) => p.lines);
+console.log(`sales.sql: sổ thu to ${values['sales-to']}, ${sales.length} pages, ${lines.length} lines, ${new Set(lines.map((l) => l.phone)).size} customers, ${lines.filter((l) => l.bill).length} hóa đơn`);
+console.log(`sales-history.sql: ${history.length} day totals, ${history[0].date} to ${history.at(-1)!.date}`);

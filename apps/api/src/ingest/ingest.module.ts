@@ -7,5 +7,6 @@ import { IngestService } from './ingest.service.js';
   imports: [SummaryModule],
   controllers: [IngestController],
   providers: [IngestService],
+  exports: [IngestService],
 })
 export class IngestModule {}

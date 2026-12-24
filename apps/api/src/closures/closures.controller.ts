@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { AlsoAccountant } from '../auth/auth.guard.js';
 import { ClosuresService, parseClosureCreate, parseClosureUpdate } from './closures.service.js';
 
 /** Lịch nghỉ chi nhánh. Every write rebuilds the attendance summary for the days it touches. */
+@AlsoAccountant()
 @Controller('closures')
 export class ClosuresController {
   constructor(private readonly closures: ClosuresService) {}

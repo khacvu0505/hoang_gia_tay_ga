@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { parseRuleInput, RulesService } from './rules.service.js';
 
 @Controller('rules')
@@ -21,5 +21,11 @@ export class RulesController {
   @Post()
   create(@Body() body: unknown) {
     return this.rules.create(parseRuleInput(body));
+  }
+
+  /** Only a version that has not started. */
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.rules.remove(id);
   }
 }

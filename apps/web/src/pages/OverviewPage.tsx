@@ -1,54 +1,38 @@
-// Tổng quan (company): what the chairman opens from the morning message. One look at every module and every data
-// source. Only attendance is built; the other modules say what they will show, with no numbers.
+// Tổng quan (company): what the owner opens in the morning. Money first, then people, then what needs a call, then whether the data is complete.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, Button, Card, Col, Empty, Row, Space, Tag, theme, Typography } from 'antd';
-import { ArrowRightOutlined, ShopOutlined, TeamOutlined } from '@ant-design/icons';
+import { Alert, Empty } from 'antd';
 import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
-import { buildAttention, loadAttendanceDay, todayAndPrev, type Attention, type AttendanceDay, type Meta } from '../dashboard/attendanceDay';
-import { KPIS } from '../dashboard/kpis';
-import { AttendanceNoteLine, AttentionList, greeting, KpiCard, RowItem, Rows } from '../dashboard/parts';
-import { behindBranches, branchMonth, paceOn, paceStatus, pct1, money, type BranchMonth, vndExact } from '../sales/sampleSales';
-import { useSampleSales } from '../sales/useSampleSales';
-import { approvalReminder, useDataMonthTargets, useKpiStore } from '../sales/kpiTargets';
+import { MonthWave } from '../charts/MonthWave';
+import { PeopleStrip } from '../charts/PeopleTicks';
+import { STATUS_COLOR } from '../charts/palette';
+import { buildAttention, loadAttendanceDay, type Attention, type AttendanceDay, type Meta } from '../dashboard/attendanceDay';
+import { dayStory, dayTotals } from '../dashboard/DayPanel';
+import { AttendanceNoteLine, AttentionList, greeting } from '../dashboard/parts';
+import { PhotoTrouble } from '../ledger/PhotoTrouble';
+import { Loading, Page, PageHead, TickBar } from '../look/Look';
+import { useCountUp } from '../look/motion';
+import { useCompare } from '../sales/compare';
+import { MonthBefore } from '../sales/MonthBefore';
+import { NextStep } from '../sales/NextStep';
+import { Money, Story } from '../sales/MonthPanel';
+import { behindBranches, branchMonth, money, paceOn, pct1, vndExact } from '../sales/sales';
+import { useDataMonthTargets } from '../sales/kpiTargets';
+import { useSales } from '../sales/useSales';
+import { bookGaps, dm, gapsShort, monthView, weekday, weekdayIn } from '../sales/view';
 
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
-const HEADLINE_KPIS = ['present', 'late', 'absent', 'early']; // attendance numbers shown on the company page
 
 export function OverviewPage() {
-  const { token } = theme.useToken();
   const [meta, setMeta] = useState<Meta | undefined>(undefined);
   const [day, setDay] = useState<AttendanceDay | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const sales = useSampleSales();
-  const { targets, approved: kpiApproved } = useDataMonthTargets(sales.branches, sales.lastDate);
-  const salesMonth = useMemo(
-    () => (sales.branches && sales.lastDate ? branchMonth(sales.branches, sales.days, sales.lastDate, targets, sales.todayFraction) : null),
-    [sales.branches, sales.days, sales.lastDate, targets, sales.todayFraction],
-  );
-  const { approvals } = useKpiStore();
-  // Real today (not the data day): the reminder is about planning next month.
-  const remind = approvalReminder(dayjs().format('YYYY-MM-DD'), approvals);
-  const kpiAttention: Attention[] = remind
-    ? [
-        {
-          key: `kpi-${remind.month}`,
-          tag: 'KPI',
-          tagColor: 'processing',
-          text: `Tháng ${dayjs(`${remind.month}-01`).format('MM/YYYY')} chưa chốt chỉ tiêu KPI (còn ${remind.daysLeft} ngày)`,
-          open: () => go('kpi-targets', `month=${remind.month}`),
-        },
-      ]
-    : [];
-  // Sales sketch items go after the attendance ones, in blue with "mẫu": the numbers are not real yet.
-  const salesAttention: Attention[] = (salesMonth && sales.lastDate ? behindBranches(salesMonth) : []).map((m) => ({
-    key: `sales-${m.code}`,
-    tag: 'KD',
-    tagColor: 'processing',
-    text: `${m.code} · ${m.name}: chậm KPI — đạt ${pct1(m.reached)}, cần ${pct1(paceOn(sales.lastDate!, sales.todayFraction))}; còn thiếu ${money(m.remaining)}`,
-    open: () => go('sales', `branch=${m.code}`),
-  }));
+  const sales = useSales();
+  const compare = useCompare(sales.lastDate);
+  const targets = useDataMonthTargets(sales.branches, sales.lastDate);
+  const month = useMemo(() => (sales.branches && sales.lastDate ? branchMonth(sales.branches, sales.days, sales.lastDate, targets) : null), [sales.branches, sales.days, sales.lastDate, targets]);
+  const view = useMemo(() => (month && sales.lastDate ? monthView(month, [...sales.earlier, ...sales.days], sales.lastDate) : null), [month, sales.earlier, sales.days, sales.lastDate]);
 
   useEffect(() => {
     let stale = false;
@@ -67,201 +51,177 @@ export function OverviewPage() {
     };
   }, []);
 
-  if (meta === null) {
-    return (
-      <Empty description="Chưa có số liệu. Hãy tải dữ liệu chấm công lên.">
-        <a onClick={() => go('upload')}>Tải file lên</a>
-      </Empty>
-    );
-  }
+  const salesReady = sales.branches !== null || sales.err !== null;
+  const dayReady = day !== null || meta === null || err !== null;
+  const failed = err && <Alert type="error" showIcon title={`Không tải được chấm công: ${err}`} />;
+  if (!salesReady || !dayReady) return <Loading />;
 
-  const date = meta?.lastDate ?? null;
-  const { today, prev } = day ? todayAndPrev(day.days14, date) : { today: null, prev: null };
-  const ctx = today && day ? { today, prev, openErrors: day.openErrors } : null;
+  const { noBook, waits } = view ?? { noBook: [], waits: [] };
+  const names = (a: typeof noBook, b: typeof noBook) => (sales.lastDate ? bookGaps(a.map((m) => m.name), b.map((m) => m.name), sales.lastDate) : []);
+  // Sales items go after the attendance ones. First what is missing: without a sổ thu a branch only looks slow.
+  const attention: Attention[] = [
+    ...(day ? buildAttention(day) : []),
+    ...names(noBook, []).map((text) => ({ key: 'sales-no-book', tag: 'Thiếu sổ thu', text, open: () => go('sales') })),
+    ...names([], waits).map((text) => ({ key: 'sales-waits', tag: 'Chờ duyệt', text, open: () => go('ledger') })),
+    ...(month && sales.lastDate ? behindBranches(month) : []).map((m) => ({
+      key: `sales-${m.code}`,
+      tag: 'Chậm KPI',
+      text: `${m.code} ${m.name.split(' · ').at(-1)}: đạt ${pct1(m.reached)}, đến ${dm(sales.lastDate!)} cần ${pct1(paceOn(sales.lastDate!))}, còn thiếu ${money(m.remaining)}${m.missing.length ? ` (chưa có sổ thu ${m.missing.length} ngày)` : ''}`,
+      open: () => go('sales', `branch=${m.code}`),
+    })),
+  ];
+
   const received = day?.branches.filter((b) => b.sourceStatus === 'received').length ?? 0;
   const branchTotal = day?.branches.filter((b) => b.staffTotal > 0).length ?? 0; // closed branches have no staff rows
-  const closedCount = day?.branches.filter((b) => b.sourceStatus === 'closed').length ?? 0;
+  const closed = day?.branches.filter((b) => b.sourceStatus === 'closed').length ?? 0;
 
   return (
-    <Space orientation="vertical" size={24} style={{ width: '100%' }}>
-      {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
+    <Page>
+      <PageHead title={greeting()}>
+        Hôm nay {weekday(vnToday()).replace('Thứ', 'thứ')}, {fmt(vnToday())}. <AttendanceNoteLine lastDate={meta?.lastDate} />
+      </PageHead>
+      <PhotoTrouble onOpen={() => go('ledger', 'upload=1')} />
+      {failed}
 
-      <div
-        style={{
-          padding: '20px 24px',
-          borderRadius: token.borderRadiusLG,
-          background: `linear-gradient(110deg, ${token.colorPrimaryBg}, ${token.colorBgContainer})`,
-          border: `1px solid ${token.colorBorderSecondary}`,
-        }}
-      >
-        <Typography.Text type="secondary" style={{ fontSize: 12, letterSpacing: 0.5 }}>
-          {dayjs().format('DD/MM/YYYY')} · giờ Việt Nam (GMT+7)
-        </Typography.Text>
-        <Typography.Title level={3} style={{ margin: '2px 0 0' }}>
-          {greeting()}
-        </Typography.Title>
-        <Typography.Text type="secondary">
-          Chấm công mới nhất: <b>{date ? fmt(date) : '—'}</b> · Bán hàng (mẫu): <b>hôm nay, đến {sales.nowLabel}</b>
-        </Typography.Text>
-        <AttendanceNoteLine lastDate={date} />
-      </div>
-
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={14}>
-          <Card title="Cần chú ý" size="small" style={{ height: '100%' }} loading={!day} extra={<Typography.Text type="secondary">mọi bộ phận</Typography.Text>}>
-            {day && <AttentionList items={[...buildAttention(day), ...salesAttention, ...kpiAttention]} />}
-          </Card>
-        </Col>
-        <Col xs={24} lg={10}>
-          <Card title="Trạng thái dữ liệu" size="small" style={{ height: '100%' }} loading={!day}>
-            <Rows>
-              <SourceRow
-                name="Chấm công"
-                status={
-                  received === branchTotal ? (
-                    <Tag color="success">✓ Đủ {received}/{branchTotal} chi nhánh</Tag>
-                  ) : (
-                    <Tag color="warning">⚠ Thiếu {branchTotal - received}/{branchTotal} chi nhánh</Tag>
-                  )
-                }
-                detail={
-                  <>
-                    Ngày mới nhất {date ? fmt(date) : '—'}
-                    {closedCount > 0 ? ` · ${closedCount} chi nhánh nghỉ` : ''}
-                    {day?.lastUpload ? ` · tải lúc ${dayjs(day.lastUpload).format('HH:mm DD/MM')}` : ''} ·{' '}
-                    <a onClick={() => go('upload')}>Tải file lên</a>
-                  </>
-                }
-              />
-              <SourceRow name="Bán hàng (KiotViet)" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
-              <SourceRow name="Báo cáo chi nhánh" status={<Tag>Chưa kết nối</Tag>} detail="Giai đoạn sau" />
-            </Rows>
-          </Card>
-        </Col>
-      </Row>
-
-      <section>
-        <Typography.Title level={4} style={{ marginBottom: 12 }}>
-          Theo bộ phận
-        </Typography.Title>
-        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-          <Card
-            size="small"
-            title={
-              <Space>
-                <TeamOutlined /> Chấm công
-              </Space>
-            }
-            extra={
-              <Button type="link" onClick={() => go('attendance')}>
-                Xem chi tiết <ArrowRightOutlined />
-              </Button>
-            }
-            loading={!day}
-          >
-            {ctx ? (
-              <Row gutter={[16, 16]}>
-                {HEADLINE_KPIS.map((k) => KPIS.find((x) => x.key === k)!).map((k) => (
-                  <Col key={k.key} xs={12} md={6}>
-                    <KpiCard kpi={k} ctx={ctx} />
-                  </Col>
-                ))}
-              </Row>
-            ) : (
-              <Typography.Text type="secondary">Ngày {date ? fmt(date) : ''} không có dữ liệu.</Typography.Text>
-            )}
-          </Card>
-
-          <SalesSketchBlock month={salesMonth} lastDate={sales.lastDate} kpiApproved={kpiApproved} dayFraction={sales.todayFraction} nowLabel={sales.nowLabel} />
-        </Space>
-      </section>
-    </Space>
-  );
-}
-
-function SourceRow({ name, status, detail }: { name: string; status: ReactNode; detail: ReactNode }) {
-  return (
-    <RowItem>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Typography.Text strong>{name}</Typography.Text>
-        {status}
-      </div>
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        {detail}
-      </Typography.Text>
-    </RowItem>
-  );
-}
-
-/** Kinh doanh on the company page: SAMPLE numbers (dashed border + "chưa nối KiotViet"), same source as the sales page. */
-function SalesSketchBlock({
-  month,
-  lastDate,
-  kpiApproved,
-  dayFraction,
-  nowLabel,
-}: {
-  month: BranchMonth[] | null;
-  lastDate: string | null;
-  kpiApproved: boolean;
-  /** Today is not over: share of opening hours passed. */
-  dayFraction: number;
-  nowLabel: string;
-}) {
-  const { token } = theme.useToken();
-  const sum = (k: 'revenueDay' | 'revenueMonth' | 'target') => (month ?? []).reduce((a, r) => a + r[k], 0);
-  const reached = month ? sum('revenueMonth') / sum('target') : 0;
-  const status = lastDate ? paceStatus(reached, paceOn(lastDate, dayFraction)) : 'ahead';
-  const behind = (month ?? []).filter((m) => m.status === 'behind').length;
-  const cell = (title: string, value: string, sub?: ReactNode, exact?: number) => (
-    <Col xs={12} md={6}>
-      <Typography.Text type="secondary" style={{ fontSize: 12, letterSpacing: 0.4 }}>
-        {title.toUpperCase()}
-      </Typography.Text>
-      <div style={{ fontSize: 22, fontWeight: 600, color: token.colorText }} title={exact === undefined ? undefined : vndExact(exact)}>
-        {value}
-      </div>
-      {sub && <div style={{ fontSize: 12, color: token.colorTextSecondary }}>{sub}</div>}
-    </Col>
-  );
-  return (
-    <Card
-      size="small"
-      loading={!month}
-      styles={{ root: { borderStyle: 'dashed' } }}
-      title={
-        <Space>
-          <ShopOutlined /> Kinh doanh
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-            chưa nối KiotViet
-          </Typography.Text>
-        </Space>
-      }
-      extra={
-        <Button type="link" onClick={() => go('sales')}>
-          Xem chi tiết <ArrowRightOutlined />
-        </Button>
-      }
-    >
-      {month && lastDate && (
-        <Row gutter={[16, 16]}>
-          {cell(`Hôm nay ${dayjs(lastDate).format('DD/MM')}`, money(sum('revenueDay')), dayFraction === 0 ? 'chưa mở cửa' : `đến ${nowLabel} · cả ${month.length} chi nhánh`, sum('revenueDay'))}
-          {cell(
-            `Doanh thu 01–${dayjs(lastDate).format('DD/MM')}`,
-            money(sum('revenueMonth')),
-            `trên KPI cả tháng ${money(sum('target'))}${kpiApproved ? '' : ' (tạm tính)'}`,
-            sum('revenueMonth'),
-          )}
-          {cell(
-            'Đã đạt KPI tháng',
-            pct1(reached),
-            <span style={{ color: status === 'ahead' ? token.colorSuccess : status === 'near' ? token.colorWarning : token.colorError }}>
-              mốc hôm nay: {pct1(paceOn(lastDate, dayFraction))} ({status === 'ahead' ? 'đúng tiến độ' : status === 'near' ? 'hơi chậm' : 'chậm'})
-            </span>,
-          )}
-          {cell('Chi nhánh chậm nhiều', `${behind}/${month.length}`, 'thiếu hơn 10% so với mốc hôm nay')}
-        </Row>
+      {view && sales.lastDate ? (
+        <SalesPanel view={view} compare={compare} codes={month!.map((m) => m.code)} date={sales.lastDate} sample={sales.sample} />
+      ) : (
+        <section className="hg-panel" style={{ paddingBottom: 20 }}>
+          <Empty description={sales.err ? `Không tải được doanh thu: ${sales.err}` : 'Chưa có dòng sổ thu nào được duyệt.'}>{!sales.err && <NextStep waiting={sales.waiting.lines} />}</Empty>
+        </section>
       )}
-    </Card>
+      {day && meta ? (
+        <PeoplePanel day={day} date={meta.lastDate} />
+      ) : (
+        !err && (
+          <section className="hg-panel" style={{ paddingBottom: 20 }}>
+            <Empty description="Chưa có số liệu chấm công.">
+              <a onClick={() => go('upload')}>Nhập chấm công</a>
+            </Empty>
+          </section>
+        )
+      )}
+
+      <section className="hg-duo" style={{ marginTop: 0 }}>
+        <div className="hg-card">
+          <h2 className="hg-h" style={{ marginBottom: 6 }}>
+            Cần chú ý
+          </h2>
+          {!day && !month ? <p className="hg-lb">Có số liệu rồi, chỗ này sẽ báo ai trễ nhiều và chi nhánh nào đang chậm.</p> : <AttentionList items={attention} />}
+        </div>
+        <div className="hg-mv">
+          <h2 className="hg-h" style={{ padding: '0 10px 8px' }}>
+            Số liệu đã về đủ chưa
+          </h2>
+          <Source name="Chấm công" ok={day !== null && received === branchTotal} state={!day ? 'chưa có' : received === branchTotal ? `đủ ${branchTotal} chi nhánh` : `thiếu ${branchTotal - received}/${branchTotal} chi nhánh`}>
+            {meta && `Ngày mới nhất ${fmt(meta.lastDate)}${closed > 0 ? `, ${closed} chi nhánh nghỉ` : ''}${day?.lastUpload ? `, nhập lúc ${dayjs(day.lastUpload).format('HH:mm DD/MM')}` : ''}. `}
+            <a onClick={() => go('upload')}>Nhập chấm công</a>
+          </Source>
+          <Source name="Sổ thu" ok={month !== null && noBook.length + waits.length === 0} state={!month ? 'chưa có' : (gapsShort(noBook.length, waits.length) ?? `đủ ${month.length} chi nhánh`)}>
+            {sales.lastDate && `Ngày mới nhất ${fmt(sales.lastDate)}${sales.sample ? ', có số liệu mẫu' : ''}. `}
+            {sales.waiting.lines > 0 && <a onClick={() => go('ledger')}>{sales.waiting.lines} dòng chờ duyệt</a>}
+          </Source>
+        </div>
+      </section>
+    </Page>
+  );
+}
+
+/** Today in Vietnam, whatever the computer is set to. */
+const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
+function SalesPanel({ view, compare, codes, date, sample }: { view: NonNullable<ReturnType<typeof monthView>>; compare: ReturnType<typeof useCompare>; codes: string[]; date: string; sample: boolean }) {
+  const month = dayjs(date).month() + 1;
+  const k = useCountUp();
+  const share = view.revenue / (view.target || 1);
+  const lacking = view.noBook.length + view.waits.length;
+  const phone = window.innerWidth < 768;
+  return (
+    <section className="hg-panel">
+      <div className="hg-top">
+        <div>
+          <p className="hg-lb">
+            Doanh thu tháng {month}, đến hết {dm(date)}
+            {sample && ', có số liệu mẫu'}
+          </p>
+          <div className="hg-n hg-big" title={vndExact(view.revenue)}>
+            <Money v={view.revenue * k} unitOf={view.revenue} />
+          </div>
+          <p className="hg-lb hg-kp">
+            <TickBar share={share} />
+            {pct1(share)} của KPI {money(view.target)}
+          </p>
+          <MonthBefore data={compare} codes={codes} />
+        </div>
+        <p className="hg-say">
+          <Story view={view} who={`Tháng ${month}`} date={date} />{' '}
+          <button type="button" className="hg-b hg-lk" onClick={() => go('sales')}>
+            Xem kinh doanh
+          </button>
+        </p>
+        <div className="hg-need">
+          <p className="hg-lb">
+            {weekday(date)} {dm(date)}
+          </p>
+          <span className="hg-n">{view.perDay.at(-1) == null ? '–' : <Money v={view.perDay.at(-1)!} />}</span>
+          {lacking > 0 && <p className="hg-lb">mới có {codes.length - lacking}/{codes.length} chi nhánh</p>}
+        </div>
+      </div>
+      <MonthWave values={view.perDay} days={view.inMonth} month={month} need={view.lack ? view.need : null} size={phone ? { height: 150, top: 34 } : { height: 140, top: 28 }} label={`Doanh thu từng ngày trong tháng ${month}. Dùng phím mũi tên để xem từng ngày.`} />
+    </section>
+  );
+}
+
+function PeoplePanel({ day, date }: { day: AttendanceDay; date: string }) {
+  const t = dayTotals(day.branches);
+  const k = useCountUp();
+  const average = day.days14.length > 1 ? day.days14.reduce((a, d) => a + d.absent, 0) / day.days14.length : null;
+  const part = (list: string, n: number, word: string, color: string) => (
+    <button type="button" className="hg-b" onClick={() => go('attendance', `list=${list}`)}>
+      <i className="hg-key" style={{ background: color }} />
+      <b>{n}</b> {word}
+    </button>
+  );
+  return (
+    <section className="hg-panel">
+      <div className="hg-top">
+        <div>
+          <p className="hg-lb">
+            Đi làm {weekdayIn(date)} {dm(date)}
+          </p>
+          <div className="hg-n hg-big">
+            {Math.round(t.present * k)}
+            <small>/ {t.total} người</small>
+          </div>
+        </div>
+        <p className="hg-say">
+          {dayStory(t, average).map((p, i) => (p.strong ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
+          <button type="button" className="hg-b hg-lk" onClick={() => go('attendance')}>
+            Xem chấm công
+          </button>
+        </p>
+        <div className="hg-side" />
+      </div>
+      <PeopleStrip people={t} />
+      <div className="hg-lg">
+        {part('absent', t.absent, 'vắng', STATUS_COLOR.absent)}
+        {part('late', t.late, 'trễ', STATUS_COLOR.late)}
+        {part('on_time', t.present - t.late, 'đúng giờ', STATUS_COLOR.on_time)}
+      </div>
+    </section>
+  );
+}
+
+function Source({ name, ok, state, children }: { name: string; ok: boolean; state: string; children: ReactNode }) {
+  return (
+    <div style={{ borderTop: '1px solid var(--line)', padding: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <span>{name}</span>
+        <span className="hg-n" style={{ color: ok ? 'var(--ink)' : 'var(--acc)' }}>
+          {state}
+        </span>
+      </div>
+      <p className="hg-lb">{children}</p>
+    </div>
   );
 }

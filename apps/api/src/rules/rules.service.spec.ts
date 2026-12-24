@@ -1,7 +1,7 @@
 // Fake Prisma: no database.
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { clipRange, type SummaryService } from '../summary/summary.service.js';
+import { clipRange, localDate, type SummaryService } from '../summary/summary.service.js';
 import { parseRuleInput, RulesService } from './rules.service.js';
 
 const ok = { branchId: null, lateAfter: '07:20', graceMin: 5, earlyBefore: '17:30', validFrom: '2026-12-07' };
@@ -85,6 +85,47 @@ describe('RulesService.create', () => {
   it('unknown branch → 400', async () => {
     const { service } = fake(null, false);
     await expect(service.create({ ...ok, branchId: 2 })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('RulesService.remove', () => {
+  const day = (n: number) => localDate(new Date(Date.now() + n * 86_400_000));
+  type R = { id: number; branchId: number | null; validFrom: Date; validTo: Date | null };
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  const rule = (id: number, branchId: number | null, from: string, to: string | null): R => ({ id, branchId, validFrom: d(from), validTo: to === null ? null : d(to) });
+  function table(rules: R[]) {
+    const tx = {
+      $executeRaw: async () => 0,
+      rule: {
+        findUnique: async ({ where }: { where: { id: number } }) => rules.find((r) => r.id === where.id) ?? null,
+        updateMany: async ({ where: w, data }: { where: { branchId: number | null; validTo: Date }; data: Partial<R> }) => rules.filter((r) => r.branchId === w.branchId && r.validTo && +r.validTo === +w.validTo).forEach((r) => Object.assign(r, data)),
+        delete: async ({ where }: { where: { id: number } }) => void rules.splice(rules.findIndex((r) => r.id === where.id), 1),
+      },
+    };
+    const prisma = { $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
+    return { rules, service: new RulesService(prisma as unknown as PrismaService, { rebuildData: async () => null } as unknown as SummaryService) };
+  }
+
+  it('the rule before it goes on; the same dates of a branch are left alone', async () => {
+    const t = table([rule(1, null, '2026-01-01', day(2)), rule(2, null, day(3), null), rule(3, 7, '2026-01-01', day(2)), rule(4, 7, day(3), null)]);
+    expect(await t.service.remove(2)).toEqual({ id: 2, rebuilt: null });
+    expect(t.rules).toEqual([rule(1, null, '2026-01-01', null), rule(3, 7, '2026-01-01', day(2)), rule(4, 7, day(3), null)]);
+  });
+  it('one between two others: no day without a rule', async () => {
+    const t = table([rule(1, null, '2026-01-01', day(2)), rule(2, null, day(3), day(9)), rule(3, null, day(10), null)]);
+    await t.service.remove(2);
+    expect(t.rules).toEqual([rule(1, null, '2026-01-01', day(9)), rule(3, null, day(10), null)]);
+  });
+  it('the first own rule of a branch: just gone', async () => {
+    const t = table([rule(1, null, '2026-01-01', null), rule(2, 7, day(1), null)]);
+    await t.service.remove(2);
+    expect(t.rules).toEqual([rule(1, null, '2026-01-01', null)]);
+  });
+  it('refuses one that began, also today, and one that is gone', async () => {
+    const t = table([rule(1, null, day(0), null)]);
+    await expect(t.service.remove(1)).rejects.toBeInstanceOf(ConflictException);
+    await expect(t.service.remove(9)).rejects.toBeInstanceOf(NotFoundException);
+    expect(t.rules).toHaveLength(1);
   });
 });
 

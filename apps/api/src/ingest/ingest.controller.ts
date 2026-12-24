@@ -1,11 +1,16 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
+import type { Me } from '../auth/auth.service.js';
 import type { UploadKind } from '../generated/prisma/client.js';
 import { IngestService, UPLOAD_KINDS } from './ingest.service.js';
 import { DEFAULT_MAPPING, FIELDS, type Mapping } from './parse.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
+const NO_FILE = 'Send the file (CSV or .xlsx) in a form field named "file".';
 
+/** Attendance files, of every branch. */
+@AlsoAccountant()
 @Controller('uploads')
 export class IngestController {
   constructor(private readonly ingest: IngestService) {}
@@ -34,15 +39,24 @@ export class IngestController {
     return this.ingest.rows(id, intIn(offset, 0, 0, 1_000_000, 'offset'), intIn(limit, 50, 1, 200, 'limit'), only === 'errors');
   }
 
+  /** multipart/form-data: `file`. Headers + first rows, for picking columns. Saves nothing. */
+  @Post('preview')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
+  preview(@UploadedFile() file: Express.Multer.File | undefined) {
+    if (!file) throw new BadRequestException(NO_FILE);
+    return this.ingest.preview(file.buffer);
+  }
+
   /**
-   * multipart/form-data: `file` (CSV), optional `mapping` (JSON, e.g. {"staff_code":"Mã NV", ...}).
+   * multipart/form-data: `file` (CSV or .xlsx), optional `mapping` (JSON, e.g. {"staff_code":"Mã NV", ...}).
    * 201 → summary, 409 → same file already uploaded, 400 → unreadable file or missing columns.
    */
   @Post()
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
-  upload(@UploadedFile() file: Express.Multer.File | undefined, @Body('mapping') mappingText?: string) {
-    if (!file) throw new BadRequestException('Send the CSV in a form field named "file".');
-    return this.ingest.upload(file.originalname, file.buffer, parseMapping(mappingText));
+  upload(@CurrentUser() user: Me, @UploadedFile() file: Express.Multer.File | undefined, @Body('mapping') mappingText?: string) {
+    if (!file) throw new BadRequestException(NO_FILE);
+    return this.ingest.upload(file.originalname, file.buffer, parseMapping(mappingText), { userId: user.id });
   }
 }
 

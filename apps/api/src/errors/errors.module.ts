@@ -7,5 +7,6 @@ import { ErrorsService } from './errors.service.js';
   imports: [SummaryModule],
   controllers: [ErrorsController],
   providers: [ErrorsService],
+  exports: [ErrorsService],
 })
 export class ErrorsModule {}

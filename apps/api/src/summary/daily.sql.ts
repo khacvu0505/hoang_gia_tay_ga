@@ -1,5 +1,5 @@
 // Daily attendance summary, written as SQL so the numbers come from one place.
-// The SELECTs read from five "source" CTEs. In the app they read core.* tables; in tests they read
+// The SELECTs read from six "source" CTEs. In the app they read core.* tables; in tests they read
 // VALUES lists, so the same SQL can be checked with read-only queries.
 import { Prisma } from '../generated/prisma/client.js';
 
@@ -7,10 +7,11 @@ export const TZ = 'Asia/Ho_Chi_Minh';
 
 export type Range = { from: string; to: string };
 
-export type Sources = { staff: Prisma.Sql; branch: Prisma.Sql; punch: Prisma.Sql; rule: Prisma.Sql; closure: Prisma.Sql };
+export type Sources = { staff: Prisma.Sql; move: Prisma.Sql; branch: Prisma.Sql; punch: Prisma.Sql; rule: Prisma.Sql; closure: Prisma.Sql };
 
 export const TABLE_SOURCES: Sources = {
-  staff: Prisma.sql`SELECT id, branch_id FROM core.staff`,
+  staff: Prisma.sql`SELECT id, branch_id, start_date, end_date FROM core.staff`,
+  move: Prisma.sql`SELECT staff_id, from_branch_id, date FROM core.staff_move`,
   branch: Prisma.sql`SELECT id FROM core.branch`,
   punch: Prisma.sql`SELECT staff_id, branch_id, punch_at, type::text AS type FROM core.punch`,
   rule: Prisma.sql`SELECT branch_id, late_after, grace_min, early_before, valid_from, valid_to FROM core.rule`,
@@ -19,6 +20,9 @@ export const TABLE_SOURCES: Sources = {
 
 /**
  * Rules, per person per work day (all times local, Asia/Ho_Chi_Minh):
+ * - Who is expected: staff between their first and last working day (both counted, empty = no limit). A punch outside those
+ *   days still counts, so data is never hidden.
+ * - Home branch: the branch that day. Before a move (core.staff_move) it is the branch the person moved from.
  * - Rule: the staff's home-branch rule valid that day wins; else the global rule (branch_id NULL); newest valid_from first.
  * - absent: no punch at all that day.
  * - late: first "in" is after late_after + grace (07:30:00 sharp is on time). late_min counts from late_after, rounded up.
@@ -34,6 +38,7 @@ export const TABLE_SOURCES: Sources = {
 function ctes(r: Range, src: Sources): Prisma.Sql {
   return Prisma.sql`
   staff_src AS (${src.staff}),
+  move_src AS (${src.move}),
   branch_src AS (${src.branch}),
   punch_src AS (${src.punch}),
   rule_src AS (${src.rule}),
@@ -53,29 +58,39 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
     FROM generate_series(${r.from}::date, ${r.to}::date, interval '1 day') AS d
     WHERE EXISTS (SELECT 1 FROM day_punch p WHERE p.date = d::date)
   ),
-  base AS (
-    SELECT d.date, s.id AS staff_id, s.branch_id,
+  staff_day AS (
+    SELECT d.date, s.id AS staff_id,
+           COALESCE((
+             SELECT m.from_branch_id FROM move_src m WHERE m.staff_id = s.id AND m.date > d.date ORDER BY m.date LIMIT 1
+           ), s.branch_id) AS branch_id,
            p.staff_id IS NOT NULL AS has_punch,
-           p.first_in, p.last_out,
-           p.first_in AT TIME ZONE ${TZ} AS in_local,
-           p.last_out AT TIME ZONE ${TZ} AS out_local,
-           d.date + rl.late_after::time AS late_from,
-           d.date + rl.late_after::time + make_interval(mins => rl.grace_min) AS late_line,
-           d.date + rl.early_before::time AS early_line
+           p.first_in, p.last_out
     FROM days d
     CROSS JOIN staff_src s
+    LEFT JOIN day_punch p ON p.staff_id = s.id AND p.date = d.date
+    WHERE p.staff_id IS NOT NULL
+       OR ((s.start_date IS NULL OR s.start_date <= d.date) AND (s.end_date IS NULL OR s.end_date >= d.date))
+  ),
+  base AS (
+    SELECT s.date, s.staff_id, s.branch_id,
+           s.has_punch, s.first_in, s.last_out,
+           s.first_in AT TIME ZONE ${TZ} AS in_local,
+           s.last_out AT TIME ZONE ${TZ} AS out_local,
+           s.date + rl.late_after::time AS late_from,
+           s.date + rl.late_after::time + make_interval(mins => rl.grace_min) AS late_line,
+           s.date + rl.early_before::time AS early_line
+    FROM staff_day s
     JOIN LATERAL (
       SELECT * FROM rule_src x
       WHERE (x.branch_id = s.branch_id OR x.branch_id IS NULL)
-        AND x.valid_from <= d.date
-        AND (x.valid_to IS NULL OR x.valid_to >= d.date)
+        AND x.valid_from <= s.date
+        AND (x.valid_to IS NULL OR x.valid_to >= s.date)
       ORDER BY x.branch_id NULLS LAST, x.valid_from DESC
       LIMIT 1
     ) rl ON true
-    LEFT JOIN day_punch p ON p.staff_id = s.id AND p.date = d.date
     WHERE NOT EXISTS (
       SELECT 1 FROM closure_src c
-      WHERE (c.branch_id = s.branch_id OR c.branch_id IS NULL) AND d.date BETWEEN c.date_from AND c.date_to
+      WHERE (c.branch_id = s.branch_id OR c.branch_id IS NULL) AND s.date BETWEEN c.date_from AND c.date_to
     )
   ),
   att AS (

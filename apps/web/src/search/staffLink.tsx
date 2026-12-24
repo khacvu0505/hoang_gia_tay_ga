@@ -6,7 +6,9 @@ export const OpenStaffCtx = createContext<(staffId: number) => void>(() => {});
 export function StaffLink({ id, children }: { id: number; children: ReactNode }) {
   const open = useContext(OpenStaffCtx);
   return (
-    <a
+    <button
+      type="button"
+      className="hg-b hg-name"
       onClick={(e) => {
         e.stopPropagation(); // inside a clickable table row, open the person, not the row
         open(id);
@@ -14,6 +16,6 @@ export function StaffLink({ id, children }: { id: number; children: ReactNode })
       title="Xem lịch sử chấm công"
     >
       {children}
-    </a>
+    </button>
   );
 }

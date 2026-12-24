@@ -3,8 +3,10 @@
 // SEED_CHECK=1 also compares with packages/seed/out/expected.json (only valid on untouched seed data, rule 07:30).
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DashboardService, fold } from './dashboard.service.js';
+import { branchOn, staffOn } from '../catalog/branch-on.js';
+import { DashboardService, fold, type StaffDayRow, staffDaysSql } from './dashboard.service.js';
 
 describe('fold', () => {
   it('drops Vietnamese accents and case', () => {
@@ -31,12 +33,50 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
   const dash = () => new DashboardService(prisma!);
   afterAll(() => prisma?.$disconnect());
 
+  it('the branch of a day: the query and the code agree, and every person who works is counted at one branch', async () => {
+    const people = await prisma!.staff.findMany({ select: { id: true, branchId: true, moves: { select: { date: true, fromBranchId: true } } } });
+    for (const day of [meta!.firstDate, meta!.lastDate, '2099-01-01']) {
+      const rows = await prisma!.$queryRaw<{ id: number; branch_id: number }[]>`SELECT s.id, s.branch_id FROM ${staffOn(day)} s ORDER BY s.id`;
+      expect(rows).toEqual(people.map((p) => ({ id: p.id, branch_id: branchOn({ branch: p.branchId, moves: p.moves.map((m) => ({ date: m.date, fromBranch: m.fromBranchId })) }, day).now })).sort((a, b) => a.id - b.id));
+    }
+    const branches = await dash().branches();
+    expect(branches.length).toBe(await prisma!.branch.count());
+    const [{ n }] = await prisma!.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM core.staff WHERE end_date IS NULL OR end_date >= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+    expect(branches.reduce((t, b) => t + b.staffCount, 0)).toBe(n);
+  });
+  it('most late of one brand: cut to the limit after the brand, so nobody of a small brand is lost', async () => {
+    const { firstDate, lastDate } = meta!;
+    const everyone = await prisma!.$queryRaw<{ brand: string; n: number }[]>`
+      SELECT split_part(b.name, ' · ', 1) AS brand, count(DISTINCT a.staff_id)::int AS n FROM mart.daily_attendance a JOIN core.branch b ON b.id = a.branch_id
+      WHERE a.status = 'late' AND a.date BETWEEN ${firstDate}::date AND ${lastDate}::date GROUP BY 1`;
+    for (const { brand, n } of everyone) {
+      const top = await dash().topLate(firstDate, lastDate, 5, undefined, brand);
+      expect(top.length).toBe(Math.min(5, n));
+      expect(top.every((t) => t.branchName.split(' · ')[0] === brand)).toBe(true);
+    }
+  });
+  it('one brand: only the branches whose name starts with it', async () => {
+    const day = meta!.lastDate;
+    const all = await dash().branchDay(day);
+    const brand = all[0].name.split(' · ')[0];
+    const [d] = await dash().days(day, day, undefined, brand);
+    expect(d.present).toBe(all.filter((b) => b.name.split(' · ')[0] === brand && b.sourceStatus !== 'missing').reduce((a, b) => a + b.present, 0));
+    expect(await dash().days(day, day, undefined, "x' OR 1=1")).toEqual([]);
+  });
+  it('one person: no punch while the branch has not sent its file is "no_data", not absent', async () => {
+    const attendance = Prisma.sql`(SELECT * FROM (VALUES (7, 1, '2026-12-18'::date, 'absent', NULL::timestamptz), (7, 1, '2026-12-19', 'absent', NULL), (7, 1, '2026-12-20', 'late', '2026-12-20 07:45+07')) x(staff_id, branch_id, date, status, first_in)
+      CROSS JOIN (SELECT NULL::timestamptz AS last_out, 0 AS late_min, 0 AS early_min, false AS missing_out) r)`;
+    // 18: the branch sent nothing · 19: it did, the person did not come · 20: only this person has a punch, made at another branch
+    const branch = Prisma.sql`(SELECT * FROM (VALUES (1, '2026-12-18'::date, 'missing'), (1, '2026-12-19', 'received'), (1, '2026-12-20', 'missing')) x(branch_id, date, source_status))`;
+    const rows = await prisma!.$queryRaw<StaffDayRow[]>(staffDaysSql(7, '2026-12-01', '2026-12-31', { attendance, branch }));
+    expect(rows.map((r) => [r.date, r.status, r.firstIn])).toEqual([['2026-12-20', 'late', '07:45'], ['2026-12-19', 'absent', null], ['2026-12-18', 'no_data', null]]);
+  });
   it('every day: totals = sum of branches = people list', async () => {
     const days = await dash().days(meta!.firstDate, meta!.lastDate);
     expect(days.length).toBeGreaterThan(0);
     for (const d of days) {
       const br = await dash().branchDay(d.date);
-      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.reduce((a, b) => a + b[k], 0);
+      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.filter((b) => b.sourceStatus !== 'missing').reduce((a, b) => a + b[k], 0); // not sent = not counted
       expect({ staff: d.staffTotal, present: d.present, late: d.late, absent: d.absent, early: d.early, mo: d.missingOut }).toEqual({
         staff: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), mo: sum('missingOut'),
       });

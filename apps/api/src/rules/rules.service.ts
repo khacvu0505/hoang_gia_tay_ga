@@ -1,9 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { attendanceSelect, TABLE_SOURCES, type Sources } from '../summary/daily.sql.js';
-import { clipRange, SummaryService } from '../summary/summary.service.js';
+import { clipRange, localDate, SummaryService } from '../summary/summary.service.js';
 
 export type RuleInput = {
   branchId: number | null;
@@ -155,5 +155,22 @@ export class RulesService {
 
     const rebuilt = await this.summary.rebuildData(input.validFrom);
     return { ruleId: rule.id, rebuilt };
+  }
+
+  /**
+   * Takes back a version whose first day has not come: nothing was counted with it yet. The version before it goes on until where this one ended,
+   * so no day is left without a rule. A version that has begun stays: add a new one instead.
+   */
+  async remove(id: number) {
+    const from = await this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, 'core.rule');
+      const rule = await tx.rule.findUnique({ where: { id } });
+      if (!rule) throw new NotFoundException('Không tìm thấy quy tắc này. Tải lại trang để xem.');
+      if (ymd(rule.validFrom) <= localDate(new Date())) throw new ConflictException('Quy tắc này đã bắt đầu nên không xoá được. Hãy lưu một quy tắc mới.');
+      await tx.rule.updateMany({ where: { branchId: rule.branchId, validTo: new Date(rule.validFrom.getTime() - 86_400_000) }, data: { validTo: rule.validTo } });
+      await tx.rule.delete({ where: { id } });
+      return ymd(rule.validFrom);
+    });
+    return { id, rebuilt: await this.summary.rebuildData(from) };
   }
 }

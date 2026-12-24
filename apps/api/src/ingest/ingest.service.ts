@@ -1,19 +1,23 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, type UploadKind } from '../generated/prisma/client.js';
+import { Prisma, type UploadKind, type UploadMethod } from '../generated/prisma/client.js';
 import { TZ } from '../summary/daily.sql.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { localDate, SummaryService } from '../summary/summary.service.js';
 import {
   checkRows,
   DEFAULT_MAPPING,
+  FIELDS,
   missingColumns,
-  parseCsv,
   UploadFormatError,
   type BadRow,
   type ErrorReason,
   type Mapping,
+  type ParsedFile,
+  type RawRecord,
 } from './parse.js';
+import { loadLookup } from './lookup.js';
+import { parseUpload } from './xlsx.js';
 
 /** Kinds of file the app knows. Keep in step with the UploadKind enum in schema.prisma. */
 export const UPLOAD_KINDS: readonly UploadKind[] = ['attendance'];
@@ -21,6 +25,7 @@ export const UPLOAD_KINDS: readonly UploadKind[] = ['attendance'];
 export type FileDetail = {
   id: number;
   kind: UploadKind;
+  method: UploadMethod;
   filename: string;
   uploadedAt: Date;
   rows: number;
@@ -41,15 +46,51 @@ export type FileRawRow = {
   reason: string | null;
 };
 
+/** The start of a file, for picking columns before the real upload. */
+export type UploadPreview = { headers: string[]; rows: string[][]; total: number };
+const PREVIEW_ROWS = 5;
+
 export type UploadResult = {
   fileId: number;
   rows: number;
   inserted: number;
+  /** Rows someone must look at. Not in here: `duplicates`, punches we already had. */
   errors: number;
+  duplicates: number;
   byReason: Partial<Record<ErrorReason, number>>;
   /** Summary rebuilt for the dates in this file. null = no new punches. { error } = rebuild failed; press Recalculate. */
   summary: { from: string; to: string; staffDays: number; branchDays: number } | { error: string } | null;
 };
+
+/** Who sent a file. */
+export type Sender = { userId: number };
+const NOT_FOUND = 'Không tìm thấy file này.';
+
+/** `repeated`: exactly these rows came before; nothing changed. */
+export type ReceiveResult = UploadResult & { repeated: boolean };
+
+/**
+ * Error rows are shown and fixed by field name (staff_code, …), whatever the file calls its columns ("Mã NV").
+ * The row as sent stays in raw.attendance_row.
+ */
+function withFieldNames(payload: RawRecord, mapping: Mapping): RawRecord {
+  const out = { ...payload };
+  for (const f of FIELDS) {
+    const col = mapping[f];
+    out[f] = col ? (payload[col] ?? '') : '';
+  }
+  return out;
+}
+
+/** A file we cannot read is the sender's problem (400), not a server error. */
+async function readFile(bytes: Buffer): Promise<ParsedFile> {
+  try {
+    return await parseUpload(bytes);
+  } catch (e) {
+    if (e instanceof UploadFormatError) throw new BadRequestException(e.message);
+    throw e;
+  }
+}
 
 @Injectable()
 export class IngestService {
@@ -58,43 +99,65 @@ export class IngestService {
     private readonly summary: SummaryService,
   ) {}
 
+  /** Reads the file with the same code as upload(), and saves nothing. */
+  async preview(bytes: Buffer): Promise<UploadPreview> {
+    const { headers, records } = await readFile(bytes);
+    return { headers, rows: records.slice(0, PREVIEW_ROWS).map((r) => headers.map((h) => r[h] ?? '')), total: records.length };
+  }
+
   /**
-   * CSV → raw (exact copy) → checks → core.punch or core.ingest_error, all in one transaction.
+   * CSV or .xlsx → raw (every row as text) → checks → core.punch or core.ingest_error, all in one transaction.
    * The same file (same bytes) twice is refused, so a re-upload changes nothing.
    */
-  async upload(filename: string, bytes: Buffer, mapping: Mapping = DEFAULT_MAPPING): Promise<UploadResult> {
+  async upload(filename: string, bytes: Buffer, mapping: Mapping = DEFAULT_MAPPING, by?: Sender): Promise<UploadResult> {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const existing = await this.prisma.uploadFile.findUnique({ where: { sha256 }, select: { id: true } });
     if (existing) throw this.alreadyUploaded(existing.id);
 
-    let parsed: ReturnType<typeof parseCsv>;
-    try {
-      parsed = parseCsv(bytes);
-    } catch (e) {
-      if (e instanceof UploadFormatError) throw new BadRequestException(e.message);
-      throw e;
-    }
+    const parsed = await readFile(bytes);
     const missing = missingColumns(parsed.headers, mapping);
     if (missing.length) {
-      throw new BadRequestException(`Missing columns: ${missing.join(', ')}. File has: ${parsed.headers.join(', ')}`);
+      throw new BadRequestException(`File thiếu cột: ${missing.join(', ')}. Các cột trong file: ${parsed.headers.join(', ')}.`);
     }
-    if (parsed.records.length === 0) throw new BadRequestException('The file has a header but no rows.');
+    if (parsed.records.length === 0) throw new BadRequestException('File chỉ có dòng tiêu đề, không có lượt chấm nào.');
+    return this.save({ filename, sha256, method: 'file', by }, parsed, mapping);
+  }
 
-    const [staff, branches] = await Promise.all([
-      this.prisma.staff.findMany({ select: { id: true, code: true, branchId: true } }),
-      this.prisma.branch.findMany({ select: { id: true, code: true } }),
-    ]);
-    const { good, bad } = checkRows(parsed.records, mapping, {
-      staff: new Map(staff.map((s) => [s.code, { id: s.id, branchId: s.branchId }])),
-      branches: new Map(branches.map((b) => [b.code, b.id])),
+  /**
+   * Rows sent by a machine or another software (POST /ingest/attendance): same checks, raw copy and error queue as a file.
+   * - The same rows again → nothing is written, `repeated` is true (a retry after a lost answer is normal, not an error).
+   */
+  async receive(sender: string, records: RawRecord[]): Promise<ReceiveResult> {
+    const sha256 = createHash('sha256').update(`api:${JSON.stringify(records)}`).digest('hex');
+    const nothing = (fileId: number): ReceiveResult => ({
+      fileId, repeated: true, rows: records.length, inserted: 0, errors: 0, duplicates: 0, byReason: {}, summary: null,
     });
+    const existing = await this.prisma.uploadFile.findUnique({ where: { sha256 }, select: { id: true } });
+    if (existing) return nothing(existing.id);
+    try {
+      const res = await this.save({ filename: sender, sha256, method: 'api' }, { headers: [...FIELDS], records }, DEFAULT_MAPPING);
+      return { ...res, repeated: false };
+    } catch (e) {
+      const fileId = e instanceof ConflictException ? (e.getResponse() as { fileId?: number }).fileId : undefined;
+      if (fileId !== undefined) return nothing(fileId); // the same rows arrived twice at the same moment
+      throw e;
+    }
+  }
+
+  private async save(
+    source: { filename: string; sha256: string; method: UploadMethod; by?: Sender },
+    parsed: ParsedFile,
+    mapping: Mapping,
+  ): Promise<UploadResult> {
+    const { filename, sha256, method, by } = source;
+    const { good, bad } = checkRows(parsed.records, mapping, await loadLookup(this.prisma));
 
     let result: Omit<UploadResult, 'summary'> & { dates: string[] };
     try {
       result = await this.prisma.$transaction(
         async (tx) => {
           const file = await tx.uploadFile.create({
-            data: { filename, sha256, rowCount: parsed.records.length, kind: 'attendance' },
+            data: { filename, sha256, rowCount: parsed.records.length, kind: 'attendance', method, uploadedBy: by?.userId },
             select: { id: true },
           });
           await tx.attendanceRow.createMany({
@@ -117,18 +180,27 @@ export class IngestService {
           const allBad = [...bad, ...dupInDb].sort((a, b) => a.rowNo - b.rowNo);
           if (allBad.length) {
             await tx.ingestError.createMany({
-              data: allBad.map((b) => ({ fileId: file.id, rowNo: b.rowNo, reason: b.reason, payload: b.payload })),
+              data: allBad.map((b) => ({
+                fileId: file.id,
+                rowNo: b.rowNo,
+                reason: b.reason,
+                payload: withFieldNames(b.payload, mapping),
+                // Files and machines often repeat what we have; that needs no one's time.
+                status: b.reason === 'duplicate' ? ('ignored' as const) : ('open' as const),
+              })),
             });
           }
 
+          const open = allBad.filter((b) => b.reason !== 'duplicate');
           const byReason: UploadResult['byReason'] = {};
-          for (const b of allBad) byReason[b.reason] = (byReason[b.reason] ?? 0) + 1;
+          for (const b of open) byReason[b.reason] = (byReason[b.reason] ?? 0) + 1;
           const dates = inserted.map((p) => localDate(p.punchAt)).sort();
           return {
             fileId: file.id,
             rows: parsed.records.length,
             inserted: inserted.length,
-            errors: allBad.length,
+            errors: open.length,
+            duplicates: allBad.length - open.length,
             byReason,
             dates: dates.length ? [dates[0], dates[dates.length - 1]] : [],
           };
@@ -159,12 +231,13 @@ export class IngestService {
 
   async list(kind?: UploadKind) {
     const files = await this.prisma.uploadFile.findMany({
-      where: kind ? { kind } : undefined,
+      where: { kind },
       orderBy: { id: 'desc' },
       take: 200,
       select: {
         id: true,
         kind: true,
+        method: true,
         filename: true,
         uploadedAt: true,
         rowCount: true,
@@ -175,6 +248,7 @@ export class IngestService {
     return files.map((f) => ({
       id: f.id,
       kind: f.kind,
+      method: f.method,
       filename: f.filename,
       uploadedAt: f.uploadedAt,
       rows: f.rowCount,
@@ -188,9 +262,9 @@ export class IngestService {
   async detail(id: number): Promise<FileDetail> {
     const file = await this.prisma.uploadFile.findUnique({
       where: { id },
-      select: { id: true, kind: true, filename: true, uploadedAt: true, rowCount: true },
+      select: { id: true, kind: true, method: true, filename: true, uploadedAt: true, rowCount: true },
     });
-    if (!file) throw new NotFoundException(`File #${id} not found.`);
+    if (!file) throw new NotFoundException(NOT_FOUND);
     const [errors, totals, branches] = await Promise.all([
       this.prisma.ingestError.groupBy({ by: ['status'], where: { fileId: id }, _count: { _all: true } }),
       this.prisma.$queryRaw<{ punches: number; staff: number; from: string | null; to: string | null }[]>`
@@ -209,6 +283,7 @@ export class IngestService {
     return {
       id: file.id,
       kind: file.kind,
+      method: file.method,
       filename: file.filename,
       uploadedAt: file.uploadedAt,
       rows: file.rowCount,
@@ -222,8 +297,8 @@ export class IngestService {
 
   /** Stored rows of a file, as uploaded, with what happened to each. `onlyErrors` keeps rows that became error rows. */
   async rows(id: number, offset: number, limit: number, onlyErrors: boolean): Promise<{ total: number; rows: FileRawRow[] }> {
-    const exists = await this.prisma.uploadFile.findUnique({ where: { id }, select: { id: true } });
-    if (!exists) throw new NotFoundException(`File #${id} not found.`);
+    const file = await this.prisma.uploadFile.findUnique({ where: { id }, select: { id: true } });
+    if (!file) throw new NotFoundException(NOT_FOUND);
     const filter = onlyErrors ? Prisma.sql`AND e.status IS NOT NULL` : Prisma.empty;
     const [rows, total] = await Promise.all([
       this.prisma.$queryRaw<FileRawRow[]>`
@@ -247,6 +322,6 @@ export class IngestService {
   }
 
   private alreadyUploaded(fileId: number) {
-    return new ConflictException({ message: 'This file was already uploaded. Nothing changed.', fileId });
+    return new ConflictException({ message: 'File này đã được nhập rồi. Không có gì thay đổi.', fileId });
   }
 }

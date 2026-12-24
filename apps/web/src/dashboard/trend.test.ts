@@ -9,7 +9,7 @@ const days = [
 
 describe('trendPoints', () => {
   it('day view: one point per day', () => {
-    expect(trendPoints(days, 'day')[0]).toEqual({ label: '07/12', late: 12, absent: 3, days: 1 });
+    expect(trendPoints(days, 'day')[0]).toEqual({ label: '07/12', date: days[0].date, late: 12, absent: 3, days: 1 });
   });
   it('week view: average per day with data, short week marked, totals kept for the tooltip', () => {
     const w = trendPoints(days, 'week');

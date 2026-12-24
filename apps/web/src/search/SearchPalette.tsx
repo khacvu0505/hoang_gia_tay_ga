@@ -29,6 +29,7 @@ export function SearchPalette({
   const [q, setQ] = useState('');
   const [res, setRes] = useState<Result>({ staff: [], branches: [] });
   const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<InputRef>(null);
 
@@ -51,8 +52,16 @@ export function SearchPalette({
     setLoading(true);
     const t = setTimeout(() => {
       api<Result>(`/search?q=${encodeURIComponent(text.slice(0, 100))}`)
-        .then((r) => !stale && setRes(r))
-        .catch(() => !stale && setRes({ staff: [], branches: [] }))
+        .then((r) => {
+          if (stale) return;
+          setRes(r);
+          setErr(null);
+        })
+        .catch((e: Error) => {
+          if (stale) return;
+          setRes({ staff: [], branches: [] });
+          setErr(e.message);
+        })
         .finally(() => !stale && setLoading(false));
     }, DEBOUNCE_MS);
     return () => {
@@ -78,7 +87,7 @@ export function SearchPalette({
         id: `b-${b.id}`,
         group: 'Chi nhánh',
         title: `${b.code} – ${b.name}`,
-        hint: 'xem từng người hôm nay',
+        hint: 'xem chấm công từng người',
         pick: { kind: 'branch', id: b.id } as SearchPick,
       })),
       ...pageItems,
@@ -94,7 +103,7 @@ export function SearchPalette({
   };
 
   return (
-    <Modal open={open} zIndex={1100} onCancel={onClose} footer={null} closable={false} width={560} destroyOnHidden styles={{ body: { padding: 0 } }}>
+    <Modal open={open} zIndex={1100} onCancel={onClose} footer={null} closable={false} mask={{ closable: true }} width={560} destroyOnHidden styles={{ body: { padding: 0 } }}>
       <Input
         ref={input}
         size="large"
@@ -119,7 +128,7 @@ export function SearchPalette({
       />
       <div role="listbox" style={{ maxHeight: 380, overflowY: 'auto', padding: 8 }}>
         {items.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={loading ? 'Đang tìm…' : 'Không tìm thấy'} />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={loading ? 'Đang tìm…' : (err ?? 'Không tìm thấy')} />
         ) : (
           items.map((it, i) => (
             <div key={it.id}>

@@ -1,4 +1,5 @@
 import { BadRequestException, Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { AlsoAccountant } from '../auth/auth.guard.js';
 import { checkDate, DashboardService } from './dashboard.service.js';
 
 const optId = (v: string | undefined, name: string) => {
@@ -9,6 +10,7 @@ const optId = (v: string | undefined, name: string) => {
 };
 
 /** Read-only. Dates are YYYY-MM-DD (Vietnam). */
+@AlsoAccountant()
 @Controller()
 export class DashboardController {
   constructor(private readonly dash: DashboardService) {}
@@ -24,8 +26,8 @@ export class DashboardController {
   }
 
   @Get('dashboard/days')
-  days(@Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string) {
-    return this.dash.days(checkDate(from, 'from'), checkDate(to, 'to'), optId(branchId, 'branchId'));
+  days(@Query('from') from: string, @Query('to') to: string, @Query('branchId') branchId?: string, @Query('brand') brand?: string) {
+    return this.dash.days(checkDate(from, 'from'), checkDate(to, 'to'), optId(branchId, 'branchId'), typeof brand === 'string' ? brand : undefined);
   }
 
   @Get('dashboard/branches')
@@ -39,8 +41,8 @@ export class DashboardController {
   }
 
   @Get('dashboard/top-late')
-  topLate(@Query('from') from: string, @Query('to') to: string, @Query('limit') limit?: string) {
-    return this.dash.topLate(checkDate(from, 'from'), checkDate(to, 'to'), limit ? Number(limit) : 5);
+  topLate(@Query('from') from: string, @Query('to') to: string, @Query('limit') limit?: string, @Query('brand') brand?: string) {
+    return this.dash.topLate(checkDate(from, 'from'), checkDate(to, 'to'), limit ? Number(limit) : 5, undefined, typeof brand === 'string' ? brand : undefined);
   }
 
   @Get('search')
