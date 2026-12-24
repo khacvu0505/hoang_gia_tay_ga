@@ -59,6 +59,11 @@ Không cần reset, dữ liệu vẫn còn. **Sau khi `git pull`**, chạy thêm
 pnpm install && pnpm --filter api db:migrate
 ```
 
+## Khi có lỗi
+
+Người dùng thấy mã như `HG-7K2F`: đăng nhập chủ công ty, vào **Kết nối phần mềm → Dành cho kỹ thuật viên → Nhật ký hệ thống**, gõ mã đó, bấm **Chép cho dev**.
+Không mở được trang (server hoặc database tắt): tìm mã đó trong log của terminal chạy API (bản trên mạng: log của Railway).
+
 ## Gửi báo cáo qua Zalo (không bắt buộc)
 
 Thêm vào `apps/api/.env` rồi tắt và bật lại API:
@@ -84,7 +89,7 @@ GOOGLE_DRIVE_KEY_FILE=../../.dev-tools/drive-key.json
 OPENAI_API_KEY=...
 ```
 
-3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh (sổ thu và hóa đơn để chung trong đó), bấm **Quét ngay**. Đọc xong thì có menu **Duyệt sổ thu**.
+3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh (sổ thu và hóa đơn để chung trong đó), bấm **Quét ngay** (kết quả từng lần nằm ở **Lịch sử quét ảnh** cùng chỗ đó). Đọc xong thì xem ở **Duyệt sổ thu**. Drive đang lỗi mà cần gấp: **Duyệt sổ thu → Tải ảnh lên**. Phần đọc ảnh đang lỗi: bấm **Gõ tay sổ thu** dưới ảnh đó.
 
 - Hai khóa này là **bí mật**: không dán vào chat, không đưa lên git.
 - Có `OPENAI_API_KEY` thì ảnh (có số điện thoại, biển số khách) được gửi sang OpenAI. Mỗi máy có dữ liệu riêng nên máy nào cũng đọc lại và **tốn tiền lại**; mức trần 10 USD một tháng cũng tính riêng từng máy.

@@ -37,7 +37,7 @@ export class PhotosController {
   @HttpCode(200)
   async scan() {
     const found = await this.photos.run();
-    void this.reading.start();
+    void this.reading.start().then(() => this.photos.noteReading(found.id, this.reading.state().problem));
     return found;
   }
 }

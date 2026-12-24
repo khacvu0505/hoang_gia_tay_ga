@@ -1,6 +1,6 @@
 // Turns readings into sổ thu lines, hóa đơn and customers. What a person has decided, and what is already confirmed, is never changed here.
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { LedgerLine, Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type BillReading, check, dong, type PageReading, type Reason } from './check.js';
@@ -24,6 +24,19 @@ function withPrices(r: BillReading, saved: { no: number; amount: number | null }
     return { ...i, amount: s.amount === null ? null : s.amount / 1000 };
   });
   return { reading: { ...r, items }, edited };
+}
+
+/** What is on a page now, in the shape of a reading: a hóa đơn read later finds a typed line, and another photo of the same page is noticed. */
+export function asReading(page: { date: Date | null; lines: Pick<LedgerLine, 'rowNo' | 'plate' | 'phone' | 'bike' | 'work' | 'isBill' | 'cash' | 'transfer' | 'status'>[] }): PageReading {
+  const thousands = (n: number | null) => (n === null ? null : n / 1000);
+  return {
+    date: page.date?.toISOString().slice(0, 10) ?? null,
+    lines: page.lines.filter((l) => l.status !== 'removed').map((l) => ({ row: l.rowNo, plate: l.plate, bike: l.bike, service: l.work, is_bill: l.isBill, phone: l.phone, cash: thousands(l.cash), transfer: thousands(l.transfer), unclear: [] })),
+    written_cash_total: null,
+    written_transfer_total: null,
+    written_income_total: null,
+    written_expense_total: null,
+  };
 }
 
 /** A real calendar day, or null. */
@@ -64,14 +77,18 @@ export class LedgerService {
         // Only what was read as the paper it is: sorting answers and readings from before a type change do not count.
         const photos = found.map((p) => ({ ...p, reads: p.reads.filter((r) => r.kind === p.kind).slice(0, 2) }));
         // Either saved before, or read completely now.
-        const usable = photos.filter((p) => p.reads.length > 0 && (p.page || p.bill || ready.has(p.id)));
-        const pages = usable.filter((p) => p.kind === 'so_thu').map((p) => ({ ...p, first: withDate(p.reads[0].payload as PageReading, p.page?.date), second: (p.reads[1]?.payload ?? null) as PageReading | null }));
+        const usable = photos.filter((p) => p.page?.byHand || (p.reads.length > 0 && (p.page || p.bill || ready.has(p.id))));
+        const pages = usable.filter((p) => p.kind === 'so_thu').map((p) => {
+          // What was typed wins, also over a reading that was under way at that moment.
+          if (p.page?.byHand) return { ...p, first: asReading(p.page), second: null, typed: true };
+          return { ...p, first: withDate(p.reads[0].payload as PageReading, p.page?.date), second: (p.reads[1]?.payload ?? null) as PageReading | null, typed: false };
+        });
         const bills = usable.filter((p) => p.kind === 'hoa_don' && p.bill?.status !== 'removed').map((p) => ({ ...p, ...withPrices(p.reads[0].payload as BillReading, p.bill?.items) }));
         /** Its price was typed by a person: no longer a second paper that proves the first, so its line is never confirmed by itself. */
         const edited = new Set(bills.filter((b) => b.edited).map((b) => b.id));
 
         const result = check(
-          pages.map((p) => ({ photoId: p.id, uploadedAt: p.uploadedAt, first: p.first, second: p.second })),
+          pages.map((p) => ({ photoId: p.id, uploadedAt: p.uploadedAt, first: p.first, second: p.second, typed: p.typed, saved: p.page ? { id: p.page.id, now: asReading({ ...p.page, date: null }) } : undefined })),
           bills.map((b) => ({ photoId: b.id, reading: b.reading })),
           await this.phonesOf(tx, pages.flatMap((p) => p.first.lines.map((l) => (l.plate ?? '').replace(/\D/g, '')))),
         );
@@ -97,11 +114,14 @@ export class LedgerService {
             }));
           for (const l of result.lines.filter((x) => x.pagePhotoId === p.id)) {
             const old = p.page?.lines.find((x) => x.rowNo === l.rowNo);
-            const settled = old && (old.status !== 'draft' || old._count.reviews > 0);
+            // Left out by the rule below, not by a person: looked at again, the first one may be gone.
+            const byRule = old?.status === 'removed' && old.reasons.includes('already');
+            const settled = old && (p.typed || (old.status !== 'draft' && !byRule) || old._count.reviews > 0);
             const confirm = l.reasons.length === 0;
+            const open = l.reasons.includes('already') ? ('removed' as const) : ('draft' as const);
             let id = old?.id;
             if (!settled) {
-              const state = { reasons: l.reasons, status: confirm ? ('confirmed' as const) : ('draft' as const), ...(confirm && { confirmedAt: now, ...(await keepCustomer(tx, { phone: l.phone!, plate: l.plate, bike: l.bike, name: nameOf.get(l.billPhotoId ?? 0) ?? null })) }) };
+              const state = { reasons: l.reasons, status: confirm ? ('confirmed' as const) : open, ...(confirm && { confirmedAt: now, ...(await keepCustomer(tx, { phone: l.phone!, plate: l.plate, bike: l.bike, name: nameOf.get(l.billPhotoId ?? 0) ?? null })) }) };
               if (id) await tx.ledgerLine.update({ where: { id }, data: state });
               else {
                 const { rowNo, plate, phone, bike, work, isBill, cash, transfer } = l;

@@ -8,19 +8,25 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { Drive, DriveError, type DriveFile } from './drive.js';
 import { folderKey, parseFolder, PhotosService } from './photos.service.js';
 import { PhotosTimer } from './photos.timer.js';
+import { awayNow, history, type Problem, type ScanRow } from './scans.js';
 import type { ReadingService } from './reading.service.js';
 
 const NOW = new Date('2026-12-23T00:30:00+07:00');
 const file = (id: string, o: Partial<DriveFile> = {}): DriveFile => ({ id, name: `${id}.jpg`, mimeType: 'image/jpeg', createdTime: '2026-12-22T11:00:00.000Z', sha256Checksum: `sha-${id}`, ...o });
 const dir = (id: string, name: string) => file(id, { name, mimeType: 'application/vnd.google-apps.folder', sha256Checksum: undefined });
 
-type Row = { branchId: number; kind: string | null; driveId: string; sha256: string; uploadedAt: Date };
+type Row = { branchId: number; kind: string | null; driveId: string | null; sha256: string; uploadedAt: Date };
 function setup(tree: Record<string, DriveFile[] | DriveError>) {
   const rows: Row[] = [];
   const since: Date[] = [];
   const folders: Record<number, string> = {};
+  const scans: (ScanRow & { id: number })[] = [];
   const prisma = {
-    photoFolder: { findMany: async () => [1, 2].map((n) => ({ branchId: n, driveId: `cn${n}`, branch: { code: `CN0${n}` } })),
+    photoScan: {
+      create: async ({ data }: { data: ScanRow }) => (scans.push({ ...data, readProblem: data.readProblem ?? null, id: scans.length + 1 }), scans.at(-1)!),
+      update: async ({ where, data }: { where: { id: number }; data: object }) => Object.assign(scans[where.id - 1], data),
+    },
+    photoFolder: { findMany: async ({ where }: { where?: { branchId: { in: number[] } } }) => [1, 2].filter((n) => !where || where.branchId.in.includes(n)).map((n) => ({ branchId: n, driveId: `cn${n}`, branch: { code: `CN0${n}` } })),
       upsert: async ({ create: c }: { create: { branchId: number; driveId: string } }) => {
         if (Object.entries(folders).some(([b, d]) => d === c.driveId && Number(b) !== c.branchId)) throw new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
         folders[c.branchId] = c.driveId;
@@ -30,7 +36,7 @@ function setup(tree: Record<string, DriveFile[] | DriveError>) {
     branch: { findUnique: async ({ where }: { where: { id: number } }) => (where.id < 10 ? { id: where.id } : null) },
     photo: {
       findMany: async ({ where }: { where: { OR: [{ driveId: { in: string[] } }, { sha256: { in: string[] } }] } }) =>
-        rows.filter((r) => where.OR[0].driveId.in.includes(r.driveId) || where.OR[1].sha256.in.includes(r.sha256)),
+        rows.filter((r) => where.OR[0].driveId.in.includes(r.driveId!) || where.OR[1].sha256.in.includes(r.sha256)),
       createMany: async ({ data }: { data: Row[] }) => (rows.push(...data), { count: data.length }),
     },
   };
@@ -40,7 +46,7 @@ function setup(tree: Record<string, DriveFile[] | DriveError>) {
     return [...x];
   };
   const drive = { folders: read, filesSince: (id: string, s: Date) => (since.push(s), read(id.startsWith('cn') ? `${id}_files` : id)) };
-  return { service: new PhotosService(prisma as unknown as PrismaService, drive as unknown as Drive), rows, since, folders };
+  return { service: new PhotosService(prisma as unknown as PrismaService, drive as unknown as Drive), rows, since, folders, scans };
 }
 const both = (n: number) => [dir(`s${n}`, 'Sổ thu'), dir(`h${n}`, 'Hóa đơn')];
 
@@ -54,10 +60,10 @@ describe('folder names', () => {
 describe('scan', () => {
   it('notes new photos under the right branch and kind, once', async () => {
     const { service, rows, since } = setup({ cn1: both(1), cn2: both(2), s1: [file('a')], h1: [file('b'), file('c')], h2: [file('d')] });
-    expect(await service.scan(NOW)).toEqual({ added: 4, problems: [] });
+    expect(await service.scan(NOW)).toEqual({ folders: 2, added: 4, problems: [] });
     expect(rows.map((r) => [r.branchId, r.kind, r.driveId])).toEqual([[1, 'so_thu', 'a'], [1, 'hoa_don', 'b'], [1, 'hoa_don', 'c'], [2, 'hoa_don', 'd']]);
     expect(since[0].toISOString()).toBe('2026-12-15T17:30:00.000Z');
-    expect(await service.scan(NOW)).toEqual({ added: 0, problems: [] });
+    expect(await service.scan(NOW)).toEqual({ folders: 2, added: 0, problems: [] });
   });
   it('the same picture twice: the first one sent is kept, the other is reported', async () => {
     const twin = (id: string, h: string) => file(id, { sha256Checksum: 'same', createdTime: `2026-12-22T${h}:00:00.000Z` });
@@ -65,6 +71,11 @@ describe('scan', () => {
     const r = await service.scan(NOW);
     expect(rows.map((x) => x.driveId)).toEqual(['early']);
     expect(r.problems.map((p) => [p.branch, p.file])).toEqual([['CN01', 'late.jpg'], ['CN02', 'other.jpg']]);
+  });
+  it('a picture already uploaded by hand is passed over without a word', async () => {
+    const { service, rows } = setup({ cn1: both(1), cn2: both(2), s1: [file('a')] });
+    rows.push({ branchId: 1, kind: null, driveId: null, sha256: 'sha-a', uploadedAt: NOW });
+    expect(await service.scan(NOW)).toEqual({ folders: 2, added: 0, problems: [] });
   });
   it('a file that is not a picture is reported, not saved', async () => {
     const { service, rows } = setup({ cn1: both(1), cn2: both(2), s1: [file('x', { mimeType: 'application/pdf' })] });
@@ -82,6 +93,73 @@ describe('scan', () => {
     const r = await service.scan(NOW);
     expect(rows.map((x) => [x.driveId, x.kind])).toEqual([['a', null], ['b', null], ['c', 'hoa_don']]);
     expect(r.problems.map((p) => p.why)).toEqual(['Ảnh trong thư mục "anh cu" không được đọc. Hãy để ảnh ngay trong thư mục chi nhánh.']);
+  });
+});
+
+describe('a scan with a second try', () => {
+  it('only the branch that failed is tried again; what works then is a scan without problems', async () => {
+    const tree: Record<string, DriveFile[] | DriveError> = { cn1: new DriveError('mất mạng'), cn2: both(2), h2: [file('b'), file('x', { mimeType: 'application/pdf' })], s1: [file('a')] };
+    const { service, scans, since } = setup(tree);
+    const waits: number[] = [];
+    service.pause = async (ms) => (waits.push(ms), since.splice(0), void (tree.cn1 = both(1)));
+    expect(await service.run('00:30')).toMatchObject({ id: 1, folders: 2, added: 2, problems: [{ branch: 'CN02', file: 'x.jpg' }] });
+    expect(since).toHaveLength(3); // CN01 and its two folders, not CN02 again
+    expect(scans).toMatchObject([{ plan: '00:30', tries: 2, added: 2, folders: 2 }]);
+    await service.run();
+    expect(scans[1]).toMatchObject({ plan: null, tries: 1, added: 0 });
+    expect(waits).toEqual([120_000]);
+  });
+  it('fails twice: noted with the reason, tried no more; why reading stopped is added to the same line', async () => {
+    const { service, scans } = setup({ cn1: new DriveError('hỏng'), cn2: both(2) });
+    const pause = vi.fn(async () => {});
+    service.pause = pause;
+    const { id } = await service.run();
+    expect(pause).toHaveBeenCalledExactlyOnceWith(5_000);
+    expect(scans[0]).toMatchObject({ tries: 2, problems: [{ branch: 'CN01', file: null, why: 'hỏng', away: 1 }] });
+    await service.noteReading(id, null);
+    expect(scans[0].readProblem).toBeNull();
+    await service.noteReading(id, 'Hết tiền.');
+    expect(scans[0].readProblem).toBe('Hết tiền.');
+    await expect(service.noteReading(99, 'x')).resolves.toBeUndefined(); // never brings the server down
+  });
+  it('the button ends the wait of the planned scan, the clock does not', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, scans } = setup({ cn1: new DriveError('hỏng'), cn2: both(2) });
+      const planned = service.run('07:00');
+      await vi.advanceTimersByTimeAsync(1000);
+      void service.run('07:00');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(scans).toHaveLength(0);
+      const pressed = service.run();
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await pressed).id).toBe((await planned).id);
+      expect(scans).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the history', () => {
+  const on = (at: string) => new Date(`2026-12-${at}:00+07:00`);
+  const scan = (at: string, away: number[] = [], o: Partial<ScanRow> = {}): ScanRow => ({ plan: '07:00', startedAt: on(at), tries: 1, folders: 2, added: 0, readProblem: null, problems: away.map((n): Problem => ({ branch: `CN0${n}`, file: null, why: 'hỏng', away: n })), ...o });
+  const short = (rows: ScanRow[], first: string, now: string) => history(rows, on(first), on(now).getTime()).map((h) => `${h.at.toISOString().slice(8, 16)}${h.missed ? ' missed' : ''}`);
+  it('shows planned scans that never ran, but nothing from before the first one', () => {
+    // 22/12 10:00 first ever, by hand; the server was off from then until 23/12 9:12.
+    const rows = [scan('23T09:12'), scan('22T10:00', [], { plan: null })];
+    expect(short(rows, '22T10:00', '23T12:00')).toEqual(['23T02:12', '22T17:30 missed', '22T03:00']);
+    expect(short(rows, '22T10:00', '24T00:35')).toHaveLength(3); // due 5 minutes ago: perhaps still at it
+    expect(short(rows, '22T10:00', '24T00:45')[0]).toBe('23T17:30 missed');
+    expect(history([], null, Date.now())).toEqual([]);
+  });
+  it('who is away now, and since when without a break', () => {
+    const rows = [scan('24T07:00', [1, 2]), scan('24T00:30', [1]), scan('23T07:00'), scan('23T00:30', [1, 2])];
+    expect(awayNow(rows)).toEqual({ since: on('24T00:30'), codes: ['CN01', 'CN02'], all: true, why: 'hỏng' });
+    expect(awayNow(rows, 2)).toEqual({ since: on('24T07:00'), codes: ['CN02'], all: true, why: 'hỏng' });
+    expect(awayNow(rows, 3)).toBeNull();
+    expect(awayNow([scan('24T00:30', [1])])).toMatchObject({ since: on('24T00:30'), all: false });
+    expect([awayNow([scan('24T09:00'), ...rows]), awayNow([])]).toEqual([null, null]);
   });
 });
 
@@ -109,24 +187,52 @@ describe('choosing a folder', () => {
 describe('the clock', () => {
   const at = (s: string) => Date.parse(`2026-12-22T${s}:00+07:00`);
   const read = vi.fn(async () => {});
-  beforeEach(() => read.mockClear());
-  const clock = (configured: boolean, run: () => Promise<unknown>) => new PhotosTimer({ run } as unknown as PhotosService, { configured } as Drive, { start: read } as unknown as ReadingService);
+  const note = vi.fn(async () => {});
+  beforeEach(() => (read.mockClear(), note.mockClear()));
+  /** `ran`: what the history says. */
+  const clock = (configured: boolean, run: (plan: string) => Promise<unknown>, ran = false) =>
+    new PhotosTimer({ run, ranSince: async () => ran, noteReading: note } as unknown as PhotosService, { configured } as Drive, { start: read, state: () => ({ problem: 'hết tiền' }) } as unknown as ReadingService);
+  const fine = () => vi.fn(async (_plan: string) => ({ id: 4, added: 0, problems: [] }));
   it('00:30 and 7:00, once each', async () => {
-    const run = vi.fn(async () => ({ added: 0, problems: [] }));
+    const run = fine();
     const t = clock(true, run);
     const counts = [];
     for (const now of ['00:29', '00:30', '00:31', '03:00', '07:00', '07:01']) counts.push((await t.tick(at(now)), run.mock.calls.length));
     expect(counts).toEqual([0, 1, 1, 1, 2, 2]);
+    expect(run.mock.calls).toEqual([['00:30'], ['07:00']]);
     expect(read).toHaveBeenCalledTimes(2);
+    expect(note).toHaveBeenLastCalledWith(4, 'hết tiền');
   });
-  it('tries again after a failure, and does nothing without a key', async () => {
-    const run = vi.fn(async () => ({ added: 0, problems: [] })).mockRejectedValueOnce(new Error('db'));
+  it('the server was off at that time: scans when it is back, unless the history says it was done', async () => {
+    const run = fine();
+    await clock(true, run).tick(at('15:00'));
+    expect(run.mock.calls).toEqual([['07:00']]);
+    read.mockClear();
+    await clock(true, run, true).tick(at('15:00'));
+    expect([run.mock.calls.length, read.mock.calls.length]).toEqual([1, 0]);
+  });
+  it('does not start again while a scan is still running', async () => {
+    let end: (r: unknown) => void = () => {};
+    const run = vi.fn(() => new Promise((done) => (end = done)));
+    const t = clock(true, run);
+    const first = t.tick(at('00:30'));
+    await t.tick(at('00:31'));
+    end({ id: 1, added: 0, problems: [] });
+    await first;
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+  it('tries again after a failure; without a Drive key it only reads what was uploaded by hand, within the hour', async () => {
+    const run = fine().mockRejectedValueOnce(new Error('db'));
     const t = clock(true, run);
     for (const now of ['00:30', '00:31', '00:32']) await t.tick(at(now));
     expect(run).toHaveBeenCalledTimes(2);
     const off = vi.fn();
-    await clock(false, off).tick(at('00:30'));
+    read.mockClear();
+    const noDrive = clock(false, off);
+    for (const now of ['00:29', '00:30', '00:31']) await noDrive.tick(at(now));
+    await clock(false, off).tick(at('15:00'));
     expect(off).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
   });
   it('the button and the clock together make one run', async () => {
     const { service, rows } = setup({ cn1: both(1), cn2: both(2), s1: [file('a', { createdTime: new Date().toISOString() })] });

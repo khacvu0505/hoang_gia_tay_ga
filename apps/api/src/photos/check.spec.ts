@@ -25,6 +25,13 @@ describe('a page', () => {
     expect(why(r)).toEqual([[], []]);
     expect(r.lines.map((l) => [l.cash, l.transfer])).toEqual([[101_000, null], [null, 250_000]]);
   });
+  it('typed by hand: goes before an older photo of the same page, also when only one line is typed so far', () => {
+    const typed: Page = { ...sent(page([line(2)], { written_income_total: null }), null, 9, new Date('2026-12-24T10:00:00+07:00')), typed: true };
+    const r = check([sent(page([line(1), line(2), line(3)])), typed], []);
+    expect(r.lines.filter((l) => l.pagePhotoId === 1).map((l) => l.reasons)).toEqual([['new_line'], ['already'], ['new_line']]);
+    // Another page of that day has nothing in common with it.
+    expect(why(check([sent(page([line(4), line(5)])), typed], [])).slice(1)).toEqual([[], []]);
+  });
   it('that does not add up: every line is a Draft', () => {
     for (const o of [{ written_cash_total: 999 }, { written_transfer_total: 5 }, { written_income_total: 999 }, { written_income_total: null }])
       expect(why(check([sent(page([line(1), line(2)], o))], []))).toEqual([['page_total'], ['page_total']]);
@@ -40,9 +47,35 @@ describe('a page', () => {
     const first = page([line(1), line(2), line(3)]);
     const again = page([line(1), line(2), line(3, { phone: '0911111111' })]);
     const r = check([sent(again, undefined, 2, new Date('2026-12-22T23:00:00+07:00')), sent(first)], []);
-    expect(r.lines.map((l) => [l.pagePhotoId, l.reasons.join()])).toEqual([[1, ''], [1, ''], [1, ''], [2, 'page_twice'], [2, 'page_twice'], [2, 'page_twice']]);
+    expect(r.lines.map((l) => [l.pagePhotoId, l.reasons.join()])).toEqual([[1, ''], [1, ''], [1, ''], [2, 'already'], [2, 'already'], [2, 'already']]);
     const badTotal = page([line(1), line(2), line(3)], { written_income_total: 7 });
-    expect(check([sent(first), sent(badTotal, undefined, 2)], []).lines.slice(3).every((l) => l.reasons.includes('page_twice'))).toBe(true);
+    expect(check([sent(first), sent(badTotal, undefined, 2)], []).lines.slice(3).every((l) => l.reasons.join() === 'already')).toBe(true);
+  });
+  it('photographed at noon and again in the evening: only what is new or different waits, never counted by itself', () => {
+    const noon = page([line(1), line(2)]);
+    const evening = page([line(1), line(2, { cash: 999 }), line(3), line(4), line(5)]);
+    const r = check([sent(noon), sent(evening, undefined, 2, new Date('2026-12-22T23:00:00+07:00'))], [bill(5, {}, 9)]);
+    expect(why(r)).toEqual([[], [], ['already'], ['changed'], ['new_line'], ['new_line'], ['new_line']]);
+    expect(r.lines.at(-1)!.billPhotoId).toBe(9); // a new line still finds its hóa đơn
+    // A third photo is compared with both.
+    const third = check([sent(noon), sent(evening, undefined, 2, new Date('2026-12-22T23:00:00+07:00')), sent(evening, undefined, 3, new Date('2026-12-22T23:30:00+07:00'))], []);
+    expect(why(third).slice(7)).toEqual([['already'], ['already'], ['already'], ['already'], ['already']]);
+  });
+  it('one customer paying twice that day is two lines, also on the second photo', () => {
+    const twice = page([line(1), line(2), line(3, { plate: '10001', phone: '0900000001' }), line(4, { plate: '10001', phone: '0900000001', cash: 101 })]);
+    expect(why(check([sent(page([line(1), line(2)])), sent(twice, undefined, 2)], [])).slice(2)).toEqual([['already'], ['already'], ['new_line'], ['new_line']]);
+  });
+  it('the same lines under another day: the page waits; one or two regular customers do not make it the same page', () => {
+    const other = (n: number) => sent(page(Array.from({ length: n }, (_, i) => line(i + 1)), { date: '2026-12-21' }), undefined, 2);
+    expect(why(check([sent(page([line(1), line(2), line(3)])), other(3)], [])).slice(3)).toEqual([['page_twice'], ['page_twice'], ['page_twice']]);
+    expect(why(check([sent(page([line(1), line(2)])), other(2)], [])).slice(2)).toEqual([[], []]);
+  });
+  it('compared with what is on the page now, and what is in the books comes before an older photo', () => {
+    const read = page([line(1), line(2), line(3)]);
+    const now = page([line(1), line(2, { cash: 500 })]); // line 2 corrected, line 3 taken away by a person
+    const saved: Page = { ...sent(read, undefined, 2, new Date('2026-12-23T09:00:00+07:00')), saved: { id: 7, now } };
+    const late = check([sent(page([line(1), line(2, { cash: 500 }), line(3)])), saved], []);
+    expect(late.lines.filter((l) => l.pagePhotoId === 1).map((l) => l.reasons)).toEqual([['already'], ['already'], ['new_line']]);
   });
   it('two different pages of one day both count', () => {
     expect(why(check([sent(page([line(1), line(2)])), sent(page([line(3), line(4)]), undefined, 2)], []))).toEqual([[], [], [], []]);

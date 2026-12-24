@@ -1,4 +1,4 @@
-// Thông báo: the owner sets the hours and the receivers; the server sends the attendance message by itself.
+// Thông báo: the owner sets the hours and the receivers; the server sends the daily message by itself.
 // Every change is saved at once, so there is no "Lưu" to forget.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Card, Divider, Modal, Radio, Space, Switch, Tag, TimePicker, Typography } from 'antd';
@@ -65,7 +65,7 @@ export function NotificationsPage() {
 
   return (
     <Page narrow>
-      <PageHead title="Thông báo">Hệ thống tự gửi báo cáo chấm công theo giờ bạn chọn.</PageHead>
+      <PageHead title="Thông báo">Mỗi ngày tự gửi: hôm nay ai đi trễ, ai vắng, và doanh thu tháng này so với cùng kỳ tháng trước.</PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} />}
       {problem && <Alert type="warning" showIcon title={problem} />}
       <Card>
@@ -103,7 +103,7 @@ export function NotificationsPage() {
           </Radio.Group>
         </Row>
         <Divider />
-        <Row label="Người nhận" hint={data.receivers.length === 0 ? 'Chưa có ai.' : undefined}>
+        <Row label="Người nhận" hint={data.receivers.length === 0 ? 'Chưa có ai.' : 'Người nhận thấy cả doanh thu.'}>
           <Space wrap>
             {data.receivers.map((r) => (
               <Tag

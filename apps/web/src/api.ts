@@ -6,6 +6,9 @@ const BASE = ((import.meta as ImportMeta & { env: Record<string, string | undefi
 /** Full address of an API path, for people who call it from another machine. */
 export const apiUrl = (path: string) => new URL(`${BASE}${path}`, window.location.href).href;
 
+/** "sales" from "#/sales?branch=3". */
+export const openPage = () => /^#\/?([a-z-]+)/.exec(window.location.hash)?.[1] ?? 'overview';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -21,9 +24,12 @@ export const loggedOut = () => window.dispatchEvent(new Event(LOGGED_OUT));
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, ...rest } = init;
+  const headers = new Headers(rest.headers);
+  if (json !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  headers.set('x-page', openPage()); // so that an error in Nhật ký hệ thống says where the person was
   const res = await fetch(`${BASE}${path}`, {
     ...rest,
-    headers: json === undefined ? rest.headers : { 'content-type': 'application/json', ...rest.headers },
+    headers,
     body: json === undefined ? rest.body : JSON.stringify(json),
   });
   const text = await res.text();

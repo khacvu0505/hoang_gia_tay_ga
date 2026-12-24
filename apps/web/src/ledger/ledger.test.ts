@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { type Bill, dong, fullDong, type Line, isClear, lineReasons, linesToShow, type Page, pageReasons, totals, waitText } from './ledger';
+import { type Bill, dong, fullDong, type Line, isClear, lineReasons, linesToShow, type Page, pageReasons, totals, waitText, newLine } from './ledger';
 
 const line = (id: number, o: Partial<Line> = {}): Line => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, bill: null, ...o });
-const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
+const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, byHand: false, twin: null, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
 
 it('money in full đồng', () => expect([dong(3_229_000), dong(0), dong(null)]).toEqual(['3.229.000', '0', '–']));
 it('typed as on the paper or in full, it is the same amount', () => {
@@ -51,4 +51,17 @@ it('almost the same phone: says the old number and bike', () => {
 
 it('a line with nothing wrong of its own says what to check', () => {
   expect([['page_date'], ['page_date', 'page_total'], ['page_total', 'page_twice'], []].map((reasons) => waitText({ reasons }))).toEqual(['Chỉ cần kiểm tra ngày', 'Kiểm tra số tiền: trang cộng không khớp', 'Kiểm tra trang gửi trùng', 'Chờ duyệt']);
+});
+
+it('the next line of a page typed by hand comes after the highest number, also when lines were removed', () => {
+  expect(newLine([]).rowNo).toBe(1);
+  expect(newLine([{ ...newLine([]), rowNo: 4 }, { ...newLine([]), rowNo: 2, status: 'removed' }])).toMatchObject({ rowNo: 5, status: 'draft', cash: null });
+});
+
+it('a page sent twice: the lines left out are still on the paper, a new line is approved as usual, a changed one shows the old amount', () => {
+  const p = page([line(1, { status: 'removed', reasons: ['already'] }), line(2, { reasons: ['new_line'] })]);
+  expect(totals(p).every((t) => t.same)).toBe(true);
+  expect(isClear(p.lines[1])).toBe(true);
+  const changed = line(3, { reasons: ['changed'], before: { id: 9, amount: 180_000 } });
+  expect([isClear(changed), lineReasons(changed)]).toEqual([false, ['Trang gửi trước ghi 180.000']]);
 });

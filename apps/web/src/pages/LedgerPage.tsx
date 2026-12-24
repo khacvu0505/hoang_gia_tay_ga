@@ -2,16 +2,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Col, DatePicker, Row, Space, Table, Tag, theme, Typography } from 'antd';
 import { Loading, Page as Sheet, PageHead } from '../look/Look';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
 import { mayOpen, useMe } from '../auth/auth';
-import { confirmLines, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, type Page, type PageRow, pageReasons, removeBill, setPageDate, setPhotoKind, dong, totals, waitText } from '../ledger/ledger';
+import { confirmLines, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, newLine, type Page, type PageRow, pageReasons, removeBill, removeLines, setPageDate, setPhotoKind, dong, totals, untypePage, waitText } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
+import { PhotoTrouble } from '../ledger/PhotoTrouble';
+import { UploadPhotos } from '../ledger/UploadPhotos';
 import { ledgerChanged } from '../todo';
 
 const fmt = (d: string | null) => (d ? dayjs(d).format('DD/MM/YYYY') : 'chưa rõ ngày');
+/** #/ledger?upload=1 opens the upload at once: the way here when Drive has a problem. */
+const wantsUpload = () => new URLSearchParams(window.location.hash.split('?')[1]).has('upload');
 const readId = () => Number(new URLSearchParams(window.location.hash.split('?')[1]).get('page')) || null;
 
 export function LedgerPage() {
@@ -28,6 +32,7 @@ function List() {
   const { message, modal } = App.useApp();
   const owner = useMe().role === 'owner';
   const [data, setData] = useState<{ pages: PageRow[]; bills: LooseBill[] } | null>(null);
+  const [upload, setUpload] = useState(wantsUpload);
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(
     () =>
@@ -82,7 +87,26 @@ function List() {
   const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <span title={r.branch.name}>{r.branch.code}</span> };
   return (
     <Sheet>
-      <PageHead title="Duyệt sổ thu">Những dòng phần mềm chưa chắc chắn. Chỉ dòng đã duyệt mới được tính tiền.</PageHead>
+      <PageHead
+        title="Duyệt sổ thu"
+        actions={
+          <Button icon={<CloudUploadOutlined />} onClick={() => setUpload(true)}>
+            Tải ảnh lên
+          </Button>
+        }
+      >
+        Những dòng phần mềm chưa chắc chắn. Chỉ dòng đã duyệt mới được tính tiền.
+      </PageHead>
+      <PhotoTrouble onOpen={() => setUpload(true)} />
+      {upload && (
+        <UploadPhotos
+          onChange={load}
+          onClose={() => {
+            setUpload(false);
+            if (wantsUpload()) go('ledger'); // or a reload would open it again
+          }}
+        />
+      )}
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       <Card size="small" title="Trang sổ thu" extra={<Typography.Text type="secondary">bấm để mở</Typography.Text>}>
         <Table<PageRow>
@@ -97,7 +121,7 @@ function List() {
           columns={[
             { title: 'Ngày', key: 'date', render: (_, p) => <a>{fmt(p.date)}</a> },
             ...(owner ? [branch] : []),
-            { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : <Tag>✓ Đã chốt</Tag>) },
+            { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : p.same ? <Tag>Trùng, đã bỏ qua</Tag> : p.byHand && !p.confirmed ? <Tag color="warning">Chưa gõ dòng nào</Tag> : <Tag>{p.byHand ? '✓ Gõ tay' : '✓ Đã chốt'}</Tag>) },
             { title: 'Đã tính (đ)', key: 'ok', align: 'right', render: (_, p) => dong(p.confirmedMoney) },
             { title: 'Chờ duyệt (đ)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? dong(p.draftMoney) : '–') },
           ]}
@@ -232,6 +256,28 @@ function Detail({ id }: { id: number }) {
       },
     });
 
+  const twice = lines.filter((l) => l.status === 'draft' && l.reasons.includes('page_twice'));
+  const dropAll = () =>
+    modal.confirm({
+      title: 'Bỏ cả trang này?',
+      content: `${twice.length} dòng của trang này sẽ không được tính vào doanh thu. Trang gửi trước vẫn giữ nguyên.`,
+      okText: 'Bỏ cả trang',
+      okButtonProps: { danger: true },
+      cancelText: 'Huỷ',
+      onOk: () => run(() => removeLines(twice.map((l) => l.id)), 'Đã bỏ cả trang.'),
+    });
+  const untype = async () => {
+    try {
+      await untypePage(page.id);
+      message.success('Phần mềm sẽ đọc ảnh này.');
+      ledgerChanged();
+      go('ledger');
+    } catch (e) {
+      message.error((e as Error).message);
+    }
+  };
+  const next = newLine(page.lines);
+
   return (
     <Sheet>
       <PageHead
@@ -244,13 +290,26 @@ function Detail({ id }: { id: number }) {
       >
         {page.branch.name}, ảnh gửi lúc {dayjs(page.uploadedAt).format('HH:mm DD/MM/YYYY')}
       </PageHead>
-      {warnings.length > 0 && <Alert type="warning" showIcon title={warnings.length === 1 ? warnings[0] : 'Trang này cần xem lại'} description={warnings.length > 1 && warnings.map((w) => <div key={w}>{w}</div>)} />}
+      {warnings.length > 0 && <Alert type="warning" showIcon title={warnings.length === 1 ? warnings[0] : 'Trang này cần xem lại'} description={warnings.length > 1 && warnings.map((w) => <div key={w}>{w}</div>)} action={twice.length > 0 && <Button size="small" onClick={dropAll}>Bỏ cả trang</Button>} />}
+
+      {page.twin !== null && (
+        <Alert
+          type="warning"
+          showIcon
+          title="Ngày này đã có một trang sổ khác"
+          description={
+            <>
+              Hãy <a onClick={() => go('ledger', `page=${page.twin}`)}>mở trang kia</a> xem trước. Nếu cùng là một trang thì đừng gõ lại, tiền sẽ bị tính hai lần.
+            </>
+          }
+        />
+      )}
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={11}>
           <Card size="small" title="Ảnh gốc" style={{ position: 'sticky', top: 16 }}>
             <PagePhoto photoId={page.photoId} />
-            {owner && page.lines.every((l) => l.status !== 'removed') && (
+            {owner && page.lines.every((l) => l.status !== 'removed') && !(page.byHand && page.lines.length) && (
               <a style={{ display: 'inline-block', marginTop: 8 }} onClick={isBill}>
                 Đây là hóa đơn, không phải sổ thu?
               </a>
@@ -258,7 +317,7 @@ function Detail({ id }: { id: number }) {
           </Card>
         </Col>
         <Col xs={24} xl={13}>
-          <Card size="small" title="Phần mềm đọc được">
+          <Card size="small" title={page.byHand ? 'Gõ tay theo ảnh' : 'Phần mềm đọc được'}>
             <Space orientation="vertical" size={12} style={{ width: '100%' }}>
               <Space wrap>
                 <span>Ngày của trang:</span>
@@ -274,7 +333,13 @@ function Detail({ id }: { id: number }) {
                   }}
                 />
               </Space>
-              {wrong.length === 0 ? (
+              {page.byHand ? (
+                page.lines.length > 0 && (
+                  <div style={{ color: 'var(--ink2)' }}>
+                    Cộng các dòng đã gõ: <b>{dong(totals(page)[2].sum)}</b>. Gõ xong thì so với số tổng ghi trong sổ.
+                  </div>
+                )
+              ) : wrong.length === 0 ? (
                 <div style={{ color: 'var(--ink2)' }}>✓ Cộng khớp với sổ: {dong(page.written.income)}</div>
               ) : (
                 <table className="hg-am" style={{ color: token.colorWarningText }}>
@@ -303,9 +368,11 @@ function Detail({ id }: { id: number }) {
                   Duyệt {clear.length} dòng đọc rõ
                 </Button>
               )}
-              <Typography.Text type="secondary">Tiền đã đổi ra đồng: sổ ghi 3.229 thì ở đây là 3.229.000. Bấm vào dòng để sửa.</Typography.Text>
+              <Typography.Text type="secondary">
+                {!page.byHand ? 'Tiền đã đổi ra đồng: sổ ghi 3.229 thì ở đây là 3.229.000. Bấm vào dòng để sửa.' : page.date ? 'Gõ tiền như trong sổ: gõ 3229 thì phần mềm hiểu là 3.229.000. Lưu dòng nào là tính tiền dòng đó.' : 'Chọn ngày ghi trên trang sổ trước, rồi gõ từng dòng.'}
+              </Typography.Text>
             </Space>
-            <Table<Line>
+            {(!page.byHand || lines.length > 0) && <Table<Line>
               size="small"
               rowKey="id"
               dataSource={lines}
@@ -346,7 +413,18 @@ function Detail({ id }: { id: number }) {
                 },
                 { title: 'Việc, trạng thái', key: 'state', render: (_, l) => <State l={l} /> },
               ]}
-            />
+            />}
+            {page.byHand && page.date && (
+              <div style={{ marginTop: 16 }}>
+                <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Dòng {next.rowNo}</h3>
+                <LineEditor key={next.rowNo} line={next} newOn={page.id} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />
+              </div>
+            )}
+            {page.byHand && page.lines.length === 0 && (
+              <a style={{ display: 'inline-block', marginTop: 12 }} onClick={() => void untype()}>
+                Không gõ nữa, để phần mềm đọc
+              </a>
+            )}
           </Card>
         </Col>
       </Row>
@@ -363,7 +441,7 @@ function State({ l }: { l: Line }) {
     <div style={{ overflowWrap: 'anywhere' }}>
       <div>{l.work ?? (l.isBill ? 'Bill' : '')}</div>
       {l.status === 'confirmed' && <span style={{ color: 'var(--ink2)' }}>✓ Đã tính</span>}
-      {l.status === 'removed' && <Typography.Text type="secondary">Đã bỏ</Typography.Text>}
+      {l.status === 'removed' && <Typography.Text type="secondary">{l.reasons.includes('already') ? 'Đã có ở trang gửi trước, không tính lại' : 'Đã bỏ'}</Typography.Text>}
       {l.status === 'draft' && (why.length ? <span style={{ color: isClear(l) ? 'var(--ink2)' : token.colorWarningText }}>{why.join('. ')}</span> : <span style={{ color: token.colorWarningText }}>{waitText(l)}</span>)}
       {l.bill && l.bill.photoId !== null && (
         <div>

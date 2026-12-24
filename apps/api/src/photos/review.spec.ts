@@ -1,7 +1,7 @@
 // Duyệt sổ thu with a small fake database: what counts as revenue, who may touch it, and that every step is logged.
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { type Drive, DriveError } from './drive.js';
-import { type LineInput, parseBill, parseDate, parseIds, parseLine, ReviewService } from './review.service.js';
+import { type LineInput, parseBill, parseDate, parseIds, parseLine, parseRowNo, ReviewService } from './review.service.js';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -39,7 +39,7 @@ function setup() {
       update: async ({ where: w, data }: Row) => Object.assign(pages.find((p) => p.id === w.id)!, data),
     },
     ledgerLine: {
-      findFirst: async ({ where: w }: Row) => lines.filter((l) => l.id === w.id && inStore(l, w)).map(full)[0] ?? null,
+      findFirst: async ({ where: w }: Row) => lines.filter((l) => l.id === w.id && inStore(l, w) && l.pageId !== w.pageId?.not && l.status !== w.status?.not && (!w.page?.date || +full(l).page.date === +w.page.date)).map(full)[0] ?? null,
       findUniqueOrThrow: async ({ where: w }: Row) => full(lines.find((l) => l.id === w.id)!),
       findMany: async ({ where: w }: Row) => lines.filter((l) => w.id.in.includes(l.id) && inStore(l, w)).map(full),
       update: async ({ where: w, data }: Row) => Object.assign(lines.find((l) => l.id === w.id)!, data),
@@ -66,10 +66,29 @@ function setup() {
       deleteMany: drop(vehicles, unused('vehicleId')),
     },
     reviewLog: { create: async ({ data }: Row) => add(logs, data), createMany: async ({ data }: Row) => data.forEach((d: Row) => add(logs, d)) },
-    photo: { findFirst: async ({ where: w }: Row) => (w.branchId === 2 ? null : { driveId: w.id === 9 ? 'gone' : 'x', mimeType: w.id === 8 ? 'image/svg+xml' : 'image/jpeg' }) },
+    photoFile: { findUnique: async () => null },
+    photo: { findFirst: async ({ where: w }: Row) => (w.branchId === 2 ? null : { id: w.id, driveId: w.id === 9 ? 'gone' : 'x', mimeType: w.id === 8 ? 'image/svg+xml' : 'image/jpeg' }) },
+  };
+  const photos: Row[] = [{ id: 21, branchId: 1, skipped: false, kind: null }, { id: 22, branchId: 1, skipped: false, kind: 'hoa_don', bill: { id: 11 } }, { id: 23, branchId: 1, skipped: true, kind: null }];
+  const typing = {
+    photo: {
+      findFirst: async ({ where: w }: Row) => photos.find((p) => p.id === w.id && !p.skipped && (w.branchId === undefined || p.branchId === w.branchId)) ?? null,
+      findUniqueOrThrow: async ({ where: w }: Row) => ({ bill: null, ...photos.find((p) => p.id === w.id)!, page: pages.find((p) => p.photoId === w.id) ?? null }),
+      update: async ({ where: w, data }: Row) => Object.assign(photos.find((p) => p.id === w.id)!, data),
+    },
+    ledgerPage: {
+      ...db.ledgerPage,
+      create: async ({ data }: Row) => add(pages, { date: null, ...data }),
+      findUnique: async ({ where: w }: Row) => pages.filter((p) => p.id === w.id).map((p) => ({ ...p, lines: lines.filter((l) => l.pageId === p.id) }))[0] ?? null,
+      deleteMany: async ({ where: w }: Row) => {
+        const at = pages.findIndex((p) => p.id === w.id && p.byHand === w.byHand && !lines.some((l) => l.pageId === p.id));
+        return { count: at < 0 ? 0 : pages.splice(at, 1).length };
+      },
+    },
+    ledgerLine: { ...db.ledgerLine, create: async ({ data }: Row) => ({ ...add(lines, { status: 'draft', plate: null, phone: null, bike: null, work: null, cash: null, transfer: null, ...data }) }) },
   };
   const drive = { download: vi.fn(async (d: string): Promise<Buffer | null> => (d === 'gone' ? null : Buffer.from('img'))) };
-  return { service: new ReviewService(db as unknown as PrismaService, drive as unknown as Drive), pages, lines, bills, customers, vehicles, logs, drive };
+  return { service: new ReviewService(db as unknown as PrismaService, drive as unknown as Drive), pages, lines, bills, customers, vehicles, logs, drive, photos, typing: () => Object.assign(db, typing) };
 }
 const owner = { userId: 7, store: undefined };
 const input = (o: Partial<LineInput> = {}): LineInput => ({ plate: '10001', phone: '0900000001', bike: 'Vision', work: 'Nhớt', cash: 180_000, transfer: null, billId: null, ...o });
@@ -119,6 +138,102 @@ describe('approving a line', () => {
     await expect(t.service.confirmMany([1, 4], owner)).rejects.toThrow('Không tìm thấy');
     expect(await t.service.confirmMany([1], owner)).toEqual({ count: 1 });
     expect(t.lines[0].status).toBe('confirmed');
+  });
+});
+
+describe('typing a page by hand', () => {
+  const start = async () => {
+    const t = setup();
+    t.typing();
+    return { ...t, id: (await t.service.typePage(21, owner)).id };
+  };
+  it('opens one page for the photo, however often it is asked for', async () => {
+    const t = await start();
+    expect(t.pages.at(-1)).toMatchObject({ id: t.id, branchId: 1, photoId: 21, byHand: true, date: null });
+    expect(t.photos[0].kind).toBe('so_thu');
+    expect(await t.service.typePage(21, owner)).toEqual({ id: t.id });
+    expect(t.pages).toHaveLength(3);
+  });
+  it('not from a hóa đơn, a photo taken away, or one of another store', async () => {
+    const t = await start();
+    await expect(t.service.typePage(22, owner)).rejects.toThrow('là hóa đơn');
+    await expect(t.service.typePage(23, owner)).rejects.toThrow('Không có ảnh');
+    await expect(t.service.typePage(21, { userId: 8, store: 2 })).rejects.toThrow('Không có ảnh');
+    await expect(t.service.addLine(t.id, 1, input(), { userId: 8, store: 2 })).rejects.toThrow('Không tìm thấy');
+    await expect(t.service.untype(t.id, { userId: 8, store: 2 })).rejects.toThrow('Không tìm thấy');
+  });
+  it('a line counts at once, with customer, hóa đơn and log; the same checks as approving', async () => {
+    const t = await start();
+    const before = t.lines.length;
+    await expect(t.service.addLine(t.id, 1, input(), owner)).rejects.toThrow('chọn ngày');
+    await t.service.setDate(t.id, new Date('2026-12-23'), owner);
+    await expect(t.service.addLine(t.id, 1, input({ cash: null }), owner)).rejects.toThrow('chưa có số tiền');
+    await expect(t.service.addLine(t.id, 1, input({ phone: '123' }), owner)).rejects.toThrow('số điện thoại');
+    expect([t.lines.length, t.logs, t.customers]).toEqual([before, [], []]); // nothing half saved
+    const { id } = await t.service.addLine(t.id, 1, input({ billId: 11 }), owner);
+    expect(t.lines.at(-1)).toMatchObject({ id, pageId: t.id, rowNo: 1, status: 'confirmed', cash: 180_000, isBill: false, reasons: [], customerId: t.customers[0].id });
+    expect(t.bills[0]).toMatchObject({ lineId: id, status: 'confirmed' });
+    expect(t.logs.at(-1)).toMatchObject({ lineId: id, userId: 7, action: 'confirm', changes: { cash: [null, 180_000], plate: [null, '10001'] } });
+  });
+  it('the same line sent twice is one line, and a page the software read takes none', async () => {
+    const t = await start();
+    await t.service.setDate(t.id, new Date('2026-12-23'), owner);
+    await t.service.addLine(t.id, 1, input(), owner);
+    await expect(t.service.addLine(t.id, 1, input(), owner)).rejects.toMatchObject({ status: 409 });
+    await t.service.addLine(t.id, 2, input(), owner); // the same customer twice on one day does happen
+    expect(t.lines.filter((l) => l.pageId === t.id).map((l) => l.rowNo)).toEqual([1, 2]);
+    await expect(t.service.addLine(1, 4, input(), owner)).rejects.toThrow('do phần mềm đọc');
+    expect(() => parseRowNo({ rowNo: '1' })).toThrow();
+    expect(parseRowNo({ rowNo: 3 })).toBe(3);
+  });
+  it('goes back to the software only while nothing was typed', async () => {
+    const t = await start();
+    await t.service.untype(t.id, owner);
+    expect(t.pages).toHaveLength(2);
+    const { id } = await t.service.typePage(21, owner);
+    await t.service.setDate(id, new Date('2026-12-23'), owner);
+    await t.service.addLine(id, 1, input(), owner);
+    await expect(t.service.untype(id, owner)).rejects.toThrow('đã có dòng');
+    await expect(t.service.untype(1, owner)).rejects.toThrow('do phần mềm đọc');
+  });
+});
+
+describe('a page sent twice', () => {
+  /** Line 1 counts on page 1, with hóa đơn 11; line 5 is the same customer with another amount, on page 3 of that day. */
+  const both = async () => {
+    const t = setup();
+    await t.service.confirm(1, input({ billId: 11 }), owner);
+    t.pages.push({ id: 3, branchId: 1, date: new Date('2026-12-20') });
+    t.lines.push({ ...t.lines[0], id: 5, pageId: 3, cash: 280_000, status: 'draft', reasons: ['changed'], customerId: null, vehicleId: null, confirmedAt: null });
+    return t;
+  };
+  it('Dùng số mới: the old line goes in the same step, the hóa đơn moves along, both are logged', async () => {
+    const t = await both();
+    await t.service.confirm(5, input({ cash: 280_000, replaces: 1 }), owner);
+    expect(t.lines[0]).toMatchObject({ status: 'removed', customerId: null, confirmedAt: null });
+    expect(t.lines.at(-1)).toMatchObject({ status: 'confirmed', cash: 280_000, customerId: t.customers[0].id });
+    expect(t.lines.at(-1)).not.toHaveProperty('replaces');
+    expect([t.customers.length, t.vehicles.length]).toEqual([1, 1]);
+    expect(t.bills[0]).toMatchObject({ lineId: 5, status: 'confirmed' });
+    expect(t.logs.filter((l) => l.lineId === 1).at(-1)).toMatchObject({ action: 'remove', changes: { replacedBy: 5 } });
+  });
+  it('nothing changes when the new line cannot be approved, or the old one is not that page any more', async () => {
+    const t = await both();
+    await expect(t.service.confirm(5, input({ cash: null, replaces: 1 }), owner)).rejects.toThrow('chưa có số tiền');
+    for (const replaces of [4, 5, 99]) await expect(t.service.confirm(5, input({ replaces }), owner)).rejects.toThrow('Dòng cũ');
+    t.lines[0].status = 'removed';
+    await expect(t.service.confirm(5, input({ replaces: 1 }), owner)).rejects.toThrow('Dòng cũ');
+    expect(t.lines.at(-1)!.status).toBe('draft');
+  });
+  it('Bỏ cả trang: all or none, only waiting lines of one page of the own store', async () => {
+    const t = setup();
+    await expect(t.service.removeMany([1, 4], owner)).rejects.toThrow('Không tìm thấy');
+    await expect(t.service.removeMany([1], { userId: 8, store: 2 })).rejects.toThrow('Không tìm thấy');
+    await t.service.removeMany([1, 2], owner);
+    expect(t.lines.slice(0, 3).map((l) => l.status)).toEqual(['removed', 'removed', 'draft']);
+    expect(t.bills[1]).toMatchObject({ lineId: null, status: 'draft' });
+    await expect(t.service.removeMany([2, 3], owner)).rejects.toThrow('đã được xử lý');
+    expect(t.lines[2].status).toBe('draft');
   });
 });
 
@@ -186,7 +301,7 @@ it('only real pictures are shown', async () => {
 
 describe('what the page may send', () => {
   it('a line', () => {
-    expect(parseLine({ plate: ' 284.13 ', phone: '0900 000 001', bike: '', work: ' Nhớt ', cash: 0, transfer: 5000 })).toEqual({ plate: '28413', phone: '0900000001', bike: null, work: 'Nhớt', cash: null, transfer: 5000, billId: null });
+    expect(parseLine({ plate: ' 284.13 ', phone: '0900 000 001', bike: '', work: ' Nhớt ', cash: 0, transfer: 5000 })).toEqual({ plate: '28413', phone: '0900000001', bike: null, work: 'Nhớt', cash: null, transfer: 5000, billId: null, replaces: null });
     for (const b of [{ cash: '5' }, { cash: -1 }, { cash: 1.5 }, { cash: 500_000_001 }, { work: 5 }, { work: 'x'.repeat(301) }, { billId: 0 }]) expect(() => parseLine(b)).toThrow();
   });
   it('ids and a day', () => {
@@ -261,4 +376,17 @@ it('a line asked about because of its phone shows the known one; a completely di
   };
   const page = await new ReviewService(db as unknown as PrismaService, {} as Drive).page(1);
   expect(page.lines.map((l) => [l.near, l.reasons])).toEqual([[{ phone: '0900000007', bike: 'Vision' }, ['page_date', 'other_phone']], [null, ['page_date']], [null, ['page_date']]]);
+});
+
+it('a line with another amount than on the page sent before shows that amount; a line left out there does not get in the way', async () => {
+  const line = (id: number, o: Row) => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: [], customerId: null, bill: null, ...o });
+  // The customer paid twice on the first page: 100 and 180. The second photo says 100 and 280.
+  const lines = [line(1, { status: 'removed', reasons: ['already'] }), line(2, { cash: 280_000, reasons: ['changed'] })];
+  const db = {
+    ledgerPage: { findFirst: async () => ({ id: 1, branchId: 1, branch: { code: 'CN01', name: '' }, photoId: 5, date: new Date('2026-12-20'), photo: { uploadedAt: new Date() }, lines }) },
+    ledgerLine: { findMany: async () => [line(11, { status: 'confirmed' }), line(12, { status: 'confirmed', cash: 180_000 })] },
+    repairBill: { findMany: async () => [] },
+  };
+  const page = await new ReviewService(db as unknown as PrismaService, {} as Drive).page(1);
+  expect(page.lines.map((l) => l.before)).toEqual([null, { id: 12, amount: 180_000 }]);
 });

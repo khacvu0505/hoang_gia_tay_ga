@@ -9,7 +9,7 @@ export const MAX_TIMES = 3;
 
 export type Settings = { enabled: boolean; times: string[] };
 /** Start and end of the day; only what the page shows before the owner chooses. */
-export const DEFAULTS: Settings = { enabled: false, times: ['08:30', '18:00'] };
+export const DEFAULTS: Settings = { enabled: false, times: ['09:00', '18:00'] };
 
 export const vnDay = (now: number) => new Date(now + VN).toISOString().slice(0, 10);
 

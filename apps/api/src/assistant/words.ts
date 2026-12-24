@@ -27,3 +27,6 @@ export const day = (d: string) => `${WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDa
 export const range = (from: string, to: string) => (from === to ? day(from) : `${dmy(from)}–${dmy(to)}`);
 
 export const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** "Nồi Tay Ga · 900 Tỉnh Lộ 10" → "900 Tỉnh Lộ 10" */
+export const address = (name: string) => name.split(' · ').at(-1)!;

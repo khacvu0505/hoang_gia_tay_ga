@@ -3,7 +3,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { BillReading, PageReading } from './check.js';
 import { type Drive, DriveError } from './drive.js';
 import { dayOf, LedgerService } from './ledger.service.js';
-import { costUsd, MODEL, Reader, ReaderAgain, ReaderStop, SORT_MODEL, sortedKind, type Reading } from './reader.js';
+import { costUsd, MODEL, Reader, ReaderAgain, ReaderBusy, ReaderStop, SORT_MODEL, sortedKind, type Reading } from './reader.js';
 import { ReadingService } from './reading.service.js';
 
 const NOW = new Date();
@@ -33,6 +33,7 @@ function fakeDb() {
         }),
       updateMany: async ({ where, data }: Row) => t.photo.filter((p) => p.id === where.id && p.kind === where.kind && !p.skipped).forEach((p) => Object.assign(p, data)),
     },
+    photoFile: { findUnique: async ({ where }: Row) => t.photo.find((p) => p.id === where.photoId)?.file ?? null },
     photoRead: {
       create: async ({ data }: Row) => add('read', data),
       groupBy: async () => [{ model: MODEL, _sum: { tokensIn: t.read.reduce((s, r) => s + r.tokensIn, 0), tokensOut: t.read.reduce((s, r) => s + r.tokensOut, 0) } }],
@@ -92,8 +93,10 @@ function setup(answers: Record<string, Reading | Error>) {
     },
   };
   const service = new ReadingService(db, drive as unknown as Drive, reader as unknown as Reader, new LedgerService(db));
+  service.pause = async () => {};
   return { service, t, photo, asked, drive };
 }
+const sorted = (type: string, soThu: boolean, table: boolean): Reading => ({ payload: { type, printed_so_thu: soThu, printed_item_table: table }, error: null, tokensIn: 430, tokensOut: 60 });
 const lines = (t: Record<string, Row[]>) => t.line.map((l) => [l.rowNo, l.status, l.reasons.join()]);
 
 afterEach(() => vi.unstubAllEnvs());
@@ -197,18 +200,89 @@ describe('reading', () => {
     expect(await service.status()).toMatchObject({ problem: 'Khóa sai', read: 0, failed: 0 });
   });
 
+  it('what was lost is asked once more in the same run; a wrong key is not', async () => {
+    for (const [error, times] of [[new ReaderAgain('sự cố'), 2], [new ReaderBusy('quá nhiều'), 2], [new ReaderStop('khóa sai'), 1]] as const) {
+      const answers: Record<string, Reading | Error> = { b: error };
+      const { service, t, photo, asked } = setup(answers);
+      const pause = vi.fn(async () => {});
+      service.pause = pause;
+      photo('hoa_don', 'b');
+      await service.start();
+      expect([asked.length, pause.mock.calls.length, service.state().problem]).toEqual([times, times - 1, error.message]);
+      service.pause = async () => void (answers.b = ok(BILL)); // back again during the wait
+      await service.start();
+      if (times === 2) expect([service.state().problem, t.bill.length]).toEqual([null, 1]);
+    }
+  });
+
   it('an outage is tried again later; a photo that cannot be read is given up after 3 times', async () => {
     const { service, t, photo, asked, drive } = setup({ away: new ReaderAgain('x'), bad: { payload: null, error: 'mờ', tokensIn: 1, tokensOut: 1 } });
     photo('hoa_don', 'away');
     photo('hoa_don', 'bad');
     photo('hoa_don', 'gone');
     for (let i = 0; i < 5; i++) await service.start();
-    expect([asked.filter((a) => a === 'away').length, asked.filter((a) => a === 'bad').length]).toEqual([5, 3]);
+    expect([asked.filter((a) => a === 'away').length, asked.filter((a) => a === 'bad').length]).toEqual([10, 3]); // each time once more
+    expect(service.state().problem).toBe('x'); // said, also for one photo
     expect(t.read.filter((r) => r.error === 'Ảnh không còn trên Drive.')).toHaveLength(3);
     expect(await service.status()).toMatchObject({ read: 0, failed: 2 });
     drive.download = async () => Promise.reject(new DriveError('mất mạng'));
     await service.start();
     expect(t.read).toHaveLength(6);
+  });
+
+  it('a page typed by hand: its photo is not read, a later hóa đơn is joined, and another photo of the same page only waits', async () => {
+    const { service, t, photo, asked } = setup({ p: ok(PAGE), b: ok(BILL) });
+    photo('so_thu', 'p'); // the same paper, sent before the typed one
+    const mine = photo('so_thu', 'typed');
+    // The second line is not typed yet; a wrong one was taken away again.
+    const at = { pageId: 500, isBill: false, reasons: [], bike: null, work: null, reviewed: true };
+    t.page.push({ id: 500, photoId: mine.id, branchId: 1, byHand: true, date: new Date(DAY) });
+    t.line.push({ id: 501, rowNo: 1, plate: '10002', phone: '0900000002', cash: null, transfer: 1_400_000, status: 'removed', ...at }, { id: 502, rowNo: 2, plate: '10002', phone: '0900000002', cash: null, transfer: 1_400_000, status: 'confirmed', ...at });
+    const typed = structuredClone(t.line);
+    photo('hoa_don', 'b');
+    await service.start();
+    expect([...asked].sort()).toEqual(['b', 'p', 'p']);
+    expect(t.line.slice(0, 2)).toEqual(typed);
+    expect(t.bill).toMatchObject([{ lineId: 502, status: 'confirmed' }]);
+    expect(lines(t).slice(2)).toEqual([[1, 'draft', 'new_line'], [2, 'removed', 'already']]);
+    expect(await service.status()).toMatchObject({ read: 3, failed: 0 });
+  });
+
+  it('the same page again: left out by itself, nobody is asked; it comes back to wait when the first one is taken away', async () => {
+    const { service, t, photo } = setup({ p: ok({ ...PAGE, lines: [small, { ...big, is_bill: false }] }), again: ok({ ...PAGE, lines: [small, { ...big, is_bill: false }] }), next: ok({ ...PAGE, date: null, lines: [{ ...small, plate: '55555', phone: '0900000005' }] }) });
+    photo('so_thu', 'p');
+    await service.start();
+    photo('so_thu', 'again');
+    await service.start();
+    expect(lines(t)).toEqual([[1, 'confirmed', ''], [2, 'confirmed', ''], [1, 'removed', 'already'], [2, 'removed', 'already']]);
+    expect([t.customer.length, t.line[2].customerId, t.line[2].confirmedAt]).toEqual([2, undefined, undefined]);
+    Object.assign(t.line[0], { status: 'removed', reviewed: true }); // by a person
+    photo('so_thu', 'next');
+    await service.start();
+    expect(lines(t).slice(0, 4)).toEqual([[1, 'removed', ''], [2, 'confirmed', ''], [1, 'draft', 'new_line'], [2, 'removed', 'already']]);
+  });
+
+  it('an answer that comes in while the page is being typed is not used', async () => {
+    const { service, t, photo } = setup({ p: ok(PAGE), other: ok({ ...PAGE, date: '2020-01-01' }) });
+    const p = photo('so_thu', 'p');
+    t.page.push({ id: 500, photoId: p.id, branchId: 1, byHand: true, date: null });
+    for (let i = 0; i < 2; i++) t.read.push({ id: 600 + i, photoId: p.id, kind: 'so_thu', payload: PAGE, error: null, tokensIn: 0, tokensOut: 0 });
+    photo('so_thu', 'other'); // makes the branch be worked out again
+    await service.start();
+    expect(t.line.filter((l) => l.pageId === 500)).toEqual([]);
+    expect(t.line.length).toBeGreaterThan(0);
+  });
+
+  it('Drive away: photos uploaded by hand are read all the same, and the page says why the others wait', async () => {
+    const { service, t, photo, asked, drive } = setup({ 'sort:mine': sorted('so_thu', true, false), mine: ok(PAGE) });
+    drive.download = vi.fn(async () => Promise.reject(new DriveError('Không kết nối được với Google Drive.')));
+    for (let i = 0; i < 40; i++) photo(null, `d${i}`); // older, so they come first
+    Object.assign(photo(null, null as unknown as string), { file: { data: Buffer.from('mine') } });
+    await service.start();
+    expect(asked).toEqual(['sort:mine', 'mine', 'mine']);
+    expect(t.page).toHaveLength(1);
+    expect(service.state().problem).toBe('Không kết nối được với Google Drive.');
+    expect(vi.mocked(drive.download).mock.calls.length).toBeLessThan(20); // two tries, and neither goes on asking for all 40
   });
 
   it('a page whose second reading fails goes on with one, as Drafts', async () => {
@@ -219,7 +293,6 @@ describe('reading', () => {
     expect(lines(t)).toEqual([[1, 'draft', 'readings_differ'], [2, 'draft', 'no_bill']]);
   });
 
-  const sorted = (type: string, soThu: boolean, table: boolean): Reading => ({ payload: { type, printed_so_thu: soThu, printed_item_table: table }, error: null, tokensIn: 430, tokensOut: 60 });
   it('one mixed folder: each photo is sorted once, then read as the paper it is', async () => {
     const { service, t, photo, asked } = setup({ 'sort:p': sorted('so_thu', true, false), 'sort:b': sorted('hoa_don', false, true), p: ok(PAGE), b: ok(BILL) });
     photo(null, 'p');

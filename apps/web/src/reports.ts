@@ -1,4 +1,4 @@
-// Thông báo: when and to whom the attendance message is sent. The API sends it; the page only sets it up.
+// Thông báo: when and to whom the daily message is sent. The API sends it; the page only sets it up.
 import dayjs from 'dayjs';
 import { api } from './api';
 
@@ -19,7 +19,7 @@ export const removeReceiver = (id: number) => api(`/reports/receivers/${id}`, { 
 export const sendTest = () => api<SendResult>('/reports/test', { method: 'POST' });
 
 /** The hour a new line starts with: start of the day, end of the day, then noon. */
-export const nextTime = (times: string[]) => ['08:30', '18:00', '12:00', '20:00'].find((t) => !times.includes(t))!;
+export const nextTime = (times: string[]) => ['09:00', '18:00', '12:00', '20:00'].find((t) => !times.includes(t))!;
 
 /** "08:30", "08:30 và 18:00", "08:30, 12:00 và 18:00" */
 export const listTimes = (times: string[]) => times.join(', ').replace(/, ([^,]*)$/, ' và $1');

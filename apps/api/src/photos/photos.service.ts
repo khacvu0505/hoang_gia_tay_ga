@@ -1,7 +1,8 @@
 // Finds new photos in every branch's Drive folder and notes them down. Reading what is on them is a later step.
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, type PhotoKind } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { awayNow, history, HISTORY_DAYS, type Problem } from './scans.js';
 import { Drive, DriveError, type DriveFile } from './drive.js';
 
 /** Every run looks this far back, so a late photo or a night without the app is not lost. */
@@ -22,7 +23,9 @@ export function parseFolder(body: unknown): string | null {
   return id;
 }
 
-export type ScanResult = { added: number; problems: { branch: string; file: string | null; why: string }[] };
+export type ScanResult = { folders: number; added: number; problems: Problem[] };
+const RETRY_PLANNED = 2 * 60_000;
+const RETRY_BUTTON = 5_000; // someone is waiting for the answer
 
 /** "Sổ thu", "so_thu", "SO THU" are all "sothu", because people type folder names in their own way. */
 export const folderKey = (name: string) =>
@@ -32,14 +35,43 @@ const kindOf = (d: DriveFile) => KINDS.find((k) => k.key === folderKey(d.name))?
 
 @Injectable()
 export class PhotosService {
+  private readonly log = new Logger('Photos');
   constructor(
     private readonly prisma: PrismaService,
     private readonly drive: Drive,
   ) {}
 
-  private running: Promise<ScanResult> | null = null;
-  /** Kept in memory only: after a restart the page shows it again from the next run. */
-  private last: (ScanResult & { at: Date }) | null = null;
+  private running: Promise<ScanResult & { id: number }> | null = null;
+  private wake: (() => void) | null = null;
+  /** Before the second try. Replaced in tests. */
+  pause = (ms: number) =>
+    new Promise<void>((done) => {
+      const timer = setTimeout(done, ms).unref();
+      this.wake = () => (clearTimeout(timer), done());
+    });
+
+  /** For the warning on Tổng quan and Duyệt sổ thu: photos that do not come in by themselves. One store, or all. Does not ask Drive. */
+  async health(store?: number) {
+    return awayNow(await this.prisma.photoScan.findMany({ orderBy: { startedAt: 'desc' }, take: 60 }), store);
+  }
+
+  /** Did anyone, the clock or a person, look for photos since then? */
+  async ranSince(at: Date): Promise<boolean> {
+    return (await this.prisma.photoScan.count({ where: { startedAt: { gte: at } } })) > 0;
+  }
+
+  private async history(now = Date.now()) {
+    const [rows, first] = await Promise.all([
+      this.prisma.photoScan.findMany({ where: { startedAt: { gte: new Date(now - HISTORY_DAYS * 86_400_000) } }, orderBy: { startedAt: 'desc' }, take: 200 }),
+      this.prisma.photoScan.findFirst({ orderBy: { startedAt: 'asc' }, select: { startedAt: true } }),
+    ]);
+    return history(rows, first?.startedAt ?? null, now);
+  }
+
+  /** Reading goes on after the scan; why it stopped belongs to the same line of the history. */
+  async noteReading(scanId: number, problem: string | null): Promise<void> {
+    if (problem) await this.prisma.photoScan.update({ where: { id: scanId }, data: { readProblem: problem } }).catch((e: Error) => this.log.error(e.message));
+  }
 
   async overview() {
     const branches = await this.prisma.branch.findMany({
@@ -57,7 +89,7 @@ export class PhotosService {
       configured: this.drive.configured,
       account,
       problem,
-      last: this.last,
+      scans: await this.history(),
       branches: branches.map((b) => ({ id: b.id, code: b.code, name: b.name, folderId: b.photoFolder?.driveId ?? null, photos: b._count.photos, lastAt: b.photos[0]?.uploadedAt ?? null })),
     };
   }
@@ -86,19 +118,33 @@ export class PhotosService {
     return { branchId };
   }
 
-  /** The button and the clock may ask at the same moment: both get the one run. */
-  run(): Promise<ScanResult> {
-    this.running ??= this.scan()
-      .then((r) => ((this.last = { ...r, at: new Date() }), r))
-      .finally(() => (this.running = null));
+  /** `plan`: the planned time it runs for, null = the button. Both at the same moment get the one run; the button also ends the wait before its second try. */
+  run(plan: string | null = null): Promise<ScanResult & { id: number }> {
+    if (this.running && plan === null) this.wake?.();
+    this.running ??= this.scanAndNote(plan).finally(() => (this.running = null));
     return this.running;
   }
 
+  private async scanAndNote(plan: string | null) {
+    const startedAt = new Date();
+    let result = await this.scan(startedAt);
+    const away = result.problems.flatMap((p) => p.away ?? []);
+    if (away.length) {
+      // Often it is only a moment without network. Once more, only for the branches that failed; then a person sees why.
+      await this.pause(plan ? RETRY_PLANNED : RETRY_BUTTON);
+      const again = await this.scan(new Date(), away);
+      result = { folders: result.folders, added: result.added + again.added, problems: [...result.problems.filter((p) => p.away === undefined), ...again.problems] };
+    }
+    const { id } = await this.prisma.photoScan.create({ data: { plan, startedAt, tries: away.length ? 2 : 1, ...result }, select: { id: true } });
+    return { id, ...result };
+  }
+
   /** Safe to run again at any time: a photo already noted is skipped. One branch failing does not stop the others. */
-  async scan(now = new Date()): Promise<ScanResult> {
-    const result: ScanResult = { added: 0, problems: [] };
+  async scan(now = new Date(), only?: number[]): Promise<ScanResult> {
+    const result: ScanResult = { folders: 0, added: 0, problems: [] };
     const since = new Date(now.getTime() - LOOK_BACK_DAYS * 86_400_000);
-    const folders = await this.prisma.photoFolder.findMany({ include: { branch: true }, orderBy: { branchId: 'asc' } });
+    const folders = await this.prisma.photoFolder.findMany({ where: only && { branchId: { in: only } }, include: { branch: true }, orderBy: { branchId: 'asc' } });
+    result.folders = folders.length;
     for (const f of folders) {
       const note = (file: string | null, why: string) => void result.problems.push({ branch: f.branch.code, file, why });
       try {
@@ -110,7 +156,7 @@ export class PhotosService {
         }
       } catch (e) {
         if (!(e instanceof DriveError)) throw e;
-        note(null, e.message);
+        result.problems.push({ branch: f.branch.code, file: null, why: e.message, away: f.branchId });
       }
     }
     return result;
@@ -129,11 +175,13 @@ export class PhotosService {
     });
     const ids = new Set(known.map((k) => k.driveId));
     const pictures = new Set(known.map((k) => k.sha256));
+    // Uploaded by hand while Drive did not work: fine that it comes now, nobody has to look at it.
+    const byHand = new Set(known.filter((k) => k.driveId === null).map((k) => k.sha256));
     // Oldest first: of two equal pictures the first one sent is kept.
     const fresh = photos
       .sort((a, b) => a.createdTime.localeCompare(b.createdTime))
       .filter((x) => {
-        if (ids.has(x.id)) return false;
+        if (ids.has(x.id) || byHand.has(x.sha256Checksum!)) return false;
         if (pictures.has(x.sha256Checksum!)) {
           note(x.name, 'Ảnh này đã gửi rồi.');
           return false;

@@ -2,7 +2,8 @@
 import { type Ai, Conversation, type Message, rules, type Used } from './ai.js';
 import type { Chart } from './chart.js';
 import { strangeNumbers } from './check.js';
-import { address, type Facts } from './facts.js';
+import type { Facts } from './facts.js';
+import { address } from './words.js';
 
 /** Pages the numbers come from, by function. */
 const PAGE: Record<string, string[]> = { sales: ['sales'], attendance: ['attendance'], often_late: ['attendance'], missing_data: ['sales', 'attendance'] };

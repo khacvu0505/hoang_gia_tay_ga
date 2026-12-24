@@ -10,6 +10,7 @@ import { STATUS_COLOR } from '../charts/palette';
 import { buildAttention, loadAttendanceDay, type Attention, type AttendanceDay, type Meta } from '../dashboard/attendanceDay';
 import { dayStory, dayTotals } from '../dashboard/DayPanel';
 import { AttendanceNoteLine, AttentionList, greeting } from '../dashboard/parts';
+import { PhotoTrouble } from '../ledger/PhotoTrouble';
 import { Loading, Page, PageHead, TickBar } from '../look/Look';
 import { useCountUp } from '../look/motion';
 import { useCompare } from '../sales/compare';
@@ -78,6 +79,7 @@ export function OverviewPage() {
       <PageHead title={greeting()}>
         Hôm nay {weekday(vnToday()).replace('Thứ', 'thứ')}, {fmt(vnToday())}. <AttendanceNoteLine lastDate={meta?.lastDate} />
       </PageHead>
+      <PhotoTrouble onOpen={() => go('ledger', 'upload=1')} />
       {failed}
 
       {view && sales.lastDate ? (

@@ -1,5 +1,5 @@
 // Attendance demo slice — see plans/2026-12-19-attendance-demo-slice.md
-// Layers: raw (copy of source, never edited) → core (master + clean data) → mart (daily summary for reports)
+// Layers: raw (copy of source, never edited) → core (master + clean data) → mart (daily summary for reports); ops = the log for the developer
 
 generator client {
   provider = "prisma-client"
@@ -8,7 +8,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["raw", "core", "mart"]
+  schemas  = ["raw", "core", "mart", "ops"]
 }
 
 // ---------- raw ----------
@@ -70,27 +70,58 @@ enum PhotoKind {
   @@schema("raw")
 }
 
-// A photo of a sổ thu page or a hóa đơn, as found on Google Drive. The picture itself stays on Drive for now (R2 comes later).
+// A photo of a sổ thu page or a hóa đơn, found on Google Drive (the picture itself stays there) or uploaded by hand (then it is in PhotoFile).
 // See plans/2026-12-22-ledger-photos-to-customers.md
 model Photo {
   id         Int       @id @default(autoincrement())
   branchId   Int       @map("branch_id")
   kind       PhotoKind? // null = not sorted yet, or the app was not sure and a person has to say
   skipped    Boolean   @default(false) // a person said it is neither paper
-  driveId    String    @unique @map("drive_id")
+  driveId    String?   @unique @map("drive_id") // null = uploaded by hand
   filename   String
   mimeType   String    @map("mime_type")
   sha256     String    @unique // the same picture sent twice is kept once
-  uploadedAt DateTime  @map("uploaded_at") @db.Timestamptz // when it reached Drive, not the day written on the paper
+  uploadedAt DateTime  @map("uploaded_at") @db.Timestamptz // when it reached Drive or us, not the day written on the paper
   foundAt    DateTime  @default(now()) @map("found_at") @db.Timestamptz
 
   branch Branch      @relation(fields: [branchId], references: [id])
   reads  PhotoRead[]
   page   LedgerPage?
   bill   RepairBill?
+  file   PhotoFile?
 
   @@index([branchId, uploadedAt])
   @@map("photo")
+  @@schema("raw")
+}
+
+// A picture uploaded by hand, for when Drive does not work. It wins over the one on Drive.
+model PhotoFile {
+  photoId    Int      @id @map("photo_id")
+  data       Bytes
+  uploadedBy Int?     @map("uploaded_by") // no relation: the photo stays when an account goes
+  uploadedAt DateTime @default(now()) @map("uploaded_at") @db.Timestamptz
+
+  photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@map("photo_file")
+  @@schema("raw")
+}
+
+// One look for photos on Drive: the history on Kết nối phần mềm.
+model PhotoScan {
+  id          Int      @id @default(autoincrement())
+  plan        String? // "00:30": the planned time it ran for; null = someone pressed the button
+  startedAt   DateTime @map("started_at") @db.Timestamptz
+  finishedAt  DateTime @default(now()) @map("finished_at") @db.Timestamptz
+  tries       Int // 2 = some branch failed and was tried again
+  folders     Int // branches looked at
+  added       Int
+  problems    Json // [{ branch, file, why, away? }], what was left after the last try
+  readProblem String?  @map("read_problem") // why reading the photos stopped after this scan
+
+  @@index([startedAt])
+  @@map("photo_scan")
   @@schema("raw")
 }
 
@@ -375,6 +406,7 @@ model LedgerPage {
   writtenTransfer Int?      @map("written_transfer")
   writtenIncome   Int?      @map("written_income")
   writtenExpense  Int?      @map("written_expense")
+  byHand          Boolean   @default(false) @map("by_hand") // typed by a person from the photo: the photo is not read any more
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   branch Branch       @relation(fields: [branchId], references: [id])
@@ -613,4 +645,28 @@ model AssistantUse {
   @@index([askedAt])
   @@map("assistant_use")
   @@schema("raw")
+}
+
+// ---------- ops ----------
+
+/// Nhật ký hệ thống: what went wrong and who changed what. Kept 90 days. No passwords, no request bodies, phones masked.
+model LogEntry {
+  id     Int      @id @default(autoincrement())
+  at     DateTime @default(now()) @db.Timestamptz
+  kind   String // "error" (a request) | "browser" (a page crashed) | "job" (the clocks) | "slow" | "action"
+  code   String? // "HG-7K2F", the same for the same problem; null for an action
+  userId Int?     @map("user_id") // no relation: the log stays when an account goes
+  who    String? // login name at that time
+  page   String? // the web page that was open
+  route  String // "PUT /catalog/staff/:id", or the name of the job
+  path   String? // "/catalog/staff/12", never the search text
+  status Int?
+  ms     Int?
+  text   String
+  detail Json? // { stack: string[], agent? } or { changes: [{ what, from, to }] }
+
+  @@index([at])
+  @@index([code, at])
+  @@map("log")
+  @@schema("ops")
 }

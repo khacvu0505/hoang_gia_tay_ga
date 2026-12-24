@@ -9,9 +9,12 @@ import { Reader } from './reader.js';
 import { ReadingService } from './reading.service.js';
 import { ReviewController } from './review.controller.js';
 import { ReviewService } from './review.service.js';
+import { PhotoUploadController } from './upload.controller.js';
+import { PhotoUploadService } from './upload.service.js';
 
 @Module({
-  controllers: [PhotosController, ReviewController],
-  providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService, KindService, ReviewService],
+  controllers: [PhotosController, PhotoUploadController, ReviewController],
+  providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService, KindService, ReviewService, PhotoUploadService],
+  exports: [PhotosService, ReadingService],
 })
 export class PhotosModule {}

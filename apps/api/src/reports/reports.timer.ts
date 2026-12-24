@@ -1,5 +1,6 @@
 // The clock behind Thông báo. It lives in the API, so messages go out only while the API runs.
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, Optional, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { LogService } from '../log/log.service.js';
 import { ReportsService } from './reports.service.js';
 
 @Injectable()
@@ -7,7 +8,10 @@ export class ReportsTimer implements OnApplicationBootstrap, OnApplicationShutdo
   private readonly log = new Logger('ReportsTimer');
   private timer?: NodeJS.Timeout;
   private busy = false;
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    @Optional() private readonly logs?: LogService,
+  ) {}
 
   onApplicationBootstrap() {
     this.timer = setInterval(() => void this.run(), 30_000);
@@ -24,6 +28,7 @@ export class ReportsTimer implements OnApplicationBootstrap, OnApplicationShutdo
       await this.reports.tick();
     } catch (e) {
       this.log.error((e as Error).message);
+      this.logs?.problem('job', e, { route: 'Gửi Zalo' });
     } finally {
       this.busy = false;
     }

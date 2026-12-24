@@ -1,6 +1,6 @@
 # Thông báo: the owner sets how and when, the server sends by itself
 
-Status: **built 2026-12-22, tested with a fake Zalo and faked browser answers. Migration
+Status: **the message text was replaced 24/12, see `2026-12-24-morning-message.md`.** **built 2026-12-22, tested with a fake Zalo and faked browser answers. Migration
 `20261222120000_reports` run by the user the same day. Nothing was sent to the real Zalo yet: needs a bot token.** The user's answer to this plan: 1, 2 or 3 sends a day as the owner likes, usually two (start and
 end of the shift), choose the hours and the platform. So: up to 3 hours, shown first as 08:30 and 18:00 (guesses); platform = Zalo, Email greyed "Sắp có". A first version (the page shows the message + "Chép tin") was built the
 same day, but the user meant something else: "setup cách gửi, thời gian gửi … msg này thì không cần show ở đây, sẽ làm flow chạy tự động

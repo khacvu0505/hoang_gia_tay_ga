@@ -75,7 +75,7 @@ Bấm **Xem chấm công** trong khối Đi làm (hoặc **Chấm công** trên 
 | **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Số, câu tóm tắt, bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Bấm dòng **CN03** → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng; bấm vào một ngày trên đó cũng mở ngày ấy." |
 | **Trễ và vắng** | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng). Bấm **Tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
 
-> Nói: "Sáng 08:30 anh/chị sẽ nhận đúng phần **Cần chú ý** này qua Zalo; bấm link sẽ mở trang Tổng quan."
+> Nói: "Mỗi sáng anh/chị sẽ nhận qua Zalo tên người đi trễ, người vắng của sáng đó; bấm link sẽ mở trang Tổng quan."
 
 **Hỏi:**
 - Anh/chị (và ai nữa) sẽ xem trang này? Chủ tịch, quản lý chi nhánh, nhân sự — mỗi người cần thấy gì?
@@ -199,36 +199,38 @@ Chỉ có khi máy demo đã chạy `pnpm --filter api db:migrate`, có `OPENAI_
 
 ---
 
-## 7. Báo cáo 08:30 / 20:30 (2 phút)
+## 7. Tin Zalo mỗi ngày (2 phút)
 
-**Không bắt buộc:** trang này đã ẩn khỏi menu từ 23/12, chờ khách nói cần báo cáo nào. Muốn cho xem thì gõ địa chỉ `#/notifications`.
+Mở **Thiết lập → Thông báo**: bật/tắt, chọn 1–3 giờ gửi mỗi ngày, thêm người nhận bằng mã 6 số. Nếu đã nối bot: bấm **Gửi thử ngay** cho khách thấy tin tới điện thoại. Chưa nối thì nói rõ là chưa gửi thật.
 
-Trang **Thông báo**: bật/tắt, chọn 1–3 giờ gửi mỗi ngày, gửi qua Zalo, thêm người nhận bằng mã 6 số. Nếu đã nối bot: bấm **Gửi thử ngay** cho khách thấy tin tới điện thoại. Chưa nối thì nói rõ là chưa gửi thật. Tin hiện tại là bản ngắn, sáng và chiều cùng một mẫu; hai mẫu dài hơn dưới đây để hỏi ý (số liệu ngày 21/12, sau khi tải file ở bước 3):
+**Lưu ý:** tin chỉ nói về **chấm công của hôm nay**. Dữ liệu mẫu dừng ở ngày 20 hoặc 21/12, nên bấm Gửi thử ngày khác sẽ ra "Chưa có chấm công hôm nay". Mẫu dưới đây là tin app viết ra cho ngày 20/12 (dữ liệu mẫu), phần so với tháng trước để trống vì chỉ có số sau khi nạp sổ thu mẫu các tháng trước:
 
-**Tin 08:30 — tình hình đầu ngày**
 ```
-[Hoàng Gia] Chấm công sáng 21/12 (dữ liệu mẫu)
-• Có mặt: 147/152 · Đi trễ: 20 · Vắng: 5
-• Trễ nhiều nhất: NV128 Hoàng Hữu Quân (CN18) và NV146 Đặng Quốc Trung (CN21) – trễ 40 phút;
-  NV047 Đỗ Thị Lan (CN06) – 37 phút; và 17 người khác
-• Cần chú ý (trễ ≥ 3 lần trong 7 ngày): NV110 (CN15), NV151 (CN22) – 4 lần;
-  NV019 (CN03), NV150 (CN22), NV050 (CN07), NV022 (CN03), NV035 (CN05), NV124 (CN18) – 3 lần
-• Chi nhánh chưa gửi dữ liệu: không có (22/22)
-Xem chi tiết: <link trang Tổng quan>
-```
+[Hoàng Gia] Sáng 20/12
+Có mặt 146/152 · Trễ 10 · Vắng 6
 
-**Tin 20:30 — tổng kết cuối ngày**
-```
-[Hoàng Gia] Tổng kết chấm công 21/12 (dữ liệu mẫu)
-• Có mặt 147/152 · Trễ 20 · Vắng 5 · Về sớm 5 · Thiếu giờ ra 1
-• Về sớm: CN09, CN12, CN14, CN15, CN18 (mỗi nơi 1 người)
-• Dòng chấm công cần xử lý: 175
+ĐI TRỄ (10)
+• Đỗ Thanh Yến (CN 222 Bình Long): vào 07:58, trễ 29 phút
+• Bùi Hữu Mai (CN 187 Nguyễn Chí Thanh): vào 07:54, trễ 25 phút
+• … (đủ 10 người)
+
+VẮNG, CHƯA CHẤM CÔNG (6)
+• Huỳnh Gia Long (CN 26 Xô Viết Nghệ Tĩnh)
+• … (đủ 6 người)
+
+KINH DOANH 01–19/12
+Thu 5,38 tỷ
+Tăng/Giảm …% so với 01–19/11 (…)
+Giảm nhiều nhất: 3 chi nhánh
+
 Xem chi tiết: <link trang Tổng quan>
 ```
 
 **Hỏi:**
-- Nội dung, độ dài như vầy ổn không? Thiếu thông tin gì?
-- Gửi lúc **08:30** và **20:30**, hay 20:00 / 21:00? (Tài liệu 17/12 đề xuất **9h30** và **20h35**.) Ngày nghỉ có gửi không?
+- Máy chấm công có gửi được dữ liệu **trong buổi sáng, trước giờ gửi tin** không? Nếu cuối ngày mới có file thì tin sáng không có tên ai.
+- Nhân viên có **ngày nghỉ hoặc ca vào trễ hơn** không? App chưa biết lịch này nên sẽ ghi họ là vắng.
+- Gửi lúc **9:00** được chưa, có cần thêm tin cuối ngày không? Ngày nghỉ có gửi không?
+- Ai nhận tin? Người nhận thấy cả **doanh thu**.
 - Anh muốn **chủ yếu xem trang web** (tin nhắn chỉ để nhắc, có link), hay **chỉ cần tin nhắn**?
 - Gửi qua **Zalo OA**, nhóm Zalo, hay email? Ai nhận (chủ tịch, quản lý từng chi nhánh)?
 
@@ -259,7 +261,7 @@ Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, 
 | **Thêm khách hàng**: số `0900 199 999`, tên bất kỳ | Mở luôn trang khách, chưa có lần ghé nào | "Vẫn thêm tay được khi cần." |
 | Quay lại **Kinh doanh** | CN01 có **6 tr** (5.970.000 đ) và mất chữ "chưa có sổ" | "Duyệt xong là vào doanh thu. Hóa đơn không cộng thêm tiền, chỉ sổ thu mới tính." |
 
-Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵn) cho các bước Duyệt sổ thu và Khách hàng.
+Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, chọn ảnh bộ B từ máy (cần đã chạy migration 24/12). OpenAI không chạy: cũng ở đó, bấm **Gõ tay sổ thu** dưới ảnh, chọn ngày rồi gõ từng dòng. Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵn) cho các bước Duyệt sổ thu và Khách hàng.
 
 **Xem tiếp trang Kinh doanh (2 phút):**
 
@@ -270,7 +272,7 @@ Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵ
 | Khối đầu trang: doanh thu tháng (trên KPI **8,57 tỷ**), câu tóm tắt, **mỗi ngày cần** bao nhiêu, đường từng ngày | "Đường cam là đã thu. Nét đứt là mức cần đạt mỗi ngày còn lại để kịp KPI. Câu này máy tự viết theo quy tắc, không phải AI." Rê chuột (hoặc chạm) vào một ngày để xem số. |
 | Dòng ▲/▼ **so với cùng kỳ tháng trước** ngay dưới doanh thu tháng (Tổng quan cũng có; tháng trước là **số mẫu**) | "Từ đầu tháng đến hôm qua so với đúng những ngày đó của tháng trước: biết ngay đang tăng hay giảm, chênh bao nhiêu tiền." |
 | 3 thẻ: **Doanh thu hôm qua**, **Số lượt khách hôm qua** (một dòng sổ thu = một lượt), **Chi nhánh đang chậm** | "Doanh thu giảm mà lượt khách vẫn đều là do mỗi khách chi ít hơn; lượt cũng giảm là do ít khách. Ảnh sổ gửi cuối ngày nên app xem **ngày gần nhất đã xong**. Hôm qua được so với cùng thứ tuần trước, chỉ tính chi nhánh có đủ sổ cả hai ngày." |
-| Thẻ so sánh, tên đổi theo tab (mở sẵn **7 ngày gần nhất so với 7 ngày trước đó**): 3 ngày, 7 ngày, tháng, quý, năm (kỳ trước là **số mẫu**) | "Nhìn một chỗ là biết đang tăng hay giảm. App so **cùng số ngày**, và chỉ tính những ngày chi nhánh có sổ ở cả hai kỳ, nên thiếu một trang sổ không bị hiểu nhầm là bán giảm." Bấm **Tháng** hay **Năm** cho khách thấy hai cột cam (kỳ này) và xám (kỳ trước); bên phải là chi nhánh tăng, giảm nhiều nhất. |
+| Thẻ so sánh, tên đổi theo tab (mở sẵn **Tháng này so với cùng kỳ tháng trước**, ví dụ 01–22/12 so với 01–22/11): 3 ngày, 7 ngày, tháng, quý, năm (kỳ trước là **số mẫu**) | "Nhìn một chỗ là biết đang tăng hay giảm. App so **cùng số ngày**, và chỉ tính những ngày chi nhánh có sổ ở cả hai kỳ, nên thiếu một trang sổ không bị hiểu nhầm là bán giảm." Bấm **7 ngày** hay **Năm** cho khách thấy hai cột cam (kỳ này) và xám (kỳ trước); bên phải là chi nhánh tăng, giảm nhiều nhất. |
 | Nút lọc thương hiệu ở góc phải trên | "Bấm một thương hiệu là cả trang chỉ còn thương hiệu đó." |
 | Bảng 22 chi nhánh, 3 nhóm **Chậm nhiều**, **Hơi chậm**, **Kịp**; cột **Đạt KPI**, dòng trên bảng ghi hôm đó phải đạt bao nhiêu % | "Chậm nhất nằm trên cùng. Mức chậm hơn 10% để vào nhóm Chậm nhiều là em tạm đặt, anh/chị chốt." |
 | Cột **Còn thiếu**, **Cần mỗi ngày** | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu và mỗi ngày cần thu bao nhiêu**." |
@@ -288,7 +290,7 @@ Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵ
 - Các mã TT / FB / XQ / ĐN / GT trong sổ thu nghĩa là gì?
 - Chỉ tiêu KPI đặt theo **chi nhánh / tháng** hay theo nhân viên bán? Ai nhập chỉ tiêu?
 - Chậm hơn bao nhiêu % thì tính là chậm nhiều (đang tạm đặt 10%); có cần **nhóm hàng** (dịch vụ, phụ tùng, nhớt), **nhân viên bán**, **công nợ**, **trả hàng** không?
-- Doanh thu có đưa vào tin **08:30 / 20:30** không?
+- Tin Zalo có sẵn doanh thu tháng này so với cùng kỳ tháng trước: đúng ý chưa?
 - Tháng mới chưa đặt chỉ tiêu: dùng **số tháng trước** (hiện đang làm vậy) được không? Có cần khoá số sau khi duyệt không?
 
 ---
@@ -309,7 +311,7 @@ Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵ
 | 10 | Giờ về sớm; khác nhau theo chi nhánh? | |
 | 11 | Ca làm, bán thời gian, ngày lễ, nghỉ phép, Chủ nhật? | Mở cả tuần, chỉ nghỉ lễ/Tết (20/12). Còn hỏi: nhân viên có nghỉ luân phiên không? |
 | 12 | Quên chấm vào (chỉ có giờ ra) tính sao? | |
-| 13 | Nội dung tin 08:30 / 20:30 ổn không? Giờ gửi? | |
+| 13 | Nội dung tin Zalo ổn không? Giờ gửi? | |
 | 14 | Kênh gửi (Zalo OA / nhóm / email), ai nhận? | |
 | 15 | Sổ thu, hóa đơn: ai chụp, ai tải lên Drive, lúc mấy giờ? | Nguồn doanh thu = sổ thu, không dùng KiotViet (22/12). |
 | 16 | KPI kinh doanh: theo chi nhánh/tháng hay nhân viên? Ngưỡng màu? Nhóm hàng, công nợ? | |

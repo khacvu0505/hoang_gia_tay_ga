@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { App, Button, Col, Form, Input, InputNumber, type InputNumberProps, Row, Select, Space, Typography } from 'antd';
 import { foldSearch } from '../text';
-import { type Bill, billLabel, confirmLine, dong, fullDong, type Line, type LineBody, removeLine, reopenLine, saveBill } from './ledger';
+import { addLine, type Bill, billLabel, confirmLine, dong, fullDong, type Line, type LineBody, removeLine, reopenLine, saveBill } from './ledger';
 import { BillPhoto } from './Photo';
 
 type Values = Omit<LineBody, 'cash' | 'transfer'> & { cash: number | null; transfer: number | null };
@@ -24,8 +24,8 @@ function MoneyInput({ value = null, onChange, ...rest }: Omit<InputNumberProps<n
   return <InputNumber<number> {...money} {...rest} value={value} onChange={onChange} onBlur={() => fullDong(value) !== value && onChange?.(fullDong(value))} />;
 }
 
-/** `reload` shows new data but keeps this line open, with what was typed. */
-export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; freeBills: Bill[]; onDone: () => Promise<void>; reload: () => Promise<void> }) {
+/** `reload` shows new data but keeps this line open, with what was typed. `newOn`: the page this line is typed for; it is not saved yet. */
+export function LineEditor({ line, freeBills, newOn, onDone, reload }: { line: Line; freeBills: Bill[]; newOn?: number; onDone: () => Promise<void>; reload: () => Promise<void> }) {
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<Values>();
   const [busy, setBusy] = useState(false);
@@ -59,10 +59,8 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
   const save = (v: Values) => {
     const clean = (s: string | null) => s?.trim() || null;
     const amount = (n: number | null) => fullDong(n) || null; // Enter approves without leaving the box
-    return run(
-      () => confirmLine(line.id, { plate: clean(v.plate), phone: clean(v.phone), bike: clean(v.bike), work: clean(v.work), cash: amount(v.cash), transfer: amount(v.transfer), billId: v.billId ?? null }),
-      `Đã duyệt dòng ${line.rowNo}.`,
-    );
+    const body = { plate: clean(v.plate), phone: clean(v.phone), bike: clean(v.bike), work: clean(v.work), cash: amount(v.cash), transfer: amount(v.transfer), billId: v.billId ?? null };
+    return newOn === undefined ? run(() => confirmLine(line.id, { ...body, replaces: line.before?.id }), line.before ? 'Đã dùng số mới, bỏ số cũ.' : `Đã duyệt dòng ${line.rowNo}.`) : run(() => addLine(newOn, { ...body, rowNo: line.rowNo }), `Đã lưu dòng ${line.rowNo}.`);
   };
   const digits = (s: unknown) => (typeof s === 'string' ? s.replace(/[\s.-]/g, '') : '');
 
@@ -78,7 +76,8 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
       <Row gutter={12}>
         <Col xs={12} sm={8}>
           <Form.Item name="plate" label="Biển số" rules={[{ validator: async (_, v) => { if (digits(v) && !/^\d{4,5}$/.test(digits(v))) throw new Error('4 hoặc 5 số cuối'); } }]}>
-            <Input inputMode="numeric" maxLength={12} />
+            {/* From the second new line on: straight to typing. Not on the first, or a phone hides the photo behind its keyboard. */}
+            <Input inputMode="numeric" maxLength={12} autoFocus={newOn !== undefined && line.rowNo > 1} />
           </Form.Item>
         </Col>
         <Col xs={12} sm={8}>
@@ -117,9 +116,10 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
       {bill && <BillView key={bill.id} bill={bill} onSaved={reload} />}
       <Space wrap style={{ marginTop: 4 }}>
         <Button type="primary" htmlType="submit" loading={busy}>
-          Duyệt dòng này
+          {line.before ? 'Dùng số mới' : newOn === undefined ? 'Duyệt dòng này' : `Lưu dòng ${line.rowNo}`}
         </Button>
-        <Button
+        {line.before && <Button onClick={() => void run(() => removeLine(line.id), 'Đã giữ số cũ.')}>Giữ số cũ</Button>}
+        {newOn === undefined && !line.before && <Button
           danger
           onClick={() =>
             modal.confirm({
@@ -133,7 +133,7 @@ export function LineEditor({ line, freeBills, onDone, reload }: { line: Line; fr
           }
         >
           Bỏ dòng
-        </Button>
+        </Button>}
       </Space>
     </Form>
   );

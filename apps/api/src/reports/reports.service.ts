@@ -1,10 +1,12 @@
 import { createHash, randomInt } from 'node:crypto';
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { DashboardService } from '../dashboard/dashboard.service.js';
-import { ErrorsService } from '../errors/errors.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { LogService } from '../log/log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { morningText } from './morning.js';
+import type { DayRow } from '../sales/sales.sql.js';
+import { SalesService } from '../sales/sales.service.js';
+import { type MorningInput, morningText } from './morning.js';
 import { DEFAULTS, dueTimes, vnDay, type Settings } from './schedule.js';
 import { ZaloBot, type ZaloMessage } from './zalo.js';
 
@@ -22,8 +24,9 @@ export class ReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly dash: DashboardService,
-    private readonly errors: ErrorsService,
+    private readonly sales: SalesService,
     private readonly zalo: ZaloBot,
+    @Optional() private readonly logs?: LogService,
   ) {}
 
   /** Everything the page shows. Never the chat ids. */
@@ -70,7 +73,7 @@ export class ReportsService {
     this.code = null;
     const key = { channel: 'zalo' as const, address: msg.chatId };
     await this.prisma.reportReceiver.upsert({ where: { channel_address: key }, create: { ...key, name: msg.name }, update: { name: msg.name } });
-    await this.zalo.send(msg.chatId, 'Đã nối. Bạn sẽ nhận báo cáo chấm công Hoàng Gia ở đây.');
+    await this.zalo.send(msg.chatId, 'Đã nối. Bạn sẽ nhận báo cáo mỗi ngày của Hoàng Gia ở đây.');
     return true;
   }
 
@@ -96,9 +99,9 @@ export class ReportsService {
 
   /** "Gửi thử": now, to everyone on the list, also when nothing changed. */
   async test(now = Date.now()): Promise<SendResult> {
-    const text = await this.text();
-    if (text === null) throw new BadRequestException('Chưa có số liệu chấm công để gửi.');
-    const res = await this.sendAll(text);
+    const message = await this.compose(now);
+    if (!message) throw new BadRequestException('Chưa có số liệu để gửi.');
+    const res = await this.sendAll(message.text);
     await this.prisma.reportLog.create({ data: { day: new Date(vnDay(now)), time: null, ...res } });
     return res;
   }
@@ -107,10 +110,11 @@ export class ReportsService {
   async tick(now = Date.now()): Promise<void> {
     const s = await this.prisma.reportSetting.findUnique({ where: { id: 1 } });
     if (!s?.enabled) return;
-    for (const time of dueTimes(s.times, now, s.updatedAt.getTime())) await this.sendPlanned(new Date(vnDay(now)), time);
+    for (const time of dueTimes(s.times, now, s.updatedAt.getTime())) await this.sendPlanned(now, time);
   }
 
-  private async sendPlanned(day: Date, time: string) {
+  private async sendPlanned(now: number, time: string) {
+    const day = new Date(vnDay(now));
     let id: number;
     try {
       ({ id } = await this.prisma.reportLog.create({ data: { day, time, note: 'Đang gửi' }, select: { id: true } }));
@@ -120,20 +124,21 @@ export class ReportsService {
     }
     const finish = (data: Partial<SendResult> & { textHash?: string }) => this.prisma.reportLog.update({ where: { id }, data });
     try {
-      const text = await this.text();
-      if (text === null) {
-        await finish({ note: 'Chưa có số liệu chấm công' });
+      const message = await this.compose(now);
+      if (!message) {
+        await finish({ note: 'Chưa có số liệu' });
         return;
       }
-      const textHash = createHash('sha256').update(text).digest('hex');
+      const textHash = createHash('sha256').update(message.key).digest('hex');
       const before = await this.prisma.reportLog.findFirst({ where: { time: { not: null }, sent: { gt: 0 } }, select: { textHash: true }, orderBy: { id: 'desc' } });
       if (before?.textHash === textHash) {
         await finish({ note: 'Số liệu chưa có gì mới so với lần gửi trước' });
         return;
       }
-      await finish({ ...(await this.sendAll(text)), textHash });
+      await finish({ ...(await this.sendAll(message.text)), textHash });
     } catch (e) {
       this.log.error(`${time}: ${(e as Error).message}`);
+      this.logs?.problem('job', e, { route: 'Gửi Zalo' });
       await finish({ note: 'Hệ thống gặp lỗi khi gửi' });
     }
   }
@@ -151,13 +156,40 @@ export class ReportsService {
     return { sent: people.length - problems.length, total: people.length, note: problems.length ? problems.join('; ').slice(0, 500) : null };
   }
 
-  /** The message about the newest day with data; null when there is none yet. */
-  async text(): Promise<string | null> {
-    const meta = await this.dash.meta();
-    if (!meta) return null;
-    const date = meta.lastDate;
-    const weekAgo = new Date(Date.parse(date) - 6 * 86_400_000).toISOString().slice(0, 10);
-    const [[day], branches, late7, open] = await Promise.all([this.dash.days(date, date), this.dash.branchDay(date), this.dash.topLate(weekAgo, date, 50), this.errors.openCounts()]);
-    return morningText({ date, day, branches, late7, openErrors: open.attendance, link: process.env.WEB_URL?.trim() || undefined });
+  /** The message of this moment, and what tells it apart from the last one. null: the app has no numbers at all yet. */
+  async compose(now = Date.now()): Promise<{ text: string; key: string } | null> {
+    const today = vnDay(now);
+    const [[day], shops, people, all, sales] = await Promise.all([this.dash.days(today, today), this.dash.branchDay(today), this.dash.people(today), this.dash.branches(), this.sales.days(today)]);
+    if (!day && !sales.lastDate && !(await this.dash.meta())) return null;
+    const names = new Map(all.map((b) => [b.code, b.name]));
+    const nameOf = (code: string) => names.get(code) ?? code;
+    const person = (p: { name: string; branchCode: string }) => ({ name: p.name, branch: nameOf(p.branchCode) });
+    const text = morningText({
+      today,
+      morning: new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' }) < '12',
+      attendance: day
+        ? {
+            staffTotal: day.staffTotal,
+            present: day.present,
+            late: people.filter((p) => p.status === 'late').map((p) => ({ ...person(p), firstIn: p.firstIn, lateMin: p.lateMin })),
+            absent: people.filter((p) => p.status === 'absent').map(person),
+            notSent: shops.filter((b) => b.sourceStatus === 'missing' && b.staffTotal > 0).map((b) => b.name),
+          }
+        : null,
+      sales: sales.lastDate ? await this.monthOf(sales.lastDate, sales.days, all) : null,
+      link: process.env.WEB_URL?.trim() || undefined,
+    });
+    // The first line is only the day. Without punches of today it does not count as news, so a holiday is not reported every morning again.
+    const body = text.slice(text.indexOf('\n'));
+    return { text, key: day ? today + body : body };
+  }
+
+  /** The same comparison as "Tháng" on Kinh doanh, up to the newest day that is over. */
+  private async monthOf(lastDate: string, days: DayRow[], all: { code: string; name: string }[]): Promise<MorningInput['sales']> {
+    const month = (await this.sales.compare(lastDate)).find((p) => p.key === 'month')!;
+    // A page whose lines all still wait is not known yet, the same as no page.
+    const known = new Set(days.filter((r) => r.date === lastDate && (r.visits > 0 || r.waiting === 0)).map((r) => r.code));
+    const names = new Map(all.map((b) => [b.code, b.name]));
+    return { ...month, noPage: all.filter((b) => !known.has(b.code)).length, branches: month.branches.map((b) => ({ ...b, name: names.get(b.code) ?? b.code })) };
   }
 }

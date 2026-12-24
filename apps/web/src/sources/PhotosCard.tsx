@@ -3,18 +3,19 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Drawer, Grid, Input, Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { api } from '../api';
+import { go } from '../App';
 import { type PhotoKind, setPhotoKind } from '../ledger/ledger';
 import { BillPhoto } from '../ledger/Photo';
 import { ledgerChanged } from '../todo';
+import { ScanHistory, useScan } from './ScanHistory';
+import { type Scan, scanResult, scanTime } from './scans';
 
-type Problem = { branch: string; file: string | null; why: string };
-type Scan = { added: number; problems: Problem[] };
 type Branch = { id: number; code: string; name: string; folderId: string | null; photos: number; lastAt: string | null };
 type Unsure = { id: number; branch: string; filename: string; uploadedAt: string };
 type Reading =
   | { on: false }
   | { on: true; running: boolean; problem: string | null; photos: number; read: number; failed: number; unsure: Unsure[]; confirmed: number; draft: number; spentUsd: number; limitUsd: number };
-type Overview = { reading: Reading; configured: boolean; account: string | null; problem: string | null; last: (Scan & { at: string }) | null; branches: Branch[] };
+type Overview = { reading: Reading; configured: boolean; account: string | null; problem: string | null; scans: Scan[]; branches: Branch[] };
 
 const at = (d: string) => dayjs(d).format('HH:mm DD/MM/YYYY');
 
@@ -48,6 +49,8 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
     if (readSoFar) ledgerChanged();
   }, [readSoFar, running]);
 
+  const { busy, scan } = useScan(load);
+
   if (err) return card(null, `Không tải được: ${err}`);
   if (!data) return card(null, null);
   if (!data.configured) return card(<Tag>Chưa kết nối</Tag>, 'Sẽ đọc từ ảnh các chi nhánh gửi. Dòng đã duyệt được tính vào Kinh doanh.');
@@ -62,6 +65,19 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
           {data.problem ?? `${ready}/${data.branches.length} chi nhánh đã có thư mục, đã nhận ${photos} ảnh.`}
           <br />
           {readingText(data.reading)} Dòng đã duyệt được tính vào Kinh doanh. <a onClick={() => setOpen(true)}>Thư mục ảnh ›</a>
+          <br />
+          {data.scans[0] && (
+            <>
+              Lần quét gần nhất ({scanTime(data.scans[0])}): {scanResult(data.scans[0]).text}. <a onClick={() => setOpen(true)}>Lịch sử quét ›</a>
+              <br />
+            </>
+          )}
+          {ready > 0 && (
+            <Button size="small" loading={busy} style={{ margin: '6px 12px 6px 0' }} onClick={() => void scan()}>
+              Quét ngay
+            </Button>
+          )}
+          Ảnh không tự về? <a onClick={() => go('ledger', 'upload=1')}>Tải ảnh lên bằng tay ›</a>
         </>,
       )}
       <Drawer open={open} onClose={() => setOpen(false)} title="Thư mục ảnh trên Google Drive" size={wide ? 760 : '100%'} destroyOnHidden>
@@ -101,27 +117,6 @@ function ReadingStatus({ r }: { r: Extract<Reading, { on: true }> }) {
 }
 
 function Folders({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
-  const { message } = App.useApp();
-  const [scanning, setScanning] = useState(false);
-  const { last } = data;
-
-  async function scan() {
-    setScanning(true);
-    try {
-      const r = await api<Scan>('/photos/scan', { method: 'POST' });
-      // "Không có ảnh mới" next to a folder that could not be read would hide the real reason.
-      if (r.added) message.success(`Nhận thêm ${r.added} ảnh mới.`);
-      else if (r.problems.length === 1) message.warning(`${r.problems[0].branch}: ${r.problems[0].why}`);
-      else if (r.problems.length) message.warning(`Không nhận được ảnh mới, có ${r.problems.length} chỗ cần xem lại.`);
-      else message.success('Không có ảnh mới.');
-      await reload();
-    } catch (e) {
-      message.error((e as Error).message);
-    } finally {
-      setScanning(false);
-    }
-  }
-
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <div>
@@ -140,31 +135,7 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
       {data.problem && <Alert type="error" showIcon title={data.problem} />}
       {data.reading.on && <ReadingStatus r={data.reading} />}
       {data.reading.on && data.reading.unsure.length > 0 && <UnsurePhotos photos={data.reading.unsure} reload={reload} />}
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Typography.Text type="secondary">
-          Tự quét lúc 00:30 và 7:00 mỗi ngày. {last && `Lần gần nhất: ${at(last.at)}, thêm ${last.added} ảnh.`}
-        </Typography.Text>
-        <Button type="primary" loading={scanning} disabled={!data.branches.some((b) => b.folderId)} onClick={() => void scan()}>
-          Quét ngay
-        </Button>
-      </div>
-      {last && last.problems.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`${last.problems.length} chỗ cần xem lại`}
-          description={
-            <ul style={{ margin: 0, paddingInlineStart: 18, maxHeight: 200, overflowY: 'auto' }}>
-              {last.problems.map((p, i) => (
-                <li key={i} style={{ wordBreak: 'break-word' }}>
-                  <b>{p.branch}</b>
-                  {p.file && ` · ${p.file}`}: {p.why}
-                </li>
-              ))}
-            </ul>
-          }
-        />
-      )}
+      <ScanHistory scans={data.scans} ready={data.branches.some((b) => b.folderId)} reload={reload} />
       <Table<Branch>
         size="small"
         rowKey="id"

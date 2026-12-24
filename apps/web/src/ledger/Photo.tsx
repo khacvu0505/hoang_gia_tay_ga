@@ -10,7 +10,7 @@ export function PagePhoto({ photoId }: { photoId: number }) {
   const [turn, setTurn] = useState(0);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
-  if (failed) return <Typography.Text type="secondary">Không mở được ảnh. Ảnh có thể đã bị xoá trên Drive, hoặc phần mềm chưa nối Drive.</Typography.Text>;
+  if (failed) return <Typography.Text type="secondary">Không mở được ảnh. Ảnh có thể đã bị xoá trên Drive, hoặc phần mềm chưa nối được Drive.</Typography.Text>;
   const side = turn % 180 !== 0;
   const ratio = size ? (side ? size.h / size.w : size.w / size.h) : 4 / 3;
   return (

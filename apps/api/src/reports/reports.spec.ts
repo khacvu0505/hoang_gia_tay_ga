@@ -1,9 +1,9 @@
 // Settings, codes and sending with a fake database and a fake Zalo. Nothing leaves this machine.
 import type { DashboardService } from '../dashboard/dashboard.service.js';
-import type { ErrorsService } from '../errors/errors.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { ZaloWebhookController } from './reports.controller.js';
+import type { SalesService } from '../sales/sales.service.js';
 import { ReportsService } from './reports.service.js';
 import { dueTimes, parseSettings, vnDay } from './schedule.js';
 import { readMessage, ZaloBot } from './zalo.js';
@@ -32,7 +32,8 @@ function setup(o: { enabled?: boolean; people?: string[]; fail?: Record<string, 
   const logs: Log[] = [];
   const people = (o.people ?? ['An', 'Bình']).map((name, i) => ({ id: i + 1, name, address: `chat-${name}` }));
   const sent: [string, string][] = [];
-  const data = { late: 10 };
+  const asked: string[] = [];
+  const data = { today: true, late: 1, money: 100e6 };
   const prisma = {
     reportSetting: { findUnique: async () => ({ enabled: o.enabled ?? true, times: ['08:30', '18:00'], updatedAt: new Date(EARLIER) }) },
     reportReceiver: {
@@ -52,9 +53,17 @@ function setup(o: { enabled?: boolean; people?: string[]; fail?: Record<string, 
   };
   const dash = {
     meta: async () => ({ firstDate: '2026-12-07', lastDate: '2026-12-20' }),
-    days: async () => [{ staffTotal: 152, present: 146, late: data.late, absent: 6 }],
-    branchDay: async () => [{ code: 'CN01', name: 'A', staffTotal: 9, sourceStatus: 'received', closedPunchStaff: 0 }],
-    topLate: async () => [],
+    branches: async () => [{ id: 1, code: 'CN01', name: 'Nồi Tay Ga · 1 Lê Lợi' }, { id: 2, code: 'CN02', name: 'Nồi Tay Ga · 2 Lê Lợi' }],
+    days: async (from: string) => (asked.push(from), data.today ? [{ staffTotal: 152, present: 146, late: data.late, absent: 1 }] : []),
+    branchDay: async () => (data.today ? [{ name: 'Nồi Tay Ga · 1 Lê Lợi', staffTotal: 9, sourceStatus: 'received' }, { name: 'Nồi Tay Ga · 2 Lê Lợi', staffTotal: 4, sourceStatus: 'missing' }, { name: 'Trống', staffTotal: 0, sourceStatus: 'missing' }] : []),
+    people: async () =>
+      data.today
+        ? [...Array.from({ length: data.late }, (_, i) => ({ name: `Trễ ${i + 1}`, branchCode: 'CN01', status: 'late', firstIn: '07:50', lateMin: 20 })), { name: 'Long', branchCode: 'CN01', status: 'absent', firstIn: null, lateMin: 0 }, { name: 'Đúng Giờ', branchCode: 'CN01', status: 'on_time', firstIn: '07:10', lateMin: 0 }]
+        : [],
+  };
+  const sales = {
+    days: async () => ({ lastDate: '2026-12-21', days: [{ date: '2026-12-21', code: 'CN01', visits: 3, waiting: 0 }, { date: '2026-12-21', code: 'CN02', visits: 0, waiting: 5e6 }], earlier: [], waiting: { lines: 0, money: 0 } }),
+    compare: async () => ['days7', 'month'].map((key) => ({ key, from: '2026-12-01', to: '2026-12-21', beforeFrom: '2026-11-01', beforeTo: '2026-11-21', bars: [], branches: [{ code: 'CN01', total: key === 'month' ? data.money : 1, days: 21, now: data.money, before: 80e6, matched: 21, bars: [] }] })),
   };
   const zalo = {
     configured: o.configured ?? true,
@@ -62,8 +71,8 @@ function setup(o: { enabled?: boolean; people?: string[]; fail?: Record<string, 
     send: async (chat: string, text: string) => (o.fail?.[chat] ? o.fail[chat] : (sent.push([chat, text]), null)),
     nextMessage: async () => null,
   };
-  const service = new ReportsService(prisma as unknown as PrismaService, dash as unknown as DashboardService, { openCounts: async () => ({ attendance: 0 }) } as unknown as ErrorsService, zalo as unknown as ZaloBot);
-  return { service, logs, sent, people, data };
+  const service = new ReportsService(prisma as unknown as PrismaService, dash as unknown as DashboardService, sales as unknown as SalesService, zalo as unknown as ZaloBot);
+  return { service, logs, sent, people, data, asked };
 }
 
 describe('sending', () => {
@@ -80,7 +89,48 @@ describe('sending', () => {
     await service.tick(at('18:00'));
     expect(sent).toHaveLength(1);
     expect(logs[1]).toMatchObject({ time: '18:00', sent: 0, note: 'Số liệu chưa có gì mới so với lần gửi trước' });
-    data.late = 11;
+    data.late = 2;
+    await service.tick(at('08:30') + 86_400_000);
+    expect(sent).toHaveLength(2);
+  });
+  it('is about today in Vietnam, with the month next to the one before', async () => {
+    const { service, asked } = setup();
+    const { text } = (await service.compose(at('06:30')))!; // still the 21st in UTC
+    expect(asked).toEqual(['2026-12-22']);
+    expect(text).toBe(`[Hoàng Gia] Sáng 22/12
+Có mặt 146/152 · Trễ 1 · Vắng 1
+
+ĐI TRỄ (1)
+• Trễ 1 (CN 1 Lê Lợi): vào 07:50, trễ 20 phút
+
+VẮNG, CHƯA CHẤM CÔNG (1)
+• Long (CN 1 Lê Lợi)
+
+CHI NHÁNH CHƯA GỬI CHẤM CÔNG (1)
+• 2 Lê Lợi
+
+KINH DOANH 01–21/12
+Thu 100 tr
+Tăng 25,0% so với 01–21/11 (80 tr)
+1 chi nhánh chưa có sổ thu ngày 21/12`);
+    expect((await service.compose(at('11:59')))!.text).toContain('Sáng 22/12');
+    expect((await service.compose(at('12:00')))!.text).toContain('Ngày 22/12');
+  });
+  it('days without punches: said once, then quiet until there is something new', async () => {
+    const { service, sent, data } = setup({ people: ['An'] });
+    const day = (n: number) => at('08:30') + n * 86_400_000;
+    data.today = false;
+    await service.tick(day(0));
+    await service.tick(day(1));
+    expect(sent).toHaveLength(1);
+    expect(sent[0][1]).toContain('Chưa có chấm công hôm nay.');
+    data.money = 110e6;
+    await service.tick(day(2));
+    expect(sent).toHaveLength(2);
+  });
+  it('the same numbers on another day are news', async () => {
+    const { service, sent } = setup({ people: ['An'] });
+    await service.tick(at('08:30'));
     await service.tick(at('08:30') + 86_400_000);
     expect(sent).toHaveLength(2);
   });

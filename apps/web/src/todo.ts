@@ -1,6 +1,7 @@
 // How many answers about attendance rows wait for someone, shown next to "Nhập chấm công" in the menu.
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import type { Health } from './ledger/health';
 
 const EVENT = 'hg:todo';
 /** Call after anything that can add or settle waiting rows. */
@@ -23,6 +24,18 @@ export function useTodoCount(): number {
 const LEDGER_EVENT = 'hg:ledger';
 /** Call after a line of the sổ thu, or a hóa đơn, was settled. */
 export const ledgerChanged = () => window.dispatchEvent(new Event(LEDGER_EVENT));
+
+/** Do photos come in and get read by themselves? null = not known (yet): then nothing is said. */
+export function usePhotoHealth(): Health | null {
+  const [h, setH] = useState<Health | null>(null);
+  useEffect(() => {
+    const load = () => api<Health>('/ledger/health').then(setH, () => {});
+    void load();
+    window.addEventListener(LEDGER_EVENT, load);
+    return () => window.removeEventListener(LEDGER_EVENT, load);
+  }, []);
+  return h;
+}
 
 /** Lines waiting on Duyệt sổ thu. `any` = false: no photo was read yet, so the menu does not show the page. */
 export function useLedgerCount(): { todo: number; any: boolean } {

@@ -23,6 +23,7 @@ const SETTINGS: { key: PageKey; label: string }[] = [
   { key: 'rules', label: 'Quy tắc chấm công' },
   { key: 'closures', label: 'Lịch nghỉ chi nhánh' },
   { key: 'kpi-targets', label: 'Chỉ tiêu KPI' },
+  { key: 'notifications', label: 'Thông báo' },
 ];
 /** Duyệt sổ thu only once photos have been read; before that there is nothing to approve. */
 const daily = (c: Counts): Item[] => [

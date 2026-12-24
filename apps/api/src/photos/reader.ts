@@ -54,6 +54,8 @@ export function sortedKind(payload: object | null): PhotoKind | null {
 
 /** Nothing can be read until someone acts (wrong key, no credit): stop the whole run and do not blame the photo. */
 export class ReaderStop extends Error {}
+/** Too many calls, or no money left: OpenAI answers the same to both, so it is worth asking once more a little later. */
+export class ReaderBusy extends ReaderStop {}
 /** The provider is away for a moment: try the photo again at the next scan, it is not the photo's fault. */
 export class ReaderAgain extends Error {}
 export type Reading = { payload: object | null; error: string | null; tokensIn: number; tokensOut: number };
@@ -98,7 +100,7 @@ export class Reader {
       throw new ReaderAgain('Không nhận được trả lời từ OpenAI.');
     }
     if (res.status === 401 || res.status === 403) throw new ReaderStop('OpenAI không nhận khóa. Khóa sai hoặc không có quyền.');
-    if (res.status === 429) throw new ReaderStop('Tài khoản OpenAI hết tiền hoặc đang bị giới hạn lượt gọi.');
+    if (res.status === 429) throw new ReaderBusy('Tài khoản OpenAI hết tiền hoặc đang bị giới hạn lượt gọi.');
     if (res.status >= 500) throw new ReaderAgain('OpenAI đang gặp sự cố.');
     if (!res.ok) return failed(`OpenAI báo lỗi ${res.status}.`);
     const text = body.output?.flatMap((o) => o.content ?? []).find((c) => c.type === 'output_text')?.text;

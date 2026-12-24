@@ -9,7 +9,7 @@ import { compareBars, compareLines, movers, PERIOD_NAME, type PeriodKey, type us
 import { moneyColumn, type BranchMonth } from './sales';
 
 export function CompareBlock({ data, shops, onOpen, onPoint }: { data: ReturnType<typeof useCompare>; shops: BranchMonth[]; onOpen: (code: string) => void; onPoint: (code: string | null) => void }) {
-  const [key, setKey] = useState<PeriodKey>('days7');
+  const [key, setKey] = useState<PeriodKey>('month');
   const { periods, err } = data;
   const keep = new Set(shops.map((s) => s.code));
   const lines = periods ? compareLines(periods, keep) : [];

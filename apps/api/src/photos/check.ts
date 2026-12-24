@@ -29,7 +29,10 @@ export type BillReading = {
 export type Reason =
   | 'page_total' // the page does not add up: no amount on it can be trusted
   | 'page_date' // no date, or not a day this photo can be about
-  | 'page_twice' // looks like a page that was already sent
+  | 'page_twice' // the same lines as a page of another day
+  | 'already' // this line is on a page sent before: left out
+  | 'changed' // on a page sent before, with another amount
+  | 'new_line' // the page was sent before, without this line
   | 'no_plate'
   | 'no_phone'
   | 'bad_phone'
@@ -47,7 +50,8 @@ export type Reason =
   | 'other_phone' // a known plate with almost the same phone as before: probably one digit was misread
   | 'not_in_ledger'; // a hóa đơn that is not in the sổ thu
 
-export type Page = { photoId: number; uploadedAt: Date; first: PageReading; second: PageReading | null };
+/** `typed`: entered by a person, so its lines count already. `saved`: its page in the database and the lines that are on it now, corrected and without the removed ones. */
+export type Page = { photoId: number; uploadedAt: Date; first: PageReading; second: PageReading | null; typed?: boolean; saved?: { id: number; now: PageReading } };
 export type Bill = { photoId: number; reading: BillReading };
 export type CheckedLine = {
   pagePhotoId: number;
@@ -135,12 +139,26 @@ function dateFits(date: string | null, uploadedAt: Date): boolean {
 
 const sameEntry = (a: Line, b: Line) => a.amount > 0 && a.amount === b.amount && ((a.plate !== null && a.plate === b.plate) || (a.phone !== null && a.phone === b.phone));
 
-/** The same page photographed again is another file, so the content tells: same day, and the same income or half of the lines. */
-function isRepeat(p: PageReading, lines: Line[], earlier: { first: PageReading; lines: Line[] }): boolean {
-  if (p.date !== earlier.first.date) return false;
-  if (p.written_income_total !== null && p.written_income_total === earlier.first.written_income_total) return true;
-  const same = lines.filter((l) => earlier.lines.some((e) => sameEntry(l, e))).length;
-  return same > 0 && same * 2 >= lines.length;
+/** The same page photographed again is another file, so the content tells. A photo from noon has only a part of the evening's: half of the shorter one is enough. */
+function isRepeat(p: PageReading, lines: Line[], earlier: { first: PageReading; entries: Line[] }): boolean {
+  const same = lines.filter((l) => earlier.entries.some((e) => sameEntry(l, e))).length;
+  const half = same > 0 && same * 2 >= Math.min(lines.length, earlier.entries.length);
+  // Under another day it takes more: a customer may come back and pay the same.
+  if (p.date !== earlier.first.date) return half && same >= 3;
+  return half || (earlier.entries.length > 0 && p.written_income_total !== null && p.written_income_total === earlier.first.written_income_total);
+}
+
+/** Line by line against what is there already, one for one: the same, the same customer with another amount, or new. */
+function compare(lines: Line[], there: Line[]): Map<Line, 'already' | 'changed' | 'new_line'> {
+  const left = [...there];
+  const take = (match: (e: Line) => boolean) => {
+    const at = left.findIndex(match);
+    return at >= 0 && left.splice(at, 1).length > 0;
+  };
+  const out = new Map<Line, 'already' | 'changed' | 'new_line'>();
+  for (const l of lines) if (take((e) => sameEntry(l, e))) out.set(l, 'already');
+  for (const l of lines) if (!out.has(l)) out.set(l, take((e) => (l.plate !== null && l.plate === e.plate) || (l.phone !== null && l.phone === e.phone)) ? 'changed' : 'new_line');
+  return out;
 }
 
 /**
@@ -148,16 +166,23 @@ function isRepeat(p: PageReading, lines: Line[], earlier: { first: PageReading; 
  * `phonesOf`: phones already known for a plate, from confirmed customers.
  */
 export function check(pages: Page[], bills: Bill[], phonesOf: ReadonlyMap<string, readonly string[]> = new Map()): { lines: CheckedLine[]; bills: CheckedBill[] } {
-  const book: { photoId: number; first: PageReading; lines: Line[]; second: Map<number, Line>; why: Reason[]; repeat: boolean }[] = [];
-  // Oldest first: of two photos of one page, the first one sent counts.
-  for (const p of [...pages].sort((a, b) => a.uploadedAt.getTime() - b.uploadedAt.getTime() || a.photoId - b.photoId)) {
+  const book: { photoId: number; first: PageReading; lines: Line[]; entries: Line[]; second: Map<number, Line>; why: Reason[]; twice: boolean; against: ReturnType<typeof compare> }[] = [];
+  // What is in the books already comes first, in the order it got there; then the oldest photo.
+  const rank = (p: Page) => (p.typed ? 0 : p.saved ? 1 : 2);
+  for (const p of [...pages].sort((a, b) => rank(a) - rank(b) || (a.saved?.id ?? 0) - (b.saved?.id ?? 0) || a.uploadedAt.getTime() - b.uploadedAt.getTime() || a.photoId - b.photoId)) {
     const lines = linesOf(p.first);
-    const repeat = book.some((b) => !b.repeat && isRepeat(p.first, lines, b));
+    const repeats = book.filter((b) => isRepeat(p.first, lines, b));
+    const sameDay = repeats.filter((b) => b.first.date === p.first.date);
+    /** The same page under another day: one of the two days is wrong, only a person can say which. */
+    const twice = repeats.length > 0 && !sameDay.length;
+    const against: ReturnType<typeof compare> = sameDay.length ? compare(lines, sameDay.flatMap((b) => b.entries)) : new Map();
     const why: Reason[] = [];
-    if (!addsUp(p.first, lines)) why.push('page_total');
-    if (!dateFits(p.first.date, p.uploadedAt)) why.push('page_date');
-    if (repeat) why.push('page_twice');
-    book.push({ photoId: p.photoId, first: p.first, lines, second: new Map(p.second ? linesOf(p.second).map((l) => [l.rowNo, l]) : []), why, repeat });
+    // A typed page has no written totals, and a person chose its day.
+    if (!p.typed && !addsUp(p.first, lines)) why.push('page_total');
+    if (!p.typed && !dateFits(p.first.date, p.uploadedAt)) why.push('page_date');
+    if (twice) why.push('page_twice');
+    const entries = p.saved ? linesOf(p.saved.now) : twice ? [] : lines.filter((l) => against.get(l) !== 'already');
+    book.push({ photoId: p.photoId, first: p.first, lines, entries, second: new Map(p.second ? linesOf(p.second).map((l) => [l.rowNo, l]) : []), why, twice, against });
   }
 
   const papers = bills.map(({ photoId, reading: r }) => {
@@ -175,8 +200,8 @@ export function check(pages: Page[], bills: Bill[], phonesOf: ReadonlyMap<string
   const billOf = new Map<Line, Paper>();
   const doubled = new Set<Line>();
   const pairs = book
-    .filter((p) => !p.repeat)
-    .flatMap((p) => p.lines.flatMap((line) => papers.map((paper) => ({ line, paper, same: likeness(line, paper), day: paper.date === p.first.date ? 1 : 0 }))))
+    .filter((p) => !p.twice)
+    .flatMap((p) => p.lines.filter((l) => p.against.get(l) !== 'already').flatMap((line) => papers.map((paper) => ({ line, paper, same: likeness(line, paper), day: paper.date === p.first.date ? 1 : 0 }))))
     .filter((x) => x.same >= 2)
     .sort((a, b) => b.same - a.same || b.day - a.day);
   for (const { line, paper } of pairs) {
@@ -195,7 +220,12 @@ export function check(pages: Page[], bills: Bill[], phonesOf: ReadonlyMap<string
   const lines = book.flatMap((p) =>
     p.lines.map((l): CheckedLine => {
       const paper = billOf.get(l);
-      const reasons = [...p.why];
+      const seen = p.against.get(l);
+      if (seen === 'already') {
+        const { rowNo, plate, phone, bike, work, isBill, cash, transfer } = l;
+        return { pagePhotoId: p.photoId, rowNo, plate, phone, bike, work, isBill, cash, transfer, billPhotoId: null, reasons: ['already'] };
+      }
+      const reasons: Reason[] = seen ? [seen, ...p.why] : [...p.why];
       if (!l.plate) reasons.push('no_plate');
       if (!l.phone) reasons.push('no_phone');
       else if (!isPhone(l.phone)) reasons.push('bad_phone');

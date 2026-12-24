@@ -3,10 +3,11 @@
 import { Injectable } from '@nestjs/common';
 import { DashboardService } from '../dashboard/dashboard.service.js';
 import { ErrorsService } from '../errors/errors.service.js';
+import { addSides, changeOf, type Side } from '../sales/change.js';
 import { isDay, PERIODS, type PeriodKey } from '../sales/periods.js';
 import { SalesService, vnToday } from '../sales/sales.service.js';
 import { type Chart, list } from './chart.js';
-import { addDays, change, day, money, oneDecimal, percent, range } from './words.js';
+import { addDays, address, change, day, money, oneDecimal, percent, range } from './words.js';
 
 export const SALES_PERIODS = ['day', ...PERIODS] as const;
 type SalesPeriod = (typeof SALES_PERIODS)[number];
@@ -16,15 +17,10 @@ export type Fact = Record<string, unknown>;
 /** Takes the chart that belongs to an answer; it is kept apart from the facts, which go to the AI. */
 export type Draw = (chart: Chart) => void;
 
-/** Same rule as "So với kỳ trước" on the web (sales/compare.ts): less than half of the days in both periods = no percentage. */
-const ENOUGH = 0.5;
 const LATE_OFTEN = 3; // times in the period, as in "Cần chú ý"
 const MAX_PEOPLE = 10;
 /** The # tells a code from an amount, whatever the client's codes look like; the web puts the name in its place. */
 const mark = (code: string) => `#${code}`;
-
-/** "Nồi Tay Ga · 900 Tỉnh Lộ 10" → "900 Tỉnh Lộ 10" */
-export const address = (name: string) => name.split(' · ').at(-1)!;
 
 /** "tháng 12/2026": by its name, because the day asked about can be in an older month. */
 function periodName(period: PeriodKey, date: string): string {
@@ -33,10 +29,6 @@ function periodName(period: PeriodKey, date: string): string {
 }
 
 type Show = (chart: Chart | undefined) => void;
-type Side = { days: number; matched: number; total: number; now: number; before: number };
-const add = (list: Side[]): Side =>
-  list.reduce((a, b) => ({ days: a.days + b.days, matched: a.matched + b.matched, total: a.total + b.total, now: a.now + b.now, before: a.before + b.before }), { days: 0, matched: 0, total: 0, now: 0, before: 0 });
-const changeOf = (s: Side) => (s.days > 0 && s.matched >= s.days * ENOUGH && s.before > 0 ? s.now / s.before - 1 : null);
 
 @Injectable()
 export class Facts {
@@ -101,7 +93,7 @@ export class Facts {
     const when = period === 'day' ? day(date) : `${periodName(period, date)} (${range(p.from, p.to)})`;
     if (!mine.length) return { problem: `Không có sổ thu${only ? ` của ${only.code}` : ''} cho ${when}.` };
 
-    const all = add(mine.map((b) => sides.get(b.code)!));
+    const all = addSides(mine.map((b) => sides.get(b.code)!));
     const share = changeOf(all);
     // The rank is among all branches, also when the question is about one.
     const ranked = branches.filter((b) => sides.has(b.code)).sort((a, b) => sides.get(b.code)!.total - sides.get(a.code)!.total);

@@ -4,7 +4,7 @@ import { blocker, listTimes, nextTime, resultText, type Overview } from './repor
 const o: Overview = { enabled: true, times: ['08:30'], receivers: [{ id: 1, name: 'An', channel: 'zalo' }], last: null, zalo: { ready: true, botName: 'Bot', problem: null } };
 
 it('a new hour is never one that is already there', () => {
-  expect([nextTime([]), nextTime(['08:30']), nextTime(['08:30', '18:00'])]).toEqual(['08:30', '18:00', '12:00']);
+  expect([nextTime([]), nextTime(['09:00']), nextTime(['09:00', '18:00'])]).toEqual(['09:00', '18:00', '12:00']);
 });
 
 it('says what happened in plain words', () => {

@@ -14,9 +14,11 @@ const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ defa
 const SourcesPage = lazy(() => import('./pages/SourcesPage').then((m) => ({ default: m.SourcesPage })));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })));
+const LogPage = lazy(() => import('./pages/LogPage').then((m) => ({ default: m.LogPage })));
 const ClosuresPage = lazy(() => import('./pages/ClosuresPage').then((m) => ({ default: m.ClosuresPage })));
 import { useAssistantOn } from './assistant/assistant';
 import { MANAGER_PAGES, mayOpen, useMe } from './auth/auth';
+import { CrashGuard } from './log/CrashGuard';
 import { Loading } from './look/Look';
 import { IcAsk, IcMenu, IcSearch } from './shell/icons';
 import { Sidebar, TabBar } from './shell/Sidebar';
@@ -30,7 +32,7 @@ const AssistantDrawer = lazy(() => import('./assistant/AssistantDrawer').then((m
 const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications', 'log'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 const SIDER_KEY = 'hg.sider.folded';
@@ -43,7 +45,7 @@ function readHash(): PageKey {
 }
 export const go = (k: PageKey, query = '') => (window.location.hash = `/${k}${query ? `?${query}` : ''}`);
 
-const PAGE_LABELS: { key: PageKey; label: string }[] = [
+export const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'attendance', label: 'Chấm công' },
   { key: 'sales', label: 'Kinh doanh' },
@@ -56,6 +58,8 @@ const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'kpi-targets', label: 'Chỉ tiêu KPI' },
   { key: 'sources', label: 'Kết nối phần mềm' },
   { key: 'users', label: 'Người dùng' },
+  { key: 'notifications', label: 'Thông báo' },
+  { key: 'log', label: 'Nhật ký hệ thống' },
 ];
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -158,7 +162,8 @@ export function App() {
   return (
     <OpenStaffCtx.Provider value={setStaffId}>
       <div className={`hg-app${small ? ' folded' : ''}${!wide && menuOpen ? ' menu-open' : ''}`}>
-        <Sidebar page={page} role={me.role} counts={counts} folded={small} canFold={wide} foldKey={IS_MAC ? '⌘B' : 'Ctrl+B'} onFold={fold} onGo={open} onSearch={search} onAsk={canAsk ? askAi : undefined} />
+        {/* The log has no line of its own in the menu: it is a part of Kết nối phần mềm. */}
+        <Sidebar page={page === 'log' ? 'sources' : page} role={me.role} counts={counts} folded={small} canFold={wide} foldKey={IS_MAC ? '⌘B' : 'Ctrl+B'} onFold={fold} onGo={open} onSearch={search} onAsk={canAsk ? askAi : undefined} />
         <div className="hg-veil" onClick={() => setMenuOpen(false)} />
         <main className="hg-main">
           <div className="hg-topbar">
@@ -177,6 +182,7 @@ export function App() {
           </div>
           <div className="hg-sample">Dữ liệu mẫu — không phải số thật</div>
           <div className="hg-in">
+            <CrashGuard key={page}>
             <Suspense fallback={<Loading />}>
               {page === 'overview' && <OverviewPage />}
               {page === 'attendance' && <DashboardPage />}
@@ -191,7 +197,9 @@ export function App() {
               {page === 'closures' && <ClosuresPage />}
               {page === 'users' && <UsersPage />}
               {page === 'notifications' && <NotificationsPage />}
+              {page === 'log' && <LogPage />}
             </Suspense>
+            </CrashGuard>
           </div>
         </main>
         <TabBar page={page} role={me.role} counts={counts} onGo={open} />
