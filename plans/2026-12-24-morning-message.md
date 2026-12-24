@@ -47,7 +47,7 @@ Xem chi tiết: <link>
 3. "Vắng" at 9:00 means **no punch yet**. Somebody may still come, or have a day off: the app does not know days off. So the heading says "chưa chấm công".
 4. Everyone by name, latest first. Zalo allows 2,000 characters: when it gets too long, the rest is "và N người khác" with the link. (Most late + absent in one sample day: 21 people.)
 5. Shops by address, as the client calls them, not CN numbers.
-6. Sales: the same numbers as the tab "Tháng" (approved lines, same days, shops with a sổ thu on both sides). Fewer than half of the days matched → "chưa đủ sổ thu tháng trước để so".
+6. Sales: the same numbers as the tab "Tháng" (approved lines, same days, shops with a sổ thu on both sides). Fewer than half of the days matched, or nothing at all → only this month's revenue, no line about last month (user, 24/12; it said "Chưa đủ sổ thu tháng trước để so sánh" before).
    The dates always stand in the message, so a late approval shows up as an earlier end day.
 7. Taken out of the message: "trễ 3 lần trong 7 ngày" and the number of rows to settle. They stay on the web.
 8. Same message at every chosen hour, with the numbers of that moment. Unchanged since the last one → not sent, as today.
