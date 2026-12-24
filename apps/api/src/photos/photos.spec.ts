@@ -1,6 +1,6 @@
 // Finding photos with a fake database and a fake Drive. Nothing leaves this machine.
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Prisma } from '../generated/prisma/client.js';
@@ -245,7 +245,7 @@ describe('Drive', () => {
     const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
     writeFileSync(join(tmp, 'key.json'), JSON.stringify({ client_email: 'x@example.com', private_key: privateKey }));
   });
-  beforeEach(() => vi.stubEnv('GOOGLE_DRIVE_KEY_FILE', join(tmp, 'key.json')));
+  beforeEach(() => (vi.stubEnv('GOOGLE_DRIVE_KEY', ''), vi.stubEnv('GOOGLE_DRIVE_KEY_FILE', join(tmp, 'key.json'))));
   afterEach(() => (vi.unstubAllEnvs(), vi.unstubAllGlobals()));
   afterAll(() => rmSync(tmp, { recursive: true }));
   const google = (...pages: Response[]) => {
@@ -273,6 +273,16 @@ describe('Drive', () => {
   it('a shared folder without folders inside is fine', async () => {
     google(Response.json({ id: 'folder' }), Response.json({ files: [] }));
     await expect(new Drive().folders('folder')).resolves.toEqual([]);
+  });
+  it('a hosted server has the text of the key as a setting, no file', async () => {
+    vi.stubEnv('GOOGLE_DRIVE_KEY', readFileSync(join(tmp, 'key.json'), 'utf8'));
+    vi.stubEnv('GOOGLE_DRIVE_KEY_FILE', '');
+    google(Response.json({ id: 'folder' }), Response.json({ files: [] }));
+    expect(new Drive().configured).toBe(true);
+    expect(await new Drive().account()).toBe('x@example.com');
+    await expect(new Drive().folders('folder')).resolves.toEqual([]);
+    vi.stubEnv('GOOGLE_DRIVE_KEY', '{"client_email": cut off');
+    await expect(new Drive().folders('folder')).rejects.toThrow('Không đọc được file khóa');
   });
   it('refuses an id that could change the query, and a missing key', async () => {
     const urls = google();

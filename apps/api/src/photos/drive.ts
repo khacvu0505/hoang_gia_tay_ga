@@ -14,7 +14,7 @@ export class Drive {
   private token: { value: string; until: number } | null = null;
 
   get configured(): boolean {
-    return Boolean(process.env.GOOGLE_DRIVE_KEY_FILE?.trim());
+    return Boolean(process.env.GOOGLE_DRIVE_KEY?.trim() || process.env.GOOGLE_DRIVE_KEY_FILE?.trim());
   }
 
   /** The address to share a folder with. null = no usable key. */
@@ -105,7 +105,9 @@ export class Drive {
 
   private async key(): Promise<{ client_email: string; private_key: string }> {
     try {
-      const key = JSON.parse(await readFile(process.env.GOOGLE_DRIVE_KEY_FILE!.trim(), 'utf8')) as Record<string, unknown>;
+      // A hosted server has no place for a file: there the whole text of the file is the setting.
+      const text = process.env.GOOGLE_DRIVE_KEY?.trim() || (await readFile(process.env.GOOGLE_DRIVE_KEY_FILE!.trim(), 'utf8'));
+      const key = JSON.parse(text) as Record<string, unknown>;
       if (typeof key.client_email === 'string' && typeof key.private_key === 'string') return { client_email: key.client_email, private_key: key.private_key };
     } catch {
       // falls through: the raw error could show the path or part of the key

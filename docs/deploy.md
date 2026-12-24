@@ -31,7 +31,7 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
    | `PHOTO_READ_LIMIT_USD` | `0` (không đọc ảnh) |
    | `DEMO_LOGIN` | `admin`: khách mở link là vào thẳng, không cần đăng nhập. Muốn hiện trang đăng nhập thì mở `https://<link>/?dev=true`. **Chỉ dùng với dữ liệu mẫu** |
 
-   **Không đặt** `GOOGLE_DRIVE_KEY_FILE` và `ZALO_…`: bản này không lấy ảnh thật, không gửi tin.
+   **Không đặt** `GOOGLE_DRIVE_KEY` và `ZALO_…` khi link chỉ có dữ liệu mẫu. Hệ quả: Duyệt sổ thu, thư mục Drive và lịch sử quét **không hiện**. Muốn có: mục 3b.
 4. 🔴 Service `app` → **Settings**:
 
    | Mục | Giá trị |
@@ -67,6 +67,19 @@ Database ở đây tách riêng, không phải database trên máy bạn.
 4. 🔴 Tắt lại **Public Access** của Postgres, để ngoài mạng không ai gọi tới được.
 
 Gửi khách: link, tài khoản `admin` (chủ công ty) và `ketoan` (kế toán, thấy cả 22 chi nhánh), cùng mật khẩu vừa đặt. Đừng dùng `demo1234`.
+
+## 3b. Hoặc: chép nguyên dữ liệu ở máy bạn lên
+
+Dùng khi link phải giống hệt máy bạn, có cả ảnh từ Drive. Đây là **thông tin khách thật**, nên link phải có đăng nhập.
+
+1. 🔴 `app` → Variables: **xóa `DEMO_LOGIN`**; thêm `GOOGLE_DRIVE_KEY` (nguyên nội dung file khóa Google) và `PHOTO_READ_LIMIT_USD` = `2`. Bấm Deploy.
+   Chép khóa vào bộ nhớ tạm, không hiện ra màn hình: `tr -d '\n' < .dev-tools/drive-key.json | pbcopy`
+2. 🔴 Bật Public Access như mục 3, đặt ba biến `CLOUD_…` như mục 3.
+3. 🟢 `pnpm cloud:copy --dry-run`: so số liệu hai bên, không đổi gì.
+4. 🔴 `pnpm cloud:copy`: **xóa sạch database trên Railway**, chép dữ liệu máy này lên. Lỗi giữa chừng thì Railway giữ nguyên như cũ.
+5. 🔴 Tắt lại Public Access. Mọi người phải đăng nhập lại bằng mật khẩu `CLOUD_OWNER_PASSWORD`.
+
+Hai máy cùng quét một thư mục Drive: ảnh mới sẽ được đọc (và tính tiền) hai lần. Muốn tránh thì đặt `PHOTO_READ_LIMIT_USD=0` ở một bên.
 
 ## 4. Sau đó
 
