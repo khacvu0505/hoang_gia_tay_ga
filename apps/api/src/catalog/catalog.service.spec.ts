@@ -1,5 +1,5 @@
 // Fake Prisma: no database.
-import { BadRequestException, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { ErrorsService } from '../errors/errors.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { localDate, type SummaryService } from '../summary/summary.service.js';
@@ -145,18 +145,5 @@ describe('CatalogService', () => {
     const { service, log } = fake();
     expect(await service.addAlias({ kind: 'staff', code: '0012', targetId: 4 })).toMatchObject({ id: 50, retry: { fixed: 3 } });
     expect(log).toEqual([['alias.create', { data: { kind: 'staff', code: '0012', staffId: 4 }, select: { id: true } }], ['retry', 'staff', '0012']]);
-  });
-});
-
-describe('CatalogService for a trưởng cửa hàng (store 1)', () => {
-  it('new people and other codes only at their own store; nothing is written otherwise', async () => {
-    const away = fake({ staff: { branchId: 2, startDate: null, endDate: null } });
-    await expect(away.service.createStaff({ code: 'NV200', name: 'A', branchId: 2, startDate: null, endDate: null }, 1)).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(away.service.addAlias({ kind: 'staff', code: '12', targetId: 3 }, 1)).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(away.service.addAlias({ kind: 'branch', code: 'Q1', targetId: 2 }, 1)).rejects.toBeInstanceOf(ForbiddenException);
-    expect(away.log).toEqual([]);
-    const own = fake();
-    await own.service.addAlias({ kind: 'staff', code: '12', targetId: 3 }, 1);
-    expect(ops(own.log)).toEqual(['alias.create', 'retry']);
   });
 });

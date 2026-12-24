@@ -14,6 +14,7 @@ import { CompareBlock } from '../sales/CompareBlock';
 import { DayCards } from '../sales/DayCards';
 import { useDataMonthTargets } from '../sales/kpiTargets';
 import { MonthPanel } from '../sales/MonthPanel';
+import { NextStep } from '../sales/NextStep';
 import { branchMonth, money } from '../sales/sales';
 import { useSales } from '../sales/useSales';
 import { monthView, weekdayIn } from '../sales/view';
@@ -75,7 +76,7 @@ function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, onOpe
         <PageHead title="Kinh doanh" />
         <section className="hg-panel" style={{ padding: 32 }}>
           <Empty description={waiting.lines ? `Chưa có dòng sổ thu nào được duyệt. ${waiting.lines} dòng đang chờ.` : 'Chưa có sổ thu nào.'}>
-            <a onClick={() => go(waiting.lines ? 'ledger' : 'sources')}>{waiting.lines ? 'Duyệt sổ thu' : 'Kết nối thư mục ảnh'}</a>
+            <NextStep waiting={waiting.lines} />
           </Empty>
         </section>
       </Page>

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
-import { MANAGER_PAGES, mayOpen } from './auth';
+import { ACCOUNTANT_PAGES, mayOpen } from './auth';
 
-it('a store manager opens only the daily pages, the owner everything', () => {
-  expect(MANAGER_PAGES[0]).toBe('upload');
-  expect(['overview', 'sales', 'catalog', 'rules', 'users', 'notifications', 'sources', 'kpi-targets', 'closures'].some((p) => mayOpen('manager', p))).toBe(false);
-  expect(['upload', 'ledger', 'attendance'].every((p) => mayOpen('manager', p))).toBe(true);
+it('a kế toán opens the daily pages of every branch, not the settings of the system; the owner opens everything', () => {
+  expect(ACCOUNTANT_PAGES[0]).toBe('overview');
+  expect(['overview', 'attendance', 'sales', 'customers', 'upload', 'ledger', 'catalog', 'closures'].every((p) => mayOpen('accountant', p))).toBe(true);
+  expect(['users', 'sources', 'log', 'rules', 'kpi-targets', 'notifications'].some((p) => mayOpen('accountant', p))).toBe(false);
   expect(mayOpen('owner', 'users')).toBe(true);
 });

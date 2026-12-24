@@ -1,7 +1,7 @@
 // Kết nối phần mềm: types, API calls, and how one day of received data reads.
 import { api, apiUrl } from '../api';
 
-export type ReceivedDay = { date: string; received: number; missing: number; closed: number; companyClosed: boolean };
+export type ReceivedDay = { date: string; received: number; missing: number; /** Which ones, in order. */ missingCodes: string[]; closed: number; companyClosed: boolean };
 export type ApiKey = { id: number; name: string; lastChars: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 
 export const loadDays = () => api<ReceivedDay[]>('/sources/attendance/days');
@@ -32,7 +32,7 @@ export function dailyTask(days: ReceivedDay[], today: string): { done: boolean; 
   const partial = past.filter((d) => dayState(d, today).kind === 'partial');
   const lines = [
     ...(none.length ? [`Chưa có dữ liệu ngày ${none.map((d) => dm(d.date)).join(', ')}.`] : []),
-    ...partial.map((d) => `Ngày ${dm(d.date)} còn thiếu ${d.missing} chi nhánh.`),
+    ...partial.map((d) => `Ngày ${dm(d.date)} còn thiếu ${d.missing} chi nhánh: ${d.missingCodes.join(', ')}.`),
   ];
   return lines.length ? { done: false, lines } : { done: true, lines: ['Đã đủ dữ liệu đến hết hôm qua.'] };
 }

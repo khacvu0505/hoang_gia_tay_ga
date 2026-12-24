@@ -2,17 +2,17 @@
 import { createContext, useContext } from 'react';
 import { api } from '../api';
 
-export type Role = 'owner' | 'manager';
-export type Me = { id: number; name: string; login: string; role: Role; branch: { id: number; code: string; name: string } | null };
-export type User = { id: number; login: string; name: string; role: Role; locked: boolean; branch: Me['branch'] };
-export type UserBody = { name: string; role: Role; branchId: number | null };
+export type Role = 'owner' | 'accountant';
+export type Me = { id: number; name: string; login: string; role: Role };
+export type User = { id: number; login: string; name: string; role: Role; locked: boolean };
+export type UserBody = { name: string; role: Role };
 /** A password is shown once, right after it was made. */
 export type NewPassword = { id: number; login: string; password: string };
 
-export const ROLE_LABEL: Record<Role, string> = { owner: 'Chủ công ty', manager: 'Trưởng cửa hàng' };
-/** What a trưởng cửa hàng can open; the first one is where they start. The API checks this too. */
-export const MANAGER_PAGES: readonly string[] = ['upload', 'ledger', 'attendance'];
-export const mayOpen = (role: Role, page: string) => role === 'owner' || MANAGER_PAGES.includes(page);
+export const ROLE_LABEL: Record<Role, string> = { owner: 'Chủ công ty', accountant: 'Kế toán' };
+/** What a kế toán can open, for every branch; the first one is where they start. Menu, search and links all follow this list. The API checks it too. */
+export const ACCOUNTANT_PAGES: readonly string[] = ['overview', 'attendance', 'sales', 'customers', 'upload', 'ledger', 'catalog', 'closures'];
+export const mayOpen = (role: Role, page: string) => role === 'owner' || ACCOUNTANT_PAGES.includes(page);
 
 export const loadMe = () => api<Me>('/auth/me');
 export const login = (json: { login: string; password: string }) => api<Me>('/auth/login', { method: 'POST', json });

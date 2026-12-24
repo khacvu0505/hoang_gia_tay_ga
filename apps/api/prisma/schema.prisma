@@ -22,7 +22,7 @@ model UploadFile {
   kind       UploadKind   @default(attendance)
   method     UploadMethod @default(file)
   uploadedBy Int?         @map("uploaded_by")
-  // Set when a trưởng cửa hàng sent it: the file, and its problem rows, belong to that store. null = the whole company.
+  // Not used any more: set on files a trưởng cửa hàng sent for one store (that role is gone since 24/12). null = the whole company.
   branchId   Int?         @map("branch_id")
 
   rows    AttendanceRow[]
@@ -238,10 +238,10 @@ model CodeAlias {
   @@schema("core")
 }
 
-/// owner = chủ công ty (everything); manager = trưởng cửa hàng (their own store only).
+/// owner = chủ công ty (everything); accountant = kế toán (the daily work of every branch, not the settings of the system).
 enum UserRole {
   owner
-  manager
+  accountant
 
   @@schema("core")
 }
@@ -251,7 +251,7 @@ model AppUser {
   login        String    @unique // lower case
   name         String
   role         UserRole
-  branchId     Int?      @map("branch_id") // set when role = manager
+  branchId     Int?      @map("branch_id") // not used any more: the store of an old trưởng cửa hàng
   passwordHash String    @map("password_hash")
   lockedAt     DateTime? @map("locked_at") @db.Timestamptz
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -386,7 +386,7 @@ model IngestError {
 
 // ---------- sổ thu, hóa đơn, customers (plans/2026-12-22-ledger-photos-to-customers.md). Money in đồng. ----------
 
-/// draft = the store manager must check it; confirmed = counted; removed = the manager said it is not a real entry.
+/// draft = a person must check it; confirmed = counted; removed = a person said it is not a real entry.
 enum ReviewStatus {
   draft
   confirmed

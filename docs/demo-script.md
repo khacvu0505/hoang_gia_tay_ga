@@ -19,9 +19,9 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 2. Terminal 1: `cd apps/api && pnpm start:dev` — đợi dòng "Nest application successfully started".
 3. Terminal 2: `pnpm demo:reset` → gõ `RESET`. **Chạy đúng ngày demo** (dữ liệu sổ thu mẫu chạy tới hôm qua). Kỳ vọng cuối cùng:
    `branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128`, thêm số dòng sổ thu và số khách hàng đúng như bước 1 in ra.
-   Bước này cũng tạo 2 tài khoản mẫu: `admin` / `demo1234` (chủ công ty) và `cn01` / `demo1234` (trưởng cửa hàng CN01).
+   Bước này cũng tạo 2 tài khoản mẫu: `admin` / `demo1234` (chủ công ty) và `ketoan` / `demo1234` (kế toán).
 4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173` → bấm **Chủ công ty** dưới nút Đăng nhập (tài khoản dùng thử, chỉ hiện khi chạy `pnpm dev`) trước khi khách tới (giữ 30 ngày; mỗi lần reset phải đăng nhập lại).
-   Muốn cho xem phần trưởng cửa hàng: mở **cửa sổ ẩn danh**, đăng nhập **`cn01`** → menu chỉ còn 2–3 mục (có **Duyệt sổ thu** khi đã đọc ảnh), chỉ thấy CN01.
+   Muốn cho xem phần kế toán: mở **cửa sổ ẩn danh**, đăng nhập **`ketoan`** → thấy cả 22 chi nhánh; **Thiết lập** chỉ có **Chi nhánh, nhân sự** và **Lịch nghỉ chi nhánh**; không có Người dùng, Quy tắc chấm công, Chỉ tiêu KPI, Trợ lý AI.
 5. Trên trình duyệt: vào **Chỉ tiêu KPI**: tổng phải là **8,57 tỷ**; nếu khác (có số sửa cũ) thì mở Console của trình duyệt, chạy `localStorage.removeItem('hg.sketch.kpiTargets.v1')` rồi tải lại trang. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
    **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm nút mở rộng ngay dưới ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
 6. Mở sẵn Finder ở `packages/seed/out/` (để kéo file `attendance_2026-12-21.csv` khi demo).
@@ -53,7 +53,7 @@ Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm c
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; nhóm **Xem** (Tổng quan, Chấm công, Kinh doanh, Khách hàng), nhóm **Làm mỗi ngày** (Nhập chấm công có số **38** = số câu cần trả lời, Duyệt sổ thu), và **Thiết lập** đóng sẵn, bấm mới mở (Người dùng, Chi nhánh, nhân sự, Kết nối phần mềm, Quy tắc chấm công, Lịch nghỉ chi nhánh, Chỉ tiêu KPI); Kinh doanh, Khách hàng và Chỉ tiêu KPI có trang (số mẫu, ghi rõ trong trang); ô **Tìm kiếm** nằm trên cùng, tên tài khoản và nút sáng/tối nằm dưới cùng; thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**) |
+| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; nhóm **Xem** (Tổng quan, Chấm công, Kinh doanh, Khách hàng), nhóm **Làm mỗi ngày** (Nhập chấm công có số **38** = số câu cần trả lời, Duyệt sổ thu), và **Thiết lập** đóng sẵn, bấm mới mở (Người dùng, Chi nhánh, nhân sự, Kết nối phần mềm, Quy tắc chấm công, Lịch nghỉ chi nhánh, Chỉ tiêu KPI, Thông báo; kế toán chỉ thấy Chi nhánh, nhân sự và Lịch nghỉ chi nhánh); Kinh doanh, Khách hàng và Chỉ tiêu KPI có trang (số mẫu, ghi rõ trong trang); ô **Tìm kiếm** nằm trên cùng, tên tài khoản và nút sáng/tối nằm dưới cùng; thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**) |
 | **Số liệu đã về đủ chưa** (cạnh Cần chú ý) | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Sổ thu, hóa đơn: **⚠ Thiếu 1/22 chi nhánh** (CN01; chưa đọc bộ A thì là 2/22), "có số liệu mẫu" |
 | Cần chú ý | 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý; chi nhánh chưa có sổ thu hôm qua; chi nhánh chậm KPI (CN10) |
 | Khối **Đi làm** | **146 / 152 người**, mỗi vạch là một người: 6 vắng, 10 trễ, 136 đúng giờ. Bấm vào chữ là ra danh sách |

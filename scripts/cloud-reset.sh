@@ -4,7 +4,7 @@
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
 #   - loads a sample sổ thu with customers, from the 1st of the month to yesterday (CN01 and CN02 without yesterday:
 #     docs/demo-papers.md), and one total per branch and day before that, from 1 January of last year
-#   - makes two accounts with YOUR password: admin (chủ công ty) and cn01 (trưởng cửa hàng CN01)
+#   - makes two accounts with YOUR password: admin (chủ công ty) and ketoan (kế toán)
 #   - uploads the 2-week file through the hosted API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded.
 #
@@ -14,7 +14,7 @@
 # migrations (first deploy), and:
 #   CLOUD_DATABASE_URL  the PUBLIC connection URL of the hosted Postgres (Railway → Postgres → Connect → Public URL)
 #   CLOUD_API_URL       the address of the app, e.g. https://hoanggia.up.railway.app
-#   CLOUD_OWNER_PASSWORD  password of the accounts "admin" and "cn01", at least 8 characters. All other accounts are deleted.
+#   CLOUD_OWNER_PASSWORD  password of the accounts "admin" and "ketoan", at least 8 characters. All other accounts are deleted.
 # And the API built on this machine: pnpm --filter api build
 #
 # Usage:  CLOUD_DATABASE_URL=... CLOUD_API_URL=... scripts/cloud-reset.sh --dry-run   (prints, changes nothing)
@@ -39,7 +39,7 @@ done
 : "${CLOUD_DATABASE_URL:?Set CLOUD_DATABASE_URL (hosted Postgres public URL)}"
 : "${CLOUD_API_URL:?Set CLOUD_API_URL (hosted API base URL)}"
 CLOUD_API_URL="${CLOUD_API_URL%/}"
-: "${CLOUD_OWNER_PASSWORD:?Set CLOUD_OWNER_PASSWORD (password for the accounts admin and cn01)}"
+: "${CLOUD_OWNER_PASSWORD:?Set CLOUD_OWNER_PASSWORD (password for the accounts admin and ketoan)}"
 [ "${#CLOUD_OWNER_PASSWORD}" -ge 8 ] || { echo "CLOUD_OWNER_PASSWORD needs at least 8 characters." >&2; exit 1; }
 CREATE_USER="$ROOT/apps/api/dist/auth/create-user.js"
 
@@ -69,7 +69,7 @@ if [ "$DRY" = 1 ]; then
   echo "3/4 (dry run) would load $OUT/seed.sql (22 branches, 152 staff, rule 07:30)"
   echo "    (dry run) would load $OUT/sales.sql (sample sổ thu up to yesterday; CN01 and CN02 without yesterday)"
   echo "    (dry run) would load $OUT/sales-history.sql (one total per branch and day for the older months)"
-  echo "    (dry run) would make the accounts admin and cn01"
+  echo "    (dry run) would make the accounts admin and ketoan"
   echo "4/4 (dry run) would POST $MAIN_CSV to $CLOUD_API_URL/uploads"
   echo "Dry run: nothing was changed."
   exit 0
@@ -100,8 +100,8 @@ echo "    sample sổ thu, hóa đơn and customers"
 psql_cloud < "$OUT/sales.sql" > /dev/null
 psql_cloud < "$OUT/sales-history.sql" > /dev/null
 (cd "$ROOT/apps/api" && DATABASE_URL="$CLOUD_DATABASE_URL" node "$CREATE_USER" --login admin --name "Chủ công ty" --password "$CLOUD_OWNER_PASSWORD" >/dev/null
- DATABASE_URL="$CLOUD_DATABASE_URL" node "$CREATE_USER" --login cn01 --name "Trưởng cửa hàng CN01" --branch CN01 --password "$CLOUD_OWNER_PASSWORD" >/dev/null)
-echo "    accounts admin and cn01 made"
+ DATABASE_URL="$CLOUD_DATABASE_URL" node "$CREATE_USER" --login ketoan --name "Kế toán" --role accountant --password "$CLOUD_OWNER_PASSWORD" >/dev/null)
+echo "    accounts admin and ketoan made"
 
 echo "4/4 Upload the 2-week file"
 COOKIES="$(mktemp)"

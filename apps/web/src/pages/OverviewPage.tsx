@@ -15,6 +15,7 @@ import { Loading, Page, PageHead, TickBar } from '../look/Look';
 import { useCountUp } from '../look/motion';
 import { useCompare } from '../sales/compare';
 import { MonthBefore } from '../sales/MonthBefore';
+import { NextStep } from '../sales/NextStep';
 import { Money, Story } from '../sales/MonthPanel';
 import { behindBranches, branchMonth, money, paceOn, pct1, vndExact } from '../sales/sales';
 import { useDataMonthTargets } from '../sales/kpiTargets';
@@ -86,7 +87,7 @@ export function OverviewPage() {
         <SalesPanel view={view} compare={compare} codes={month!.map((m) => m.code)} date={sales.lastDate} sample={sales.sample} />
       ) : (
         <section className="hg-panel" style={{ paddingBottom: 20 }}>
-          <Empty description={sales.err ? `Không tải được doanh thu: ${sales.err}` : 'Chưa có dòng sổ thu nào được duyệt.'}>{!sales.err && <a onClick={() => go(sales.waiting.lines ? 'ledger' : 'sources')}>{sales.waiting.lines ? 'Duyệt sổ thu' : 'Kết nối thư mục ảnh'}</a>}</Empty>
+          <Empty description={sales.err ? `Không tải được doanh thu: ${sales.err}` : 'Chưa có dòng sổ thu nào được duyệt.'}>{!sales.err && <NextStep waiting={sales.waiting.lines} />}</Empty>
         </section>
       )}
       {day && meta ? (

@@ -1,17 +1,14 @@
 // Người dùng: the owner makes the accounts and passes on the first password. No e-mail, no sign-up.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Form, Input, Modal, Radio, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Form, Input, Modal, Radio, Space, Table, Tag, Typography } from 'antd';
 import { Page, PageHead } from '../look/Look';
 import { PlusOutlined } from '@ant-design/icons';
 import { createUser, loadUsers, lockUser, resetPassword, ROLE_LABEL, updateUser, useMe, type NewPassword, type Role, type User } from '../auth/auth';
-import { loadBranches, type Branch } from '../catalog/catalog';
-import { foldSearch } from '../text';
 
 export function UsersPage() {
   const me = useMe();
   const { message, modal } = App.useApp();
   const [users, setUsers] = useState<User[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<User | 'new' | null>(null);
@@ -19,9 +16,7 @@ export function UsersPage() {
 
   const load = useCallback(async () => {
     try {
-      const [u, b] = await Promise.all([loadUsers(), loadBranches()]);
-      setUsers(u);
-      setBranches(b);
+      setUsers(await loadUsers());
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
@@ -52,15 +47,12 @@ export function UsersPage() {
       await lockUser(u.id, true);
       message.success(`Đã khoá ${u.login}.`);
     });
-  async function unlock(u: User) {
-    try {
+  // Asked first: a locked account may be an old trưởng cửa hàng, who saw only one store.
+  const unlock = (u: User) =>
+    ask(`Mở khoá tài khoản của ${u.name}?`, `Người này sẽ đăng nhập lại được với vai trò ${ROLE_LABEL[u.role]} và thấy số liệu của tất cả chi nhánh, kể cả doanh thu.`, 'Mở khoá', async () => {
       await lockUser(u.id, false);
       message.success(`Đã mở khoá ${u.login}.`);
-    } catch (e) {
-      message.error((e as Error).message, 6);
-    }
-    await load();
-  }
+    });
 
   return (
     <Page>
@@ -72,7 +64,7 @@ export function UsersPage() {
         </Button>
         }
       >
-        Trưởng cửa hàng chỉ thấy và chỉ sửa được cửa hàng của mình.
+        Kế toán làm việc hằng ngày cho tất cả chi nhánh, không vào được phần cài đặt hệ thống.
       </PageHead>
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} />}
       <Table<User>
@@ -84,11 +76,7 @@ export function UsersPage() {
         columns={[
           // Two lines per person: fits a phone without scrolling sideways.
           { title: 'Người dùng', key: 'name', render: (_, u) => <TwoLines top={<>{u.name} {u.locked && <Tag color="warning">Đã khoá</Tag>}</>} bottom={u.login} /> },
-          {
-            title: 'Vai trò',
-            key: 'role',
-            render: (_, u) => <TwoLines top={`${ROLE_LABEL[u.role]}${u.branch ? ` ${u.branch.code}` : ''}`} bottom={u.branch?.name ?? (u.role === 'owner' ? 'Tất cả cửa hàng' : 'Chưa chọn cửa hàng')} />,
-          },
+          { title: 'Vai trò', key: 'role', render: (_, u) => ROLE_LABEL[u.role] },
           {
             title: '',
             key: 'act',
@@ -98,7 +86,7 @@ export function UsersPage() {
                 <a onClick={() => setEditing(u)}>Sửa</a>
                 {/* For yourself: "Đổi mật khẩu" at the top right. */}
                 {u.id !== me.id && <a onClick={() => reset(u)}>Đặt lại mật khẩu</a>}
-                {u.id !== me.id && (u.locked ? <a onClick={() => void unlock(u)}>Mở khoá</a> : <a onClick={() => lock(u)}>Khoá</a>)}
+                {u.id !== me.id && (u.locked ? <a onClick={() => unlock(u)}>Mở khoá</a> : <a onClick={() => lock(u)}>Khoá</a>)}
               </Space>
             ),
           },
@@ -109,7 +97,6 @@ export function UsersPage() {
           key={editing === 'new' ? 'new' : editing.id}
           user={editing === 'new' ? null : editing}
           self={editing !== 'new' && editing.id === me.id}
-          branches={branches}
           onClose={() => setEditing(null)}
           onSaved={(p) => {
             setEditing(null);
@@ -140,17 +127,16 @@ function TwoLines({ top, bottom }: { top: ReactNode; bottom: string }) {
   );
 }
 
-type Values = { name: string; login: string; role: Role; branchId?: number };
+type Values = { name: string; login: string; role: Role };
 
-function UserModal({ user, self, branches, onClose, onSaved }: { user: User | null; self: boolean; branches: Branch[]; onClose: () => void; onSaved: (made: NewPassword | null) => void }) {
+function UserModal({ user, self, onClose, onSaved }: { user: User | null; self: boolean; onClose: () => void; onSaved: (made: NewPassword | null) => void }) {
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
   const [saving, setSaving] = useState(false);
-  const role = Form.useWatch('role', form) ?? user?.role ?? 'manager';
 
   async function save() {
     const v = await form.validateFields();
-    const body = { name: v.name, role: v.role, branchId: v.role === 'manager' ? (v.branchId ?? null) : null };
+    const body = { name: v.name, role: v.role };
     setSaving(true);
     try {
       const made = user ? (await updateUser(user.id, body), null) : await createUser({ ...body, login: v.login });
@@ -164,7 +150,7 @@ function UserModal({ user, self, branches, onClose, onSaved }: { user: User | nu
   }
   return (
     <Modal open title={user ? `Sửa ${user.name}` : 'Thêm người dùng'} okText="Lưu" cancelText="Huỷ" confirmLoading={saving} onOk={() => void save()} onCancel={onClose}>
-      <Form form={form} layout="vertical" requiredMark={false} initialValues={{ name: user?.name, role: user?.role ?? 'manager', branchId: user?.branch?.id }}>
+      <Form form={form} layout="vertical" requiredMark={false} initialValues={{ name: user?.name, role: user?.role ?? 'accountant' }}>
         <Form.Item name="name" label="Họ tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ tên' }]}>
           <Input maxLength={120} />
         </Form.Item>
@@ -172,20 +158,15 @@ function UserModal({ user, self, branches, onClose, onSaved }: { user: User | nu
           <Form.Item
             name="login"
             label="Tên đăng nhập"
-            extra="Chữ không dấu hoặc số, ví dụ: cn01. Lưu xong không đổi được."
+            extra="Chữ không dấu hoặc số, ví dụ: ketoan. Lưu xong không đổi được."
             rules={[{ required: true, message: 'Nhập tên đăng nhập' }, { pattern: /^\s*[A-Za-z0-9][A-Za-z0-9._-]{2,29}\s*$/, message: 'Từ 3 đến 30 ký tự, chữ không dấu hoặc số, không có dấu cách' }]}
           >
             <Input autoComplete="off" autoCapitalize="none" spellCheck={false} />
           </Form.Item>
         )}
         <Form.Item name="role" label="Vai trò" extra={self ? 'Bạn không đổi được vai trò của chính mình.' : undefined}>
-          <Radio.Group optionType="button" buttonStyle="solid" disabled={self} options={[{ value: 'manager', label: ROLE_LABEL.manager }, { value: 'owner', label: ROLE_LABEL.owner }]} />
+          <Radio.Group optionType="button" buttonStyle="solid" disabled={self} options={[{ value: 'accountant', label: ROLE_LABEL.accountant }, { value: 'owner', label: ROLE_LABEL.owner }]} />
         </Form.Item>
-        {role === 'manager' && (
-          <Form.Item name="branchId" label="Cửa hàng" rules={[{ required: true, message: 'Chọn cửa hàng' }]}>
-            <Select showSearch={foldSearch} placeholder="Gõ mã hoặc tên cửa hàng" options={branches.map((b) => ({ value: b.id, label: `${b.code} – ${b.name}` }))} />
-          </Form.Item>
-        )}
       </Form>
     </Modal>
   );

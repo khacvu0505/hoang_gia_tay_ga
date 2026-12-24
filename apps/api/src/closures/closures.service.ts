@@ -65,10 +65,8 @@ export class ClosuresService {
   ) {}
 
   /** Every closure, newest start first; "every branch" ones before branch ones on the same day. */
-  /** `store`: closures of that store and of the whole company. */
-  async list(store?: number) {
+  async list() {
     const rows = await this.prisma.branchClosure.findMany({
-      where: store === undefined ? undefined : { OR: [{ branchId: null }, { branchId: store }] },
       include: { branch: { select: { code: true, name: true } } },
       orderBy: [{ dateFrom: 'desc' }, { branchId: { sort: 'asc', nulls: 'first' } }, { id: 'desc' }],
     });

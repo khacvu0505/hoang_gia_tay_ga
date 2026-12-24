@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ErrorsService, type CodeKind, type RetryResult } from '../errors/errors.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
@@ -34,7 +34,6 @@ export type BranchRow = {
 };
 
 const LOCK = 'core.catalog';
-const OTHER_STORE = 'Bạn chỉ chọn được người và cửa hàng của mình.';
 const orNull = (d: string | null) => (d === null ? null : asDate(d));
 
 @Injectable()
@@ -47,8 +46,7 @@ export class CatalogService {
 
   // ---------- branches ----------
 
-  /** `store`: only that one. */
-  async branches(store?: number): Promise<BranchRow[]> {
+  async branches(): Promise<BranchRow[]> {
     const today = localDate(new Date());
     return this.prisma.$queryRaw<BranchRow[]>`
       SELECT b.id, b.code, b.name,
@@ -64,7 +62,6 @@ export class CatalogService {
                OR EXISTS (SELECT 1 FROM raw.upload_file f WHERE f.branch_id = b.id)
                OR EXISTS (SELECT 1 FROM raw.photo h WHERE h.branch_id = b.id)) AS "canDelete"
       FROM core.branch b
-      WHERE ${store ?? null}::int IS NULL OR b.id = ${store ?? null}::int
       ORDER BY b.code`;
   }
 
@@ -104,11 +101,9 @@ export class CatalogService {
 
   // ---------- staff ----------
 
-  /** `store`: only the people who work there now. */
-  async staff(store?: number): Promise<StaffRow[]> {
+  async staff(): Promise<StaffRow[]> {
     const [rows, punched] = await Promise.all([
       this.prisma.staff.findMany({
-        where: store === undefined ? undefined : { branchId: store },
         orderBy: { code: 'asc' },
         select: {
           id: true, code: true, name: true, startDate: true, endDate: true,
@@ -130,8 +125,7 @@ export class CatalogService {
   }
 
   /** Adds a person, retries error rows that were waiting for this code, then rebuilds from the first working day. */
-  async createStaff(input: StaffCreate, store?: number) {
-    if (store !== undefined && input.branchId !== store) throw new ForbiddenException(OTHER_STORE);
+  async createStaff(input: StaffCreate) {
     const { startDate, endDate, ...data } = input;
     const { id } = await this.prisma.$transaction(async (tx) => {
       await lockFor(tx, LOCK);
@@ -139,7 +133,7 @@ export class CatalogService {
       await this.checkFree(tx, 'staff', input.code);
       return tx.staff.create({ data: { ...data, startDate: orNull(startDate), endDate: orNull(endDate) }, select: { id: true } });
     });
-    const retry = await this.errors.retry('staff', input.code, store);
+    const retry = await this.errors.retry('staff', input.code);
     return { id, retry, rebuilt: await this.rebuild(startDate ?? BEGINNING) };
   }
 
@@ -193,21 +187,15 @@ export class CatalogService {
   // ---------- other codes ----------
 
   /** "This code is also that person / branch", then retries the error rows that were waiting for it. */
-  async addAlias({ kind, code, targetId }: AliasInput, store?: number): Promise<{ id: number; retry: RetryResult }> {
+  async addAlias({ kind, code, targetId }: AliasInput): Promise<{ id: number; retry: RetryResult }> {
     const { id } = await this.prisma.$transaction(async (tx) => {
       await lockFor(tx, LOCK);
       await this.checkFree(tx, kind, code);
-      let at = targetId; // the store this code will belong to
       if (kind === 'branch') await this.checkBranch(tx, targetId);
-      else {
-        const person = await tx.staff.findUnique({ where: { id: targetId }, select: { branchId: true } });
-        if (!person) throw new BadRequestException('Không tìm thấy nhân viên này.');
-        at = person.branchId;
-      }
-      if (store !== undefined && at !== store) throw new ForbiddenException(OTHER_STORE);
+      else if (!(await tx.staff.findUnique({ where: { id: targetId }, select: { id: true } }))) throw new BadRequestException('Không tìm thấy nhân viên này.');
       return tx.codeAlias.create({ data: { kind, code, ...(kind === 'staff' ? { staffId: targetId } : { branchId: targetId }) }, select: { id: true } });
     });
-    return { id, retry: await this.errors.retry(kind, code, store) };
+    return { id, retry: await this.errors.retry(kind, code) };
   }
 
   /** New rows with this code are asked about on Cần xử lý again; punches already taken in stay. */

@@ -156,8 +156,6 @@ describe('the history', () => {
   it('who is away now, and since when without a break', () => {
     const rows = [scan('24T07:00', [1, 2]), scan('24T00:30', [1]), scan('23T07:00'), scan('23T00:30', [1, 2])];
     expect(awayNow(rows)).toEqual({ since: on('24T00:30'), codes: ['CN01', 'CN02'], all: true, why: 'hỏng' });
-    expect(awayNow(rows, 2)).toEqual({ since: on('24T07:00'), codes: ['CN02'], all: true, why: 'hỏng' });
-    expect(awayNow(rows, 3)).toBeNull();
     expect(awayNow([scan('24T00:30', [1])])).toMatchObject({ since: on('24T00:30'), all: false });
     expect([awayNow([scan('24T09:00'), ...rows]), awayNow([])]).toEqual([null, null]);
   });

@@ -8,7 +8,7 @@ import { type Problem, type Scan, scanReasons, scanResult, scanTime } from './sc
 
 const SHOWN = 6;
 
-/** Owner only, like the call itself. `after` runs when it is done, also when it failed. */
+/** `after` runs when it is done, also when it failed. */
 export function useScan(after?: () => unknown): { busy: boolean; scan: () => Promise<void> } {
   const { message } = App.useApp();
   const [busy, setBusy] = useState(false);

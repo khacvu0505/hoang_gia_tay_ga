@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import type { PageKey } from '../App';
 import { AccountMenu } from '../auth/AccountMenu';
-import type { Role } from '../auth/auth';
+import { mayOpen, type Role } from '../auth/auth';
 import { useThemeMode } from '../theme';
 import { IcAsk, IcBook, IcClock, IcDown, IcFold, IcHome, IcMoon, IcPeople, IcSearch, IcSet, IcShop, IcSun, IcUnfold, IcUpload } from './icons';
 
@@ -30,8 +30,6 @@ const daily = (c: Counts): Item[] => [
   { key: 'upload', icon: <IcUpload />, label: 'Nhập chấm công', count: c.upload },
   ...(c.ledger.any ? [{ key: 'ledger' as const, icon: <IcBook />, label: 'Duyệt sổ thu', count: c.ledger.todo }] : []),
 ];
-/** A trưởng cửa hàng: a few items, no groups. Order = MANAGER_PAGES. */
-const forManager = (c: Counts): Item[] => [...daily(c), VIEW[1]];
 
 function MenuItem({ item, on, onGo, folded }: { item: Item; on: boolean; onGo: (k: PageKey) => void; folded: boolean }) {
   return (
@@ -45,7 +43,8 @@ function MenuItem({ item, on, onGo, folded }: { item: Item; on: boolean; onGo: (
 
 export function Sidebar({ page, role, counts, folded, canFold, foldKey, onFold, onGo, onSearch, onAsk }: { page: PageKey; role: Role; counts: Counts; folded: boolean; canFold: boolean; foldKey: string; onFold: (f: boolean) => void; onGo: (k: PageKey) => void; onSearch: () => void; /** Not given: the assistant is off or not for this person. */ onAsk?: () => void }) {
   const { dark, toggle } = useThemeMode();
-  const inSettings = SETTINGS.some((s) => s.key === page);
+  const settings = SETTINGS.filter((s) => mayOpen(role, s.key));
+  const inSettings = settings.some((s) => s.key === page);
   const [open, setOpen] = useState(inSettings);
   const group = (items: Item[]) => items.map((i) => <MenuItem key={i.key} item={i} on={i.key === page} onGo={onGo} folded={folded} />);
   const fold = canFold && (
@@ -70,44 +69,38 @@ export function Sidebar({ page, role, counts, folded, canFold, foldKey, onFold, 
             <span>Trợ lý AI</span>
           </button>
         )}
-        {role === 'manager' ? (
-          group(forManager(counts))
-        ) : (
-          <>
-            <h3>Xem</h3>
-            {group(VIEW)}
-            <h3>Làm mỗi ngày</h3>
-            {group(daily(counts))}
-            <div className="hg-set">
-              <button
-                type="button"
-                className={`hg-b hg-it${folded && inSettings ? ' on' : ''}`}
-                aria-expanded={open && !folded}
-                aria-controls="settings"
-                aria-label={folded ? 'Thiết lập' : undefined}
-                title={folded ? 'Thiết lập' : undefined}
-                onClick={() => {
-                  // Folded to icons there is no room for the list: open the menu with it.
-                  if (folded) onFold(false);
-                  setOpen(folded || !open);
-                }}
-              >
-                <IcSet />
-                <span>Thiết lập</span>
-                <IcDown />
-              </button>
-              <div className="hg-fold" id="settings">
-                <div>
-                  {SETTINGS.map((s) => (
-                    <button key={s.key} type="button" className={`hg-b hg-it${s.key === page ? ' on' : ''}`} aria-current={s.key === page ? 'page' : undefined} onClick={() => onGo(s.key)}>
-                      <span>{s.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+        <h3>Xem</h3>
+        {group(VIEW)}
+        <h3>Làm mỗi ngày</h3>
+        {group(daily(counts))}
+        <div className="hg-set">
+          <button
+            type="button"
+            className={`hg-b hg-it${folded && inSettings ? ' on' : ''}`}
+            aria-expanded={open && !folded}
+            aria-controls="settings"
+            aria-label={folded ? 'Thiết lập' : undefined}
+            title={folded ? 'Thiết lập' : undefined}
+            onClick={() => {
+              // Folded to icons there is no room for the list: open the menu with it.
+              if (folded) onFold(false);
+              setOpen(folded || !open);
+            }}
+          >
+            <IcSet />
+            <span>Thiết lập</span>
+            <IcDown />
+          </button>
+          <div className="hg-fold" id="settings">
+            <div>
+              {settings.map((s) => (
+                <button key={s.key} type="button" className={`hg-b hg-it${s.key === page ? ' on' : ''}`} aria-current={s.key === page ? 'page' : undefined} onClick={() => onGo(s.key)}>
+                  <span>{s.label}</span>
+                </button>
+              ))}
             </div>
-          </>
-        )}
+          </div>
+        </div>
       </nav>
       <div className="hg-me">
         <AccountMenu compact={folded} />
@@ -120,10 +113,10 @@ export function Sidebar({ page, role, counts, folded, canFold, foldKey, onFold, 
 }
 
 /** Phone: the pages opened most, under the thumb. */
-export function TabBar({ page, role, counts, onGo }: { page: PageKey; role: Role; counts: Counts; onGo: (k: PageKey) => void }) {
+export function TabBar({ page, onGo }: { page: PageKey; onGo: (k: PageKey) => void }) {
   return (
     <nav className="hg-tabbar" aria-label="Menu nhanh">
-      {(role === 'manager' ? forManager(counts) : VIEW).map((i) => (
+      {VIEW.map((i) => (
         <button key={i.key} type="button" className={`hg-b${i.key === page ? ' on' : ''}`} aria-current={i.key === page ? 'page' : undefined} onClick={() => onGo(i.key)}>
           {i.icon}
           {i.label}

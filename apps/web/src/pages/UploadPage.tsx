@@ -21,7 +21,6 @@ type UploadResult = {
   inserted: number;
   errors: number; // without duplicates
   duplicates: number; // punches we already had; nothing to do
-  otherStore: number; // rows of other stores in a store's own file
   summary: { from: string; to: string } | { error: string } | null;
 };
 type FileRow = { id: number; method?: 'file' | 'api'; filename: string; uploadedAt: string; punches: number; errorsOpen: number };
@@ -222,7 +221,7 @@ export function UploadPage() {
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa nhập file nào' }}
             onRow={(f) => ({ onClick: () => showFile(f.id), style: { cursor: 'pointer' } })}
-            pagination={{ defaultPageSize: 5, hideOnSinglePage: true, showSizeChanger: false }}
+            pagination={{ defaultPageSize: 25, hideOnSinglePage: true, showSizeChanger: false }}
             columns={[
               { title: 'Lúc nhập', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
               {
@@ -345,7 +344,7 @@ function Review({ filename, preview, mapping, ask, busy, onMap, onSend, onBack }
 
 /** What happened, and the one thing to do next. */
 function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: () => void; onDetail: () => void }) {
-  const { inserted, errors, duplicates, otherStore, summary } = result;
+  const { inserted, errors, duplicates, summary } = result;
   const range = summary && 'to' in summary ? summary : null;
   const when = range ? (range.from === range.to ? ` ngày ${fmt(range.to)}` : ` từ ${fmt(range.from)} đến ${fmt(range.to)}`) : '';
   return (
@@ -355,11 +354,6 @@ function Done({ result, onAgain, onDetail }: { result: UploadResult; onAgain: ()
           {inserted > 0 ? `✓ Đã nhận ${num(inserted)} lượt chấm${when}` : 'Không có lượt chấm mới'}
         </Typography.Title>
         <Typography.Text type="secondary">{errors === 0 ? 'Không có dòng nào cần xử lý. Bạn đã làm xong.' : `Còn ${num(errors)} dòng hệ thống chưa hiểu, bạn trả lời ở ngay bên dưới.`}</Typography.Text>
-        {otherStore > 0 && (
-          <div>
-            <Typography.Text type="secondary">{num(otherStore)} dòng của cửa hàng khác nên không nhận.</Typography.Text>
-          </div>
-        )}
         {duplicates > 0 && (
           <div>
             <Typography.Text type="secondary">{num(duplicates)} dòng đã có từ trước nên được bỏ qua, không cần làm gì.</Typography.Text>

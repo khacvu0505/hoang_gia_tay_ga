@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Card, Popconfirm, Space, Tag, Typography } from 'antd';
 import { api } from '../api';
-import { useMe } from '../auth/auth';
 import { BranchModal } from '../catalog/BranchModal';
 import { loadBranches, loadStaff, rebuildError, retryText, type Branch, type Staff } from '../catalog/catalog';
 import { StaffModal } from '../catalog/StaffModal';
@@ -30,7 +29,6 @@ const FIRST_CODES = 5; // a long list looks like endless work; the rest is one c
 const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 
 export function WaitingRows({ fileId, onAllFiles, jump, onChanged }: Props) {
-  const owner = useMe().role === 'owner';
   const { message, modal } = App.useApp();
   const [data, setData] = useState<{ questions: Questions; rows: ErrorRow[]; staff: Staff[]; branches: Branch[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -150,7 +148,7 @@ export function WaitingRows({ fileId, onAllFiles, jump, onChanged }: Props) {
             {(allCodes ? codes : codes.slice(0, FIRST_CODES)).map((c) => (
               <Question key={`${c.kind}|${c.code}`} name={c.kind === 'branch' ? `Chi nhánh ${c.code}` : c.code} about={aboutCode(c)}>
                 <Button onClick={() => setDialog({ kind: 'link', code: c })}>{c.kind === 'staff' ? 'Chọn người' : 'Chọn chi nhánh'}</Button>
-                {(owner || c.kind === 'staff') && <Button onClick={() => setDialog({ kind: 'new', code: c })}>{c.kind === 'staff' ? 'Người mới' : 'Chi nhánh mới'}</Button>}
+                <Button onClick={() => setDialog({ kind: 'new', code: c })}>{c.kind === 'staff' ? 'Người mới' : 'Chi nhánh mới'}</Button>
                 <Button type="text" onClick={() => confirmIgnore({ kind: c.kind, value: c.code }, c.rows)}>
                   Bỏ qua
                 </Button>

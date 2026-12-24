@@ -43,7 +43,7 @@ Mở http://localhost:5173 rồi bấm một tài khoản dùng thử (chỉ có
 | Vai trò | Tên đăng nhập | Mật khẩu |
 |---|---|---|
 | Chủ công ty | `admin` | `demo1234` |
-| Trưởng cửa hàng CN01 | `cn01` | `demo1234` |
+| Kế toán | `ketoan` | `demo1234` |
 
 ## Những ngày sau
 

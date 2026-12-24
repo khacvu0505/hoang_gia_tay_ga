@@ -1,9 +1,11 @@
 import { BadRequestException, Controller, Get, Param, Query } from '@nestjs/common';
+import { AlsoAccountant } from '../auth/auth.guard.js';
 import { BranchSalesService, parseBills, parseMonth } from './branch.service.js';
 import { isDay } from './periods.js';
 import { SalesService } from './sales.service.js';
 
-/** Kinh doanh, Tổng quan and Chỉ tiêu KPI all take their numbers from here. Owner only. */
+/** Kinh doanh, Tổng quan and Chỉ tiêu KPI all take their numbers from here. */
+@AlsoAccountant()
 @Controller('sales')
 export class SalesController {
   constructor(

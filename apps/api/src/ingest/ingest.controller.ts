@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { AlsoManager, CurrentUser, Store, storeOf } from '../auth/auth.guard.js';
+import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
 import type { UploadKind } from '../generated/prisma/client.js';
 import { IngestService, UPLOAD_KINDS } from './ingest.service.js';
@@ -9,35 +9,34 @@ import { DEFAULT_MAPPING, FIELDS, type Mapping } from './parse.js';
 const MAX_BYTES = 10 * 1024 * 1024;
 const NO_FILE = 'Send the file (CSV or .xlsx) in a form field named "file".';
 
-/** A trưởng cửa hàng sees and sends only their store's files. */
-@AlsoManager()
+/** Attendance files, of every branch. */
+@AlsoAccountant()
 @Controller('uploads')
 export class IngestController {
   constructor(private readonly ingest: IngestService) {}
 
   /** Uploaded files, newest first, with punch and error counts. `?kind=attendance` keeps one kind. */
   @Get()
-  list(@Store() store: number | undefined, @Query('kind') kind?: string) {
-    return this.ingest.list(parseKind(kind), store);
+  list(@Query('kind') kind?: string) {
+    return this.ingest.list(parseKind(kind));
   }
 
   /** One file: counts, days and branches covered. */
   @Get(':id')
-  detail(@Param('id', ParseIntPipe) id: number, @Store() store: number | undefined) {
-    return this.ingest.detail(id, store);
+  detail(@Param('id', ParseIntPipe) id: number) {
+    return this.ingest.detail(id);
   }
 
   /** Stored rows of one file, as uploaded. `?offset=0&limit=50&only=errors`. */
   @Get(':id/rows')
   rows(
     @Param('id', ParseIntPipe) id: number,
-    @Store() store: number | undefined,
     @Query('offset') offset?: string,
     @Query('limit') limit?: string,
     @Query('only') only?: string,
   ) {
     if (only !== undefined && only !== 'errors') throw new BadRequestException('only must be "errors".');
-    return this.ingest.rows(id, intIn(offset, 0, 0, 1_000_000, 'offset'), intIn(limit, 50, 1, 200, 'limit'), only === 'errors', store);
+    return this.ingest.rows(id, intIn(offset, 0, 0, 1_000_000, 'offset'), intIn(limit, 50, 1, 200, 'limit'), only === 'errors');
   }
 
   /** multipart/form-data: `file`. Headers + first rows, for picking columns. Saves nothing. */
@@ -57,7 +56,7 @@ export class IngestController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
   upload(@CurrentUser() user: Me, @UploadedFile() file: Express.Multer.File | undefined, @Body('mapping') mappingText?: string) {
     if (!file) throw new BadRequestException(NO_FILE);
-    return this.ingest.upload(file.originalname, file.buffer, parseMapping(mappingText), { userId: user.id, store: storeOf(user) });
+    return this.ingest.upload(file.originalname, file.buffer, parseMapping(mappingText), { userId: user.id });
   }
 }
 

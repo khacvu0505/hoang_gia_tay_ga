@@ -64,7 +64,7 @@ Database ở đây tách riêng, không phải database trên máy bạn.
    Đúng khi thấy: branches 22, staff 152, punches 4118, open errors 165, summary rows 2128.
 4. 🔴 Tắt lại **Public Access** của Postgres, để ngoài mạng không ai gọi tới được.
 
-Gửi khách: link, tài khoản `admin` (chủ công ty) và `cn01` (trưởng cửa hàng CN01), cùng mật khẩu vừa đặt. Đừng dùng `demo1234`.
+Gửi khách: link, tài khoản `admin` (chủ công ty) và `ketoan` (kế toán, thấy cả 22 chi nhánh), cùng mật khẩu vừa đặt. Đừng dùng `demo1234`.
 
 ## 4. Sau đó
 

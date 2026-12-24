@@ -1,5 +1,7 @@
 # Người dùng: log in, two roles
 
+**24/12: the role trưởng cửa hàng is gone, replaced by Kế toán (all branches): `2026-12-24-two-roles-accountant.md`. The text below is history.**
+
 Status: **built 2026-12-22 (approved by the user the same day). Unit-tested, seen in Chrome as both roles with faked answers.
 Migrations run and login tried by the user the same day; store limits checked read-only on the real DB. Not committed yet.**
 

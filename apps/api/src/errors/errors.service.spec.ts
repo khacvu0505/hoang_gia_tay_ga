@@ -1,5 +1,5 @@
 // Fake Prisma: no database.
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SummaryService } from '../summary/summary.service.js';
 import { ErrorsService, parseFixBody, parseIgnoreBody, parseStatus, parseWordBody } from './errors.service.js';
@@ -8,7 +8,7 @@ const fixed = { staff_code: 'NV001', branch_code: 'CN01', punch_time: '2026-12-0
 
 const aliases = [{ kind: 'staff', code: '0001', staffId: 1, branchId: null }, { kind: 'branch', code: 'Q1', staffId: null, branchId: 1 }];
 
-function fake(opts: { status?: 'open' | 'fixed' | 'ignored' | null; punchExists?: boolean; fileBranch?: number } = {}) {
+function fake(opts: { status?: 'open' | 'fixed' | 'ignored' | null; punchExists?: boolean } = {}) {
   const status = opts.status === undefined ? 'open' : opts.status;
   const calls = { punches: [] as unknown[], updates: [] as unknown[], rebuild: [] as string[][] };
   const updateMany = async ({ where, data }: { where: { status: { in: string[] } }; data: unknown }) => {
@@ -27,7 +27,7 @@ function fake(opts: { status?: 'open' | 'fixed' | 'ignored' | null; punchExists?
   };
   const prisma = {
     ingestError: {
-      findUnique: async () => (status === null ? null : { fileId: 3, status, file: { branchId: opts.fileBranch ?? null } }),
+      findUnique: async () => (status === null ? null : { fileId: 3, status }),
       updateMany,
     },
     staff: { findMany: async () => [{ id: 1, code: 'NV001', branchId: 1 }, { id: 2, code: 'NV002', branchId: 2 }] },
@@ -80,22 +80,6 @@ describe('ErrorsService.fix', () => {
   });
 });
 
-describe('ErrorsService.fix by a trưởng cửa hàng (store 1)', () => {
-  it('own file, own person, own store → saved', async () => {
-    await expect(fake({ fileBranch: 1 }).service.fix(9, fixed, 1)).resolves.toMatchObject({ status: 'fixed' });
-  });
-  it('a row of another store, or of the whole company, does not exist for them', async () => {
-    for (const fileBranch of [2, undefined]) await expect(fake({ fileBranch }).service.fix(9, fixed, 1)).rejects.toBeInstanceOf(NotFoundException);
-  });
-  it('cannot add a punch at another store or for its people', async () => {
-    for (const change of [{ branch_code: 'CN02' }, { staff_code: 'NV002' }]) {
-      const { service, calls } = fake({ fileBranch: 1 });
-      await expect(service.fix(9, { ...fixed, ...change }, 1)).rejects.toBeInstanceOf(ForbiddenException);
-      expect(calls.punches).toEqual([]);
-    }
-  });
-});
-
 describe('ErrorsService.setStatus', () => {
   it('ignores an open row', async () => {
     const { service, calls } = fake();
@@ -109,7 +93,7 @@ describe('ErrorsService.setStatus', () => {
 });
 
 describe('questions', () => {
-  const row = (id: number, reason: string, payload: Record<string, string>) => ({ id, fileId: 3, file: { branchId: null as number | null }, reason, payload: { staff_code: 'NV001', branch_code: 'CN01', type: 'in', ...payload } });
+  const row = (id: number, reason: string, payload: Record<string, string>) => ({ id, fileId: 3, reason, payload: { staff_code: 'NV001', branch_code: 'CN01', type: 'in', ...payload } });
   const OPEN = [
     row(1, 'unknown_staff', { staff_code: '0001', punch_time: '2026-12-08 07:00:00' }), // fine once 0001 is known
     row(2, 'unknown_staff', { staff_code: ' 0001 ', branch_code: 'CN01', punch_time: '2026-12-10 07:00:00' }), // punch already there
@@ -133,7 +117,6 @@ describe('questions', () => {
       codeAlias: { findMany: async () => aliases },
       typeWord: {
         findMany: async () => words,
-        findUnique: async ({ where }: { where: { word: string } }) => (where.word === 'ca1' ? { type: 'in' } : null),
         upsert: async ({ create }: { create: { word: string; type: string } }) => void words.push(create),
       },
       $transaction: async (fn: (t: unknown) => Promise<unknown>) =>
@@ -186,24 +169,6 @@ describe('questions', () => {
     expect(updates).toEqual([{ ids: [6, 7], data: { status: 'fixed' } }]);
     expect(punches).toMatchObject([{ type: 'in' }, { type: 'in' }]);
     expect(rebuilds).toEqual([['2026-12-11', '2026-12-12']]);
-  });
-
-  it('a store manager cannot change what a word already means', async () => {
-    const { service, updates } = retryFake();
-    await expect(service.addWord('ca1', 'out', 1)).rejects.toBeInstanceOf(ConflictException);
-    expect(updates).toEqual([]);
-  });
-
-  it('retry: in a file of store 2, a row that turns out to be store 1 is set aside', async () => {
-    const { service, updates, punches } = retryFake();
-    OPEN[0].file.branchId = 2;
-    try {
-      expect(await service.retry('staff', '0001')).toMatchObject({ fixed: 0, duplicates: 1 });
-    } finally {
-      OPEN[0].file.branchId = null;
-    }
-    expect(updates).toContainEqual({ ids: [1], data: { reason: 'other_branch', status: 'ignored' } });
-    expect(punches).toHaveLength(1);
   });
 
   it('ignoreMany: the listed rows, or all rows behind one question', async () => {
@@ -263,8 +228,6 @@ describe('ErrorsService.list by source', () => {
     const rows = await svc.list('open', 2, 'attendance');
     expect(where).toEqual({ status: 'open', fileId: 2, file: { kind: 'attendance' } });
     expect(rows[0]).toMatchObject({ kind: 'attendance', filename: 'a.csv' });
-    await svc.list(undefined, undefined, undefined, false, 3);
-    expect(where).toEqual({ file: { branchId: 3 } });
     await svc.list();
     expect(where).toEqual({});
   });

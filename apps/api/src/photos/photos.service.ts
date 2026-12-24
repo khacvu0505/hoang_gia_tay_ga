@@ -50,9 +50,9 @@ export class PhotosService {
       this.wake = () => (clearTimeout(timer), done());
     });
 
-  /** For the warning on Tổng quan and Duyệt sổ thu: photos that do not come in by themselves. One store, or all. Does not ask Drive. */
-  async health(store?: number) {
-    return awayNow(await this.prisma.photoScan.findMany({ orderBy: { startedAt: 'desc' }, take: 60 }), store);
+  /** For the warning on Tổng quan and Duyệt sổ thu: photos that do not come in by themselves. Does not ask Drive. */
+  async health() {
+    return awayNow(await this.prisma.photoScan.findMany({ orderBy: { startedAt: 'desc' }, take: 60 }));
   }
 
   /** Did anyone, the clock or a person, look for photos since then? */

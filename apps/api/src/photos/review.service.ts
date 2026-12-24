@@ -11,7 +11,7 @@ import { BILL_EDITED, dayOf, keepCustomer } from './ledger.service.js';
 type Tx = Prisma.TransactionClient;
 export type LineInput = { plate: string | null; phone: string | null; bike: string | null; work: string | null; cash: number | null; transfer: number | null; billId: number | null; replaces?: number | null };
 export type BillInput = { items: { no: number; work: string | null; amount: number | null }[]; notes: string | null };
-type Who = { userId: number; store: number | undefined };
+type Who = { userId: number };
 
 const MAX_DONG = 500_000_000;
 const MAX_TEXT = 300;
@@ -22,6 +22,10 @@ const SHOWN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic
 const NOT_FOUND = 'Không tìm thấy mục này.';
 /** Approving means comparing with the picture, so sample rows without one are not shown here. */
 const FROM_PHOTO = { photoId: { not: null } };
+/** Pages someone still has to work on: a line waits, or a page to type by hand has no line yet. */
+const OPEN_PAGE = { OR: [{ lines: { some: { status: 'draft' as const } } }, { byHand: true, lines: { none: {} } }] };
+/** 22 branches send about 22 pages a day: the newest ones that are done are enough to look back at. */
+export const DONE_SHOWN = 300;
 const ymd = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 
 // ---------- what the page sends ----------
@@ -96,35 +100,41 @@ export class ReviewService {
   // ---------- look ----------
 
   /** For the menu: `any` = there is something to show at all. */
-  async count(store?: number) {
+  async count() {
     const [draft, loose, pages, bills] = await Promise.all([
-      this.prisma.ledgerLine.count({ where: { status: 'draft', page: { branchId: store, ...FROM_PHOTO } } }),
-      this.prisma.repairBill.count({ where: { status: 'draft', lineId: null, branchId: store, ...FROM_PHOTO } }),
-      this.prisma.ledgerPage.count({ where: { branchId: store, ...FROM_PHOTO } }),
-      this.prisma.repairBill.count({ where: { branchId: store, ...FROM_PHOTO } }),
+      this.prisma.ledgerLine.count({ where: { status: 'draft', page: FROM_PHOTO } }),
+      this.prisma.repairBill.count({ where: { status: 'draft', lineId: null, ...FROM_PHOTO } }),
+      this.prisma.ledgerPage.count({ where: FROM_PHOTO }),
+      this.prisma.repairBill.count({ where: FROM_PHOTO }),
     ]);
     return { todo: draft + loose, any: pages + bills > 0 };
   }
 
-  async list(store?: number) {
+  /** Every page that still waits, however old, and the newest that are done. `billsTotal`: `bills` holds only the newest of them. */
+  async list() {
     const branch = { select: { code: true, name: true } };
-    const [pages, bills] = await Promise.all([
-      this.prisma.ledgerPage.findMany({ where: { branchId: store, ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 300, include: { branch, photo: { select: { uploadedAt: true } }, lines: { select: { status: true, reasons: true, cash: true, transfer: true } } } }),
-      this.prisma.repairBill.findMany({ where: { branchId: store, lineId: null, status: 'draft', ...FROM_PHOTO }, orderBy: { id: 'desc' }, take: 300, include: { branch, items: { orderBy: { no: 'asc' } } } }),
+    const include = { branch, photo: { select: { uploadedAt: true } }, lines: { select: { status: true, reasons: true, cash: true, transfer: true } } } as const;
+    const loose = { lineId: null, status: 'draft' as const, ...FROM_PHOTO };
+    const [open, done, bills, billsTotal] = await Promise.all([
+      this.prisma.ledgerPage.findMany({ where: { ...FROM_PHOTO, ...OPEN_PAGE }, orderBy: { id: 'desc' }, include }),
+      this.prisma.ledgerPage.findMany({ where: { ...FROM_PHOTO, NOT: OPEN_PAGE }, orderBy: { id: 'desc' }, take: DONE_SHOWN, include }),
+      this.prisma.repairBill.findMany({ where: loose, orderBy: { id: 'desc' }, take: 300, include: { branch, items: { orderBy: { no: 'asc' } } } }),
+      this.prisma.repairBill.count({ where: loose }),
     ]);
     return {
-      pages: pages.map((p) => {
+      pages: [...open, ...done].map((p) => {
         const of = (s: string) => p.lines.filter((l) => l.status === s);
         const money = (s: string) => of(s).reduce((t, l) => t + (l.cash ?? 0) + (l.transfer ?? 0), 0);
         return { id: p.id, branch: p.branch, byHand: p.byHand, date: ymd(p.date), uploadedAt: p.photo!.uploadedAt, draft: of('draft').length, confirmed: of('confirmed').length, draftMoney: money('draft'), confirmedMoney: money('confirmed'), same: isSame(p.lines) };
       }),
       bills: bills.map((b) => ({ ...billView(b), branch: b.branch })),
+      billsTotal,
     };
   }
 
-  async page(id: number, store?: number) {
+  async page(id: number) {
     const p = await this.prisma.ledgerPage.findFirst({
-      where: { id, branchId: store, ...FROM_PHOTO },
+      where: { id, ...FROM_PHOTO },
       include: { branch: { select: { code: true, name: true } }, photo: { select: { uploadedAt: true } }, lines: { orderBy: { rowNo: 'asc' }, include: { bill: { include: { items: { orderBy: { no: 'asc' } } } } } } },
     });
     if (!p) throw new NotFoundException(NOT_FOUND);
@@ -186,8 +196,8 @@ export class ReviewService {
     return out;
   }
 
-  async image(photoId: number, store?: number): Promise<{ data: Buffer; type: string }> {
-    const p = await this.prisma.photo.findFirst({ where: { id: photoId, branchId: store }, select: { id: true, driveId: true, mimeType: true } });
+  async image(photoId: number): Promise<{ data: Buffer; type: string }> {
+    const p = await this.prisma.photo.findFirst({ where: { id: photoId }, select: { id: true, driveId: true, mimeType: true } });
     if (!p || !SHOWN.includes(p.mimeType)) throw new NotFoundException('Không có ảnh này.');
     try {
       const data = await pictureOf(this.prisma, this.drive, p);
@@ -202,8 +212,8 @@ export class ReviewService {
   // ---------- type by hand ----------
 
   /** The software cannot read this photo now: a person types the page from it. From here on the photo is not read any more. */
-  async typePage(photoId: number, who: Who): Promise<{ id: number }> {
-    const photo = await this.prisma.photo.findFirst({ where: { id: photoId, branchId: who.store, skipped: false }, select: { branchId: true } });
+  async typePage(photoId: number): Promise<{ id: number }> {
+    const photo = await this.prisma.photo.findFirst({ where: { id: photoId, skipped: false }, select: { branchId: true } });
     if (!photo) throw new NotFoundException('Không có ảnh này.');
     let id = 0;
     await this.locked(photo.branchId, async (tx) => {
@@ -220,7 +230,7 @@ export class ReviewService {
 
   /** Counts at once: a person wrote it. `rowNo` = the number the person saw, so a line sent twice, or by two people, is not two lines. */
   async addLine(pageId: number, rowNo: number, input: LineInput, who: Who): Promise<{ id: number }> {
-    const { branchId } = await this.typed(pageId, who);
+    const { branchId } = await this.typed(pageId);
     let id = 0;
     await this.locked(branchId, async (tx) => {
       const page = await tx.ledgerPage.findUnique({ where: { id: pageId }, include: { lines: { select: { rowNo: true } } } });
@@ -234,8 +244,8 @@ export class ReviewService {
   }
 
   /** Opened by mistake: the software may read the photo after all. */
-  async untype(pageId: number, who: Who) {
-    const { branchId } = await this.typed(pageId, who);
+  async untype(pageId: number) {
+    const { branchId } = await this.typed(pageId);
     await this.locked(branchId, async (tx) => {
       const { count } = await tx.ledgerPage.deleteMany({ where: { id: pageId, byHand: true, lines: { none: {} } } });
       if (!count) throw new ConflictException('Trang này đã có dòng, không để phần mềm đọc lại được nữa.');
@@ -243,8 +253,8 @@ export class ReviewService {
     return { id: pageId };
   }
 
-  private async typed(id: number, who: Who): Promise<{ branchId: number }> {
-    const page = await this.prisma.ledgerPage.findFirst({ where: { id, branchId: who.store }, select: { branchId: true, byHand: true } });
+  private async typed(id: number): Promise<{ branchId: number }> {
+    const page = await this.prisma.ledgerPage.findFirst({ where: { id }, select: { branchId: true, byHand: true } });
     if (!page) throw new NotFoundException(NOT_FOUND);
     if (!page.byHand) throw new ConflictException('Trang này do phần mềm đọc, không gõ thêm dòng được.');
     return page;
@@ -254,7 +264,7 @@ export class ReviewService {
 
   /** The day the money belongs to. Lines already counted move with it, so that is logged on them. */
   async setDate(id: number, date: Date, who: Who) {
-    const page = await this.prisma.ledgerPage.findFirst({ where: { id, branchId: who.store }, select: { branchId: true } });
+    const page = await this.prisma.ledgerPage.findFirst({ where: { id }, select: { branchId: true } });
     if (!page) throw new NotFoundException(NOT_FOUND);
     await this.locked(page.branchId, async (tx) => {
       const p = await tx.ledgerPage.findUniqueOrThrow({ where: { id }, include: { lines: { where: { status: 'confirmed' }, select: { id: true } } } });
@@ -273,7 +283,7 @@ export class ReviewService {
 
   /** Several lines of one page, exactly as they were read. All or none. */
   async confirmMany(ids: number[], who: Who) {
-    const branchId = await this.onePage(ids, who);
+    const branchId = await this.onePage(ids);
     await this.locked(branchId, async (tx) => {
       for (const l of await tx.ledgerLine.findMany({ where: { id: { in: ids } }, orderBy: { rowNo: 'asc' }, include: { page: true, bill: true } })) {
         const { plate, phone, bike, work, cash, transfer } = l;
@@ -291,7 +301,7 @@ export class ReviewService {
 
   /** Bỏ cả trang: the lines of a page that was sent twice. All or none. */
   async removeMany(ids: number[], who: Who) {
-    const branchId = await this.onePage(ids, who);
+    const branchId = await this.onePage(ids);
     await this.locked(branchId, async (tx) => {
       for (const l of await tx.ledgerLine.findMany({ where: { id: { in: ids } }, include: { bill: true } })) await this.drop(tx, l, who);
     });
@@ -305,9 +315,9 @@ export class ReviewService {
     await tx.reviewLog.create({ data: { lineId: line.id, userId: who.userId, action: 'remove' } });
   }
 
-  /** The store of these lines, which must all be on one page. */
-  private async onePage(ids: number[], who: Who): Promise<number> {
-    const lines = await this.prisma.ledgerLine.findMany({ where: { id: { in: ids }, page: { branchId: who.store } }, select: { id: true, pageId: true, page: { select: { branchId: true } } } });
+  /** The branch of these lines, which must all be on one page. */
+  private async onePage(ids: number[]): Promise<number> {
+    const lines = await this.prisma.ledgerLine.findMany({ where: { id: { in: ids } }, select: { id: true, pageId: true, page: { select: { branchId: true } } } });
     if (lines.length !== ids.length || new Set(lines.map((l) => l.pageId)).size !== 1) throw new NotFoundException(NOT_FOUND);
     return lines[0].page.branchId;
   }
@@ -341,7 +351,7 @@ export class ReviewService {
 
   /** Words and prices the AI could not read, or read wrong. Never revenue by itself: that is the sổ thu line, and a person still has to approve it. */
   async editBill(id: number, input: BillInput, who: Who) {
-    const found = await this.prisma.repairBill.findFirst({ where: { id, branchId: who.store, ...FROM_PHOTO }, select: { branchId: true } });
+    const found = await this.prisma.repairBill.findFirst({ where: { id, ...FROM_PHOTO }, select: { branchId: true } });
     if (!found) throw new NotFoundException(NOT_FOUND);
     await this.locked(found.branchId, async (tx) => {
       const bill = await tx.repairBill.findUniqueOrThrow({ where: { id }, include: { items: true, line: true } });
@@ -381,7 +391,7 @@ export class ReviewService {
 
   /** A hóa đơn photo that is not needed (sent twice, another paper). Only while no line has it. */
   async removeBill(id: number, who: Who) {
-    const bill = await this.prisma.repairBill.findFirst({ where: { id, branchId: who.store }, select: { branchId: true } });
+    const bill = await this.prisma.repairBill.findFirst({ where: { id }, select: { branchId: true } });
     if (!bill) throw new NotFoundException(NOT_FOUND);
     await this.locked(bill.branchId, async (tx) => {
       const { count } = await tx.repairBill.updateMany({ where: { id, lineId: null, status: 'draft' }, data: { status: 'removed' } });
@@ -433,7 +443,7 @@ export class ReviewService {
   }
 
   private async onLine(id: number, who: Who, work: (tx: Tx, line: Prisma.LedgerLineGetPayload<{ include: { page: true; bill: true } }>) => Promise<void>) {
-    const found = await this.prisma.ledgerLine.findFirst({ where: { id, page: { branchId: who.store } }, select: { page: { select: { branchId: true } } } });
+    const found = await this.prisma.ledgerLine.findFirst({ where: { id }, select: { page: { select: { branchId: true } } } });
     if (!found) throw new NotFoundException(NOT_FOUND);
     await this.locked(found.page.branchId, async (tx) => work(tx, await tx.ledgerLine.findUniqueOrThrow({ where: { id }, include: { page: true, bill: true } })));
   }

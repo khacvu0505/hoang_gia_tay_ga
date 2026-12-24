@@ -4,7 +4,7 @@ import type { UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkPassword, hashPassword } from './password.js';
 
-export type Me = { id: number; name: string; login: string; role: UserRole; branch: { id: number; code: string; name: string } | null };
+export type Me = { id: number; name: string; login: string; role: UserRole };
 
 export const COOKIE = 'hg_session';
 export const SESSION_DAYS = 30;
@@ -15,7 +15,7 @@ const MAX_PASSWORD = 100;
 
 // The cookie is 32 random bytes: there is nothing to guess, so a plain SHA-256 is enough (unlike a password).
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const ME = { id: true, name: true, login: true, role: true, branch: { select: { id: true, code: true, name: true } } } as const;
+const ME = { id: true, name: true, login: true, role: true } as const;
 
 export function readCookie(header: string | undefined): string | undefined {
   for (const part of (header ?? '').split(';')) {

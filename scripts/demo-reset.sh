@@ -4,7 +4,7 @@
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
 #   - loads a sample sổ thu with customers, from the 1st of the month to yesterday (CN01 and CN02 without yesterday:
 #     docs/demo-papers.md), and one total per branch and day before that, from 1 January of last year
-#   - makes two demo accounts: admin / demo1234 (chủ công ty) and cn01 / demo1234 (trưởng cửa hàng CN01)
+#   - makes two demo accounts: admin / demo1234 (chủ công ty) and ketoan / demo1234 (kế toán)
 #   - uploads the 2-week file through the API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded: it is uploaded live during the demo.
 #
@@ -58,7 +58,7 @@ if [ "$DRY" = 1 ]; then
   echo "3/4 (dry run) would load $OUT/seed.sql (22 branches, 152 staff, rule 07:30)"
   echo "    (dry run) would load $OUT/sales.sql (sample sổ thu up to yesterday; CN01 and CN02 without yesterday)"
   echo "    (dry run) would load $OUT/sales-history.sql (one total per branch and day for the older months)"
-  echo "    (dry run) would make the accounts admin and cn01"
+  echo "    (dry run) would make the accounts admin and ketoan"
   echo "4/4 (dry run) would POST $MAIN_CSV to $API_URL/uploads"
   echo "Dry run: nothing was changed."
   exit 0
@@ -90,7 +90,7 @@ echo "    sample sổ thu, hóa đơn and customers"
 psql_run < "$OUT/sales.sql" > /dev/null
 psql_run < "$OUT/sales-history.sql" > /dev/null
 (cd "$ROOT/apps/api" && node "$CREATE_USER" --login admin --name "Chủ công ty" --password "$DEMO_PASSWORD" | sed 's/^/    /'
- node "$CREATE_USER" --login cn01 --name "Trưởng cửa hàng CN01" --branch CN01 --password "$DEMO_PASSWORD" | sed 's/^/    /')
+ node "$CREATE_USER" --login ketoan --name "Kế toán" --role accountant --password "$DEMO_PASSWORD" | sed 's/^/    /')
 
 # 4. Upload the 2-week file through the API (the API also rebuilds the summary).
 echo "4/4 Upload the 2-week file"
@@ -118,6 +118,6 @@ docker exec "$CONTAINER" psql -U hoanggia -d hoanggia -tA -F ' | ' -c "
   SELECT 'customers', count(*) FROM core.customer" | sed 's/^/    /'
 echo
 echo "Expected: branches 22, staff 152, rules 1, files 1, punches 4118, open errors 165, summary rows 2128; sổ thu lines and customers as printed in step 1."
-echo "Log in: admin / $DEMO_PASSWORD (chủ công ty) or cn01 / $DEMO_PASSWORD (trưởng cửa hàng CN01)"
+echo "Log in: admin / $DEMO_PASSWORD (chủ công ty) or ketoan / $DEMO_PASSWORD (kế toán)"
 echo "For the live upload in the demo, use: $NEXT_CSV"
 echo "In the browser: Tổng quan → Chỉnh bố cục → Về mặc định (card layout is saved per browser)."

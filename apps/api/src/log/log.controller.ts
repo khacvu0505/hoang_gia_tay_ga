@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpException, Param, Post, Query } from '@nestjs/common';
-import { AlsoManager, CurrentUser } from '../auth/auth.guard.js';
+import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
 import { LogReader, parseFilter } from './log.reader.js';
 import { LogService } from './log.service.js';
@@ -40,7 +40,7 @@ export class LogController {
   }
 
   /** A page crashed in somebody's browser. Body { text, stack, page }. Answers with the code to pass on. */
-  @AlsoManager()
+  @AlsoAccountant()
   @Post('browser')
   @HttpCode(200)
   browser(@CurrentUser() me: Me, @Body() body: unknown, @Headers('user-agent') agent = '') {

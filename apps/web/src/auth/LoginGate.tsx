@@ -29,7 +29,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
 const DEMO_ACCOUNTS = import.meta.env.DEV
   ? [
       { label: 'Chủ công ty', login: 'admin', password: 'demo1234' },
-      { label: 'Trưởng cửa hàng CN01', login: 'cn01', password: 'demo1234' },
+      { label: 'Kế toán', login: 'ketoan', password: 'demo1234' },
     ]
   : [];
 

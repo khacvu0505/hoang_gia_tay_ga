@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Drawer, Grid, Popconfirm, Segmented, Space, Tag, Typography } from 'antd';
 import { api } from '../api';
-import { useMe } from '../auth/auth';
 import type { ErrorRow } from './FixRowModal';
 import { forgetWord, type KnownWord } from './questions';
 import { RowsTable } from './RowsTable';
@@ -10,7 +9,6 @@ import { RowsTable } from './RowsTable';
 type View = 'ignored' | 'fixed';
 
 export function DoneRows({ open, known, onClose, onChanged }: { open: boolean; known: KnownWord[]; onClose: () => void; onChanged: () => Promise<void> }) {
-  const owner = useMe().role === 'owner';
   const wide = Grid.useBreakpoint().md;
   const { message } = App.useApp();
   const [view, setView] = useState<View>('ignored');
@@ -71,7 +69,7 @@ export function DoneRows({ open, known, onClose, onChanged }: { open: boolean; k
           />
         )}
         {/* Forgetting a word changes how every store's files are read. */}
-        {owner && known.length > 0 && (
+        {known.length > 0 && (
           <Space wrap size={8}>
             <Typography.Text type="secondary">Chữ đã nhớ:</Typography.Text>
             {known.map((k) => (

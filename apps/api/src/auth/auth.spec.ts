@@ -13,15 +13,14 @@ import { checkPassword, hashPassword, newPassword } from './password.js';
 import { parseLogin, parseUser, UsersService } from './users.service.js';
 
 type Row = Record<string, unknown>;
-const CN01 = { id: 1, code: 'CN01', name: 'Cửa hàng 1' };
 
 /** Only the calls these tests need; `seen` keeps the filters the services asked with. */
 async function fakeDb() {
   const users: Row[] = [
-    { id: 1, login: 'chu', name: 'Chủ', role: 'owner', branch: null, lockedAt: null, passwordHash: await hashPassword('mat-khau-chu') },
-    { id: 2, login: 'cn01', name: 'Trưởng 1', role: 'manager', branch: CN01, lockedAt: null, passwordHash: await hashPassword('mat-khau-01') },
-    { id: 3, login: 'khoa', name: 'Đã khoá', role: 'owner', branch: null, lockedAt: new Date(), passwordHash: await hashPassword('mat-khau-khoa') },
-    { id: 4, login: 'trong', name: 'Chưa có cửa hàng', role: 'manager', branch: null, lockedAt: null, passwordHash: await hashPassword('mat-khau-04') },
+    { id: 1, login: 'chu', name: 'Chủ', role: 'owner', lockedAt: null, passwordHash: await hashPassword('mat-khau-chu') },
+    { id: 2, login: 'ketoan', name: 'Kế toán', role: 'accountant', lockedAt: null, passwordHash: await hashPassword('mat-khau-kt') },
+    { id: 3, login: 'khoa', name: 'Đã khoá', role: 'owner', lockedAt: new Date(), passwordHash: await hashPassword('mat-khau-khoa') },
+    { id: 4, login: 'cn01', name: 'Trưởng cũ', role: 'manager', lockedAt: null, passwordHash: await hashPassword('mat-khau-04') },
   ];
   const sessions = new Map<string, { userId: number; expiresAt: Date }>();
   const seen: Row[] = [];
@@ -77,7 +76,7 @@ describe('login', () => {
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/Secure/);
     expect(cookie).toMatch(/SameSite=Lax/);
-    expect(res.body).toEqual({ id: 1, login: 'chu', name: 'Chủ', role: 'owner', branch: null });
+    expect(res.body).toEqual({ id: 1, login: 'chu', name: 'Chủ', role: 'owner' });
     const token = cookie.split(';')[0].split('=')[1];
     expect([...fake.sessions.keys()]).not.toContain(token);
   });
@@ -102,34 +101,34 @@ describe('login', () => {
     await http().post('/auth/logout').set('Cookie', cookie).expect(200);
     await http().get('/auth/me').set('Cookie', cookie).expect(401);
 
-    const second = await as('cn01', 'mat-khau-01');
+    const second = await as('ketoan', 'mat-khau-kt');
     for (const s of fake.sessions.values()) s.expiresAt = new Date(Date.now() - 1);
     await http().get('/auth/me').set('Cookie', second).expect(401);
 
-    const third = await as('cn01', 'mat-khau-01');
+    const third = await as('ketoan', 'mat-khau-kt');
     fake.users[1].lockedAt = new Date();
     await http().get('/auth/me').set('Cookie', third).expect(401);
   });
 });
 
-describe('trưởng cửa hàng', () => {
-  it('sees only the files of their store, and is refused the owner pages', async () => {
-    const cookie = await as('cn01', 'mat-khau-01');
-    await http().get('/uploads?kind=attendance').set('Cookie', cookie).expect(200);
-    expect(fake.seen).toEqual([{ kind: 'attendance', branchId: 1 }]);
-    await http().get('/uploads/9').set('Cookie', cookie).expect(404); // a file of store 2
-    for (const path of ['/users', '/rules', '/sources/keys', '/reports/settings']) await http().get(path).set('Cookie', cookie).expect(403);
-    await http().delete('/errors/words/in1').set('Cookie', cookie).expect(403);
+describe('kế toán', () => {
+  it('sees the files of every store, like the owner', async () => {
+    for (const [login, password] of [['ketoan', 'mat-khau-kt'], ['chu', 'mat-khau-chu']]) await http().get('/uploads').set('Cookie', await as(login, password)).expect(200);
+    expect(fake.seen).toEqual([{}, {}]);
   });
 
-  it('without a store: refused, never "all stores"', async () => {
-    await http().get('/uploads').set('Cookie', await as('trong', 'mat-khau-04')).expect(403);
+  it('is refused every part of the settings, also to make or change an account', async () => {
+    const cookie = await as('ketoan', 'mat-khau-kt');
+    for (const path of ['/users', '/rules', '/sources/keys', '/photos/folders', '/reports/settings', '/assistant', '/log/status', '/log/problems', '/log/actions', '/summary/range']) await http().get(path).set('Cookie', cookie).expect(403);
+    for (const path of ['/users', '/users/2/password', '/users/2/lock', '/rules', '/rules/preview', '/sources/keys', '/summary/rebuild', '/assistant/ask', '/reports/test']) await http().post(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
+    for (const path of ['/users/2', '/photos/folders/1', '/reports/settings']) await http().put(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
+    expect(fake.users[1].role).toBe('accountant');
+  });
+
+  it('an old store manager, before the migration has run: gets nothing, never "all stores"', async () => {
+    const cookie = await as('cn01', 'mat-khau-04');
+    for (const path of ['/uploads', '/sales/days', '/auth/me']) await http().get(path).set('Cookie', cookie).expect(403);
     expect(fake.seen).toEqual([]);
-  });
-
-  it('the owner has no limit', async () => {
-    await http().get('/uploads').set('Cookie', await as('chu', 'mat-khau-chu')).expect(200);
-    expect(fake.seen).toEqual([{}]);
   });
 });
 
@@ -144,7 +143,7 @@ it('the routes open to others than the owner are exactly these', () => {
     for (const i of (Reflect.getMetadata(MODULE_METADATA.IMPORTS, m) ?? []) as object[]) walk(i, done);
   };
   walk(AppModule);
-  const open: Record<string, string[]> = { public: [], manager: [] };
+  const open: Record<string, string[]> = { public: [], accountant: [] };
   let all = 0;
   for (const c of controllers) {
     for (const name of Object.getOwnPropertyNames(c.prototype)) {
@@ -158,28 +157,34 @@ it('the routes open to others than the owner are exactly these', () => {
   }
   expect(all).toBeGreaterThan(45);
   expect(open.public.sort()).toEqual(['GET /', 'POST /auth/login', 'POST /auth/logout', 'POST /ingest/attendance', 'POST /zalo/webhook']);
-  expect(open.manager.sort()).toEqual([
+  expect(open.accountant.sort()).toEqual([
+    // Kinh doanh, Khách hàng, Chi nhánh, nhân sự, Lịch nghỉ, and the two photo buttons of Duyệt sổ thu
+    'GET /sales/days', 'GET /sales/compare', 'GET /sales/branch/:code', 'GET /sales/branch/:code/months', 'GET /sales/branch/:code/bills',
+    'GET /customers', 'GET /customers/:id', 'POST /customers', 'PUT /customers/:id', 'POST /customers/:id/bikes', 'DELETE /customers/:id',
+    'POST /catalog/branches', 'PUT /catalog/branches/:id', 'DELETE /catalog/branches/:id', 'PUT /catalog/staff/:id', 'DELETE /catalog/staff/:id', 'DELETE /catalog/aliases/:id',
+    'POST /closures', 'PUT /closures/:id', 'DELETE /closures/:id', 'DELETE /errors/words/:word', 'PUT /photos/:id/kind', 'POST /photos/scan',
+    // the daily work
     'GET /auth/me', 'GET /branches', 'GET /catalog/branches', 'GET /catalog/staff', 'GET /closures', 'GET /dashboard/branches', 'GET /dashboard/days',
     'GET /dashboard/meta', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/health', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /ledger/uploads', 'GET /search',
     'GET /sources/attendance/days', 'GET /staff/:id/days', 'GET /uploads', 'GET /uploads/:id', 'GET /uploads/:id/rows', 'PATCH /errors/:id', 'POST /auth/password',
     'POST /catalog/aliases', 'POST /catalog/staff', 'POST /errors/:id/fix', 'POST /errors/ignore', 'POST /errors/words', 'POST /ledger/bills/:id/remove', 'POST /ledger/lines/:id/confirm', 'POST /ledger/lines/:id/remove', 'POST /ledger/lines/:id/reopen',
     'POST /ledger/lines/confirm', 'POST /ledger/lines/remove', 'POST /ledger/pages/:id/lines', 'POST /ledger/pages/:id/untype', 'POST /ledger/photos/:id/type', 'POST /ledger/uploads', 'POST /ledger/uploads/read', 'POST /log/browser', 'POST /uploads', 'POST /uploads/preview', 'PUT /ledger/bills/:id', 'PUT /ledger/pages/:id/date',
-  ]);
+  ].sort());
 });
 
 describe('accounts', () => {
-  it('the last working owner cannot be locked or become a manager', async () => {
+  it('the last working owner cannot be locked or become a kế toán', async () => {
     const users = app.get(UsersService);
     await expect(users.setLocked(1, true)).rejects.toMatchObject({ status: 409 });
-    await expect(users.update(1, { name: 'Chủ', role: 'manager', branchId: null })).rejects.toMatchObject({ status: 409 });
+    await expect(users.update(1, { name: 'Chủ', role: 'accountant' })).rejects.toMatchObject({ status: 409 });
     await expect(users.setLocked(2, true)).resolves.toEqual({ id: 2, locked: true });
   });
 
   it('checks what is typed', () => {
     expect(parseLogin(' CN01 ')).toBe('cn01');
     for (const bad of ['ab', 'trưởng', 'a b c', '', null]) expect(() => parseLogin(bad)).toThrow();
-    expect(parseUser({ name: ' Lan ', role: 'manager', branchId: 3 })).toEqual({ name: 'Lan', role: 'manager', branchId: 3 });
-    expect(parseUser({ name: 'Chủ', role: 'owner', branchId: 3 })).toEqual({ name: 'Chủ', role: 'owner', branchId: null });
+    expect(parseUser({ name: ' Lan ', role: 'accountant', branchId: 3 })).toEqual({ name: 'Lan', role: 'accountant' }); // no store any more
+    expect(parseUser({ name: 'Chủ', role: 'owner' })).toEqual({ name: 'Chủ', role: 'owner' });
     for (const bad of [{ name: 'A', role: 'manager' }, { name: '', role: 'owner' }, { name: 'A', role: 'admin' }, null]) expect(() => parseUser(bad)).toThrow();
   });
 

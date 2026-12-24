@@ -25,8 +25,8 @@ const branch: Look<Row> = async (db, { id }) => {
   return b && { Mã: b.code, Tên: b.name };
 };
 const user: Look<Row> = async (db, { id }) => {
-  const u = await db.appUser.findUnique({ where: { id }, select: { login: true, name: true, role: true, lockedAt: true, branch: { select: { code: true } } } });
-  return u && { 'Tên đăng nhập': u.login, Tên: u.name, 'Vai trò': u.role === 'owner' ? 'Chủ công ty' : 'Trưởng cửa hàng', 'Chi nhánh': u.branch?.code ?? null, Khóa: u.lockedAt ? 'có' : 'không' };
+  const u = await db.appUser.findUnique({ where: { id }, select: { login: true, name: true, role: true, lockedAt: true } });
+  return u && { 'Tên đăng nhập': u.login, Tên: u.name, 'Vai trò': u.role === 'owner' ? 'Chủ công ty' : 'Kế toán', Khóa: u.lockedAt ? 'có' : 'không' };
 };
 const closure: Look<Row> = async (db, { id }) => {
   const c = await db.branchClosure.findUnique({ where: { id }, select: { dateFrom: true, dateTo: true, reason: true, branch: { select: { code: true } } } });

@@ -96,7 +96,6 @@ describe('IngestService.upload', () => {
       inserted: 1,
       errors: 1,
       duplicates: 1,
-      otherStore: 0,
       byReason: { unknown_staff: 1 },
       summary: { from: '2026-12-07', to: '2026-12-07', staffDays: 1, branchDays: 1 },
     });
@@ -115,22 +114,12 @@ describe('IngestService.upload', () => {
     expect(calls.punches).toMatchObject([{ type: 'in' }]);
   });
 
-  describe('sent by a trưởng cửa hàng', () => {
-    const H = 'staff_code,branch_code,punch_time,type\n';
-    const by = { userId: 5, store: 1 };
-    it('rows of another store are set aside; the file belongs to the store', async () => {
-      const { service, calls } = fakePrisma();
-      const res = await service.upload('a.csv', Buffer.from(`${H}NV001,CN01,2026-12-07 07:00:00,in\nNV001,CN02,2026-12-07 08:00:00,in\nNV999,CN02,2026-12-07 08:00:00,in\n`), undefined, by);
-      expect(res).toMatchObject({ inserted: 1, errors: 0, otherStore: 2, byReason: {} });
-      expect(calls.punches).toMatchObject([{ branchId: 1 }]);
-      expect(calls.errors).toMatchObject([{ rowNo: 2, reason: 'other_branch', status: 'ignored' }, { rowNo: 3, reason: 'other_branch', status: 'ignored' }]);
-      expect(calls.files).toMatchObject([{ uploadedBy: 5, branchId: 1 }]);
-    });
-    it('a file with nothing for this store is refused before any write', async () => {
-      const { service, calls } = fakePrisma();
-      await expect(service.upload('a.csv', Buffer.from(`${H}NV001,CN02,2026-12-07 08:00:00,in\n`), undefined, by)).rejects.toBeInstanceOf(BadRequestException);
-      expect(calls.transaction).toBe(0);
-    });
+  it('remembers who sent the file; it belongs to no store, and rows of every store count', async () => {
+    const { service, calls } = fakePrisma();
+    const res = await service.upload('a.csv', Buffer.from('staff_code,branch_code,punch_time,type\nNV001,CN01,2026-12-07 07:00:00,in\nNV001,CN02,2026-12-07 08:00:00,in\n'), undefined, { userId: 5 });
+    expect(res).toMatchObject({ inserted: 2, errors: 0 });
+    expect(calls.punches).toMatchObject([{ branchId: 1 }, { branchId: 2 }]);
+    expect(calls.files).toMatchObject([{ uploadedBy: 5 }]);
   });
 
   it('a failed rebuild keeps the upload and says so', async () => {

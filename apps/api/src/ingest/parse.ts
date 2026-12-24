@@ -14,7 +14,7 @@ export const DEFAULT_MAPPING: Mapping = {
 };
 const REQUIRED: Field[] = ['staff_code', 'punch_time', 'type'];
 
-export type ErrorReason = 'missing_field' | 'unknown_staff' | 'unknown_branch' | 'bad_time' | 'bad_type' | 'duplicate' | 'other_branch';
+export type ErrorReason = 'missing_field' | 'unknown_staff' | 'unknown_branch' | 'bad_time' | 'bad_type' | 'duplicate';
 
 export type RawRecord = Record<string, string>;
 export type GoodPunch = { rowNo: number; staffId: number; branchId: number; punchAt: Date; type: 'in' | 'out' };
@@ -146,21 +146,4 @@ export function checkRows(records: RawRecord[], mapping: Mapping, lookup: Lookup
   });
 
   return { good, bad };
-}
-
-/**
- * For a file sent by one store: rows of another store are not that store's to add. They move to `bad` as other_branch.
- * A row counts as another store's when its branch (or, without one, the person's home branch) is known and is not this one.
- */
-export function keepStore(checked: { good: GoodPunch[]; bad: BadRow[] }, records: RawRecord[], mapping: Mapping, lookup: Lookup, store: number) {
-  const col = mapping.branch_code;
-  const elsewhere = (r: RawRecord) => {
-    const id = col ? lookup.branches.get((r[col] ?? '').trim()) : undefined;
-    return id !== undefined && id !== store;
-  };
-  const other = (rowNo: number): BadRow => ({ rowNo, reason: 'other_branch', payload: records[rowNo - 1] });
-  return {
-    good: checked.good.filter((p) => p.branchId === store),
-    bad: [...checked.good.filter((p) => p.branchId !== store).map((p) => other(p.rowNo)), ...checked.bad.map((b) => (elsewhere(b.payload) ? other(b.rowNo) : b))],
-  };
 }

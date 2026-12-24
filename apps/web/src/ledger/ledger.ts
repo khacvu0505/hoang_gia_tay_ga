@@ -13,7 +13,16 @@ export type LooseBill = Bill & { branch: Branch };
 export type Page = { id: number; branch: Branch; photoId: number; byHand: boolean; twin: number | null; date: string | null; uploadedAt: string; written: { cash: number | null; transfer: number | null; income: number | null; expense: number | null }; lines: Line[]; freeBills: Bill[] };
 export type LineBody = Pick<Line, 'plate' | 'phone' | 'bike' | 'work' | 'cash' | 'transfer'> & { billId: number | null; replaces?: number };
 
-export const loadPages = () => api<{ pages: PageRow[]; bills: LooseBill[] }>('/ledger/pages');
+/** Every page that waits, the newest that are done, and the newest hóa đơn without a line (`billsTotal`: how many there are in all). */
+export type Pages = { pages: PageRow[]; bills: LooseBill[]; billsTotal: number };
+export const loadPages = () => api<Pages>('/ledger/pages');
+/** Work first, then the newest day, then CN01 to CN22. */
+export const inOrder = (pages: PageRow[]) => {
+  const open = (p: PageRow) => Number(p.draft > 0 || (p.byHand && !p.confirmed && !p.same));
+  return [...pages].sort((a, b) => open(b) - open(a) || (b.date ?? '').localeCompare(a.date ?? '') || a.branch.code.localeCompare(b.branch.code) || b.id - a.id);
+};
+/** The next page with waiting lines, in the order of the list; of one branch when the person chose one. */
+export const nextWaiting = (pages: PageRow[], id: number, branch: string | null) => inOrder(pages).find((p) => p.draft > 0 && p.id !== id && (branch === null || p.branch.code === branch)) ?? null;
 export const loadPage = (id: number) => api<Page>(`/ledger/pages/${id}`);
 export const setPageDate = (id: number, date: string) => api(`/ledger/pages/${id}/date`, { method: 'PUT', json: { date } });
 export const confirmLine = (id: number, json: LineBody) => api(`/ledger/lines/${id}/confirm`, { method: 'POST', json });
@@ -31,7 +40,7 @@ export const reopenLine = (id: number) => api(`/ledger/lines/${id}/reopen`, { me
 export const saveBill = (id: number, bill: Pick<Bill, 'items' | 'notes'>) => api(`/ledger/bills/${id}`, { method: 'PUT', json: bill });
 export const removeBill = (id: number) => api(`/ledger/bills/${id}/remove`, { method: 'POST' });
 export type PhotoKind = 'so_thu' | 'hoa_don';
-/** Which paper a photo shows; it is then read again as that one. Owner only. */
+/** Which paper a photo shows; it is then read again as that one. */
 export const setPhotoKind = (photoId: number, kind: PhotoKind | 'skip') => api(`/photos/${photoId}/kind`, { method: 'PUT', json: { kind } });
 export const photoUrl = (photoId: number) => apiUrl(`/ledger/photos/${photoId}`);
 

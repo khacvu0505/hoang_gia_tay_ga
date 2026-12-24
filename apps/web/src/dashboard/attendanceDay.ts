@@ -31,7 +31,7 @@ export type BranchDay = {
   closedPunchStaff: number; // closed, yet this many staff punched
 };
 export type TopLate = { staffId: number; code: string; name: string; branchCode: string; branchName: string; lateDays: number; lateMin: number };
-type FileRow = { uploadedAt: string; errorsOpen: number };
+type FileRow = { uploadedAt: string };
 
 export type AttendanceDay = {
   days14: DayRow[]; // the chosen day and the 13 before
@@ -57,17 +57,18 @@ export const ATTENTION_LATE_DAYS = 3; // late this many times in the last 7 days
 /** `brand`: only the 14-day numbers are limited by it; the other lists carry their branch and are filtered on the page. */
 export async function loadAttendanceDay(date: string, brand: string | null = null): Promise<AttendanceDay> {
   const d = dayjs(date);
-  const [days14, branches, late, files] = await Promise.all([
+  const [days14, branches, late, files, waiting] = await Promise.all([
     api<DayRow[]>(`/dashboard/days?from=${d.subtract(13, 'day').format(D)}&to=${date}${brandQuery(brand)}`),
     api<BranchDay[]>(`/dashboard/branches?date=${date}`),
     api<TopLate[]>(`/dashboard/top-late?from=${d.subtract(6, 'day').format(D)}&to=${date}&limit=50`),
     api<FileRow[]>('/uploads'),
+    api<{ rows: number }>('/errors/counts'), // counted over all files; the list above holds only the newest 200
   ]);
   return {
     days14,
     branches,
     late7: late.filter((t) => t.lateDays >= ATTENTION_LATE_DAYS),
-    openErrors: files.reduce((a, f) => a + f.errorsOpen, 0),
+    openErrors: waiting.rows,
     lastUpload: files.reduce<string | null>((a, f) => (a === null || f.uploadedAt > a ? f.uploadedAt : a), null),
   };
 }

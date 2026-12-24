@@ -18,9 +18,9 @@ export type Uploads = { reading: { on: boolean; running: boolean; problem: strin
 
 export const loadUploads = () => api<Uploads>('/ledger/uploads');
 export const readAgain = () => api('/ledger/uploads/read', { method: 'POST' });
-export function uploadPhoto(file: File, branchId: number | null) {
+export function uploadPhoto(file: File, branchId: number) {
   const body = new FormData();
-  if (branchId !== null) body.append('branchId', String(branchId)); // a trưởng cửa hàng: the server knows the store
+  body.append('branchId', String(branchId));
   body.append('file', file);
   return api<{ id: number; added: boolean }>('/ledger/uploads', { method: 'POST', body });
 }

@@ -1,9 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { AlsoAccountant } from '../auth/auth.guard.js';
 import { KindService, parsePhotoKind } from './kind.service.js';
 import { parseFolder, PhotosService } from './photos.service.js';
 import { ReadingService } from './reading.service.js';
 
-/** Ảnh sổ thu, hóa đơn on Google Drive: which folder belongs to which branch. Owner only. */
+/** Ảnh sổ thu, hóa đơn on Google Drive: which folder belongs to which branch. Owner only, except the two buttons that are on Duyệt sổ thu. */
 @Controller('photos')
 export class PhotosController {
   constructor(
@@ -25,6 +26,7 @@ export class PhotosController {
   }
 
   /** Body { kind: "so_thu" | "hoa_don" | "skip" }: a person says which paper it is; then it is read as that. */
+  @AlsoAccountant()
   @Put(':id/kind')
   async setKind(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
     const done = await this.kinds.set(id, parsePhotoKind(body));
@@ -33,6 +35,7 @@ export class PhotosController {
   }
 
   /** Quét ngay. Reading takes minutes, so it goes on in the background. */
+  @AlsoAccountant()
   @Post('scan')
   @HttpCode(200)
   async scan() {

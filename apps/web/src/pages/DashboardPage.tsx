@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, DatePicker, Drawer, Empty, Space, Table, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
-import { mayOpen, useMe } from '../auth/auth';
 import { go } from '../App';
 import { LateAbsent } from '../charts/LateAbsent';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
@@ -26,7 +25,6 @@ const vn = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 }
 const TOP = 5;
 
 export function DashboardPage() {
-  const me = useMe();
   const [meta, setMeta] = useState<Meta | undefined>(undefined);
   const [date, setDate] = useState<string | null>(null);
   const [brand, setBrand] = useState<string | null>(null);
@@ -310,7 +308,7 @@ export function DashboardPage() {
         open={drawer !== null}
         onClose={() => setDrawer(null)}
         size={820} // the widest list (Có mặt, whole company) fits; a phone still gets its full width
-        title={drawer ? `${drawerBranch ? `${drawerBranch.code} – ${drawerBranch.name}` : (me.branch?.name ?? brand ?? 'Toàn công ty')} · ${date ? fmt(date) : ''}` : ''}
+        title={drawer ? `${drawerBranch ? `${drawerBranch.code} – ${drawerBranch.name}` : (brand ?? 'Toàn công ty')} · ${date ? fmt(date) : ''}` : ''}
       >
         {drawerBranch?.sourceStatus === 'closed' && (
           <Alert
@@ -323,7 +321,7 @@ export function DashboardPage() {
                 ? `Có ${drawerBranch.closedPunchStaff} người vẫn chấm công, nhưng không được tính. Nếu chi nhánh thật ra có mở cửa, hãy sửa trong Lịch nghỉ chi nhánh.`
                 : undefined
             }
-            action={mayOpen(me.role, 'closures') ? <a onClick={() => go('closures')}>Lịch nghỉ ›</a> : undefined}
+            action={<a onClick={() => go('closures')}>Lịch nghỉ ›</a>}
           />
         )}
         {/* Buttons, not a Segmented: seven choices must wrap on a phone. */}

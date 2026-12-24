@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
-import { AlsoManager, Public, Store } from '../auth/auth.guard.js';
+import { AlsoAccountant, Public } from '../auth/auth.guard.js';
 import { IngestService } from '../ingest/ingest.service.js';
 import type { RawRecord } from '../ingest/parse.js';
 import { KeysService, parseKeyName } from './keys.service.js';
@@ -35,10 +35,10 @@ export class SourcesController {
     private readonly keys: KeysService,
   ) {}
 
-  @AlsoManager()
+  @AlsoAccountant()
   @Get('attendance/days')
-  days(@Store() store: number | undefined) {
-    return this.sources.attendanceDays(14, store);
+  days() {
+    return this.sources.attendanceDays();
   }
 
   @Get('keys')

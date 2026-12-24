@@ -1,17 +1,17 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
-import { AlsoManager, Store } from '../auth/auth.guard.js';
+import { AlsoAccountant } from '../auth/auth.guard.js';
 import { parseAlias, parseBranchCreate, parseBranchName, parseStaffCreate, parseStaffUpdate } from './catalog.input.js';
 import { CatalogService } from './catalog.service.js';
 
 /** Chi nhánh, nhân sự. Changes that affect attendance rebuild the summary; new codes retry the waiting error rows. */
+@AlsoAccountant()
 @Controller('catalog')
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
-  @AlsoManager()
   @Get('branches')
-  branches(@Store() store: number | undefined) {
-    return this.catalog.branches(store);
+  branches() {
+    return this.catalog.branches();
   }
 
   /** Body { code, name }. */
@@ -31,17 +31,15 @@ export class CatalogController {
     return this.catalog.removeBranch(id);
   }
 
-  @AlsoManager()
   @Get('staff')
-  staff(@Store() store: number | undefined) {
-    return this.catalog.staff(store);
+  staff() {
+    return this.catalog.staff();
   }
 
-  /** Body { code, name, branchId, startDate?, endDate? }. A trưởng cửa hàng adds people to their own store only. */
-  @AlsoManager()
+  /** Body { code, name, branchId, startDate?, endDate? }. */
   @Post('staff')
-  createStaff(@Body() body: unknown, @Store() store: number | undefined) {
-    return this.catalog.createStaff(parseStaffCreate(body), store);
+  createStaff(@Body() body: unknown) {
+    return this.catalog.createStaff(parseStaffCreate(body));
   }
 
   /** Body { name, branchId, moveDate?, startDate?, endDate? }. */
@@ -56,10 +54,9 @@ export class CatalogController {
   }
 
   /** Body { kind: "staff" | "branch", code, targetId }. */
-  @AlsoManager()
   @Post('aliases')
-  addAlias(@Body() body: unknown, @Store() store: number | undefined) {
-    return this.catalog.addAlias(parseAlias(body), store);
+  addAlias(@Body() body: unknown) {
+    return this.catalog.addAlias(parseAlias(body));
   }
 
   @Delete('aliases/:id')

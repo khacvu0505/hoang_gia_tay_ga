@@ -17,7 +17,7 @@ const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default:
 const LogPage = lazy(() => import('./pages/LogPage').then((m) => ({ default: m.LogPage })));
 const ClosuresPage = lazy(() => import('./pages/ClosuresPage').then((m) => ({ default: m.ClosuresPage })));
 import { useAssistantOn } from './assistant/assistant';
-import { MANAGER_PAGES, mayOpen, useMe } from './auth/auth';
+import { ACCOUNTANT_PAGES, mayOpen, useMe } from './auth/auth';
 import { CrashGuard } from './log/CrashGuard';
 import { Loading } from './look/Look';
 import { IcAsk, IcMenu, IcSearch } from './shell/icons';
@@ -67,7 +67,7 @@ export function App() {
   const me = useMe();
   const [asked, setPage] = useState<PageKey>(readHash);
   // A page this person may not open (an old link, or just the start page) becomes their first page.
-  const page = mayOpen(me.role, asked) ? asked : (MANAGER_PAGES[0] as PageKey);
+  const page = mayOpen(me.role, asked) ? asked : (ACCOUNTANT_PAGES[0] as PageKey);
   const wide = Grid.useBreakpoint().md ?? true; // same width as the phone rules in look/look.css
 
   // Wide screens: the user folds the menu to icons (remembered). Phones: it slides in from a button.
@@ -202,7 +202,7 @@ export function App() {
             </CrashGuard>
           </div>
         </main>
-        <TabBar page={page} role={me.role} counts={counts} onGo={open} />
+        <TabBar page={page} onGo={open} />
         {/* One boundary each: if they shared one, the drawer's first load would hide the closing search box
             mid-animation, and its invisible layer would stay on top and block every click. */}
         <Suspense fallback={null}>

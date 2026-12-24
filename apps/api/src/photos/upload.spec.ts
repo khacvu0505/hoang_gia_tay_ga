@@ -98,23 +98,23 @@ it('says what became of each photo', async () => {
     p(5, { kind: 'hoa_don', bill: { serial: '0012' }, reads: [r('hoa_don')] }),
     p(6, { kind: 'hoa_don', reads: [r('hoa_don', 'cũ'), r('hoa_don', 'cũ'), r('hoa_don', 'mờ')] }),
   ]);
-  const { photos, reading } = await service.list(3);
+  const { photos, reading } = await service.list();
   expect(photos.map((x) => x.state)).toEqual(['waiting', 'unsure', 'waiting', 'page', 'bill', 'failed']);
   expect([photos[3].pageId, photos[3].date, photos[4].serial, photos[5].why]).toEqual([9, '2026-12-23', '0012', 'mờ']);
   expect(photos.map((x) => x.same)).toEqual([false, false, false, true, false, false]);
   expect(reading.problem).toBe('Khóa sai');
-  expect(db.photo.findMany.mock.calls[0][0].where).toMatchObject({ branchId: 3, skipped: false });
+  expect(db.photo.findMany.mock.calls[0][0].where).toMatchObject({ skipped: false });
 });
 
-it('a trưởng cửa hàng uploads for their own store, whatever they ask for; the owner has to choose', async () => {
+it('a photo goes to the chosen branch; without a real choice it is refused', async () => {
   const { controller, photos, reading } = setup();
   const file = { originalname: Buffer.from('sổ thu.jpg').toString('latin1'), buffer: jpg('a') } as Express.Multer.File;
   const me = { id: 7 } as never;
-  await controller.add(me, 3, file, '4');
-  expect(photos[0]).toMatchObject({ branchId: 3, filename: 'sổ thu.jpg' });
+  await controller.add(me, file, '4');
+  expect(photos[0]).toMatchObject({ branchId: 4, filename: 'sổ thu.jpg' });
   expect(reading.start).toHaveBeenCalledTimes(1);
-  for (const branch of [undefined, '', 'x', '0', '1.5']) await expect(controller.add(me, undefined, file, branch)).rejects.toThrow('chọn chi nhánh');
-  await expect(controller.add(me, 3, undefined)).rejects.toThrow('Chưa có ảnh');
+  for (const branch of [undefined, '', 'x', '0', '1.5']) await expect(controller.add(me, file, branch)).rejects.toThrow('chọn chi nhánh');
+  await expect(controller.add(me, undefined)).rejects.toThrow('Chưa có ảnh');
 });
 
 it('our own copy comes before the one on Drive', async () => {

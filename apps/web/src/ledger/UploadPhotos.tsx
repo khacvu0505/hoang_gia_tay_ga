@@ -5,19 +5,16 @@ import { CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
-import { useMe } from '../auth/auth';
-import { foldSearch } from '../text';
+import { addressOf, foldSearch } from '../text';
 import { ledgerChanged } from '../todo';
 import { type PhotoKind, setPhotoKind, typePage } from './ledger';
 import { PhotoLink } from './Photo';
 import { isWaiting, loadUploads, mayType, PHOTO_TYPES, readAgain, refused, stateText, type Uploaded, type Uploads, uploadPhoto } from './uploads';
 
 type Branch = { id: number; code: string; name: string };
-const address = (name: string) => name.split(' · ').at(-1)!;
 
 export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onChange: () => void }) {
   const { message, modal } = App.useApp();
-  const owner = useMe().role === 'owner';
   const wide = Grid.useBreakpoint().md;
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branch, setBranch] = useState<number | null>(null);
@@ -37,9 +34,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
     [],
   );
   useEffect(() => void load(), [load]);
-  useEffect(() => {
-    if (owner) api<Branch[]>('/branches').then(setBranches, (e: Error) => setErr(e.message));
-  }, [owner]);
+  useEffect(() => void api<Branch[]>('/branches').then(setBranches, (e: Error) => setErr(e.message)), []);
   // Reading goes on in the background on the server: look again until it is done.
   const waiting = data !== null && isWaiting(data);
   useEffect(() => {
@@ -60,6 +55,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
 
   /** One after the other: a phone on a weak network would lose them all at once. */
   async function send(files: File[]) {
+    if (branch === null) return;
     const bad: { name: string; why: string }[] = [];
     let [added, known] = [0, 0];
     setNotSent([]);
@@ -69,7 +65,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
       if (why) bad.push({ name: f.name, why });
       else
         try {
-          if ((await uploadPhoto(f, owner ? branch : null)).added) added++;
+          if ((await uploadPhoto(f, branch)).added) added++;
           else known++;
         } catch (e) {
           bad.push({ name: f.name, why: (e as Error).message });
@@ -117,7 +113,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
       onOk: () => run(() => setPhotoKind(p.id, 'skip'), 'Đã bỏ ảnh.'),
     });
 
-  const locked = sending !== null || (owner && branch === null);
+  const locked = sending !== null || branch === null;
   return (
     <Drawer open onClose={onClose} title="Tải ảnh sổ thu, hóa đơn" size={wide ? 560 : '100%'} mask={{ closable: sending === null }}>
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -137,21 +133,19 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
             }
           />
         )}
-        {owner && (
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 600 }}>Ảnh của chi nhánh nào?</div>
-            <Select<number>
-              aria-label="Chi nhánh của ảnh"
-              placeholder="Chọn chi nhánh"
-              style={{ width: '100%' }}
-              value={branch}
-              disabled={sending !== null}
-              onChange={setBranch}
-              showSearch={foldSearch}
-              options={branches.map((b) => ({ value: b.id, label: `${b.code} ${address(b.name)}` }))}
-            />
-          </div>
-        )}
+        <div>
+          <div style={{ marginBottom: 6, fontWeight: 600 }}>Ảnh của chi nhánh nào?</div>
+          <Select<number>
+            aria-label="Chi nhánh của ảnh"
+            placeholder="Chọn chi nhánh"
+            style={{ width: '100%' }}
+            value={branch}
+            disabled={sending !== null}
+            onChange={setBranch}
+            showSearch={foldSearch}
+            options={branches.map((b) => ({ value: b.id, label: `${b.code} ${addressOf(b.name)}` }))}
+          />
+        </div>
         <Upload.Dragger
           accept={PHOTO_TYPES}
           multiple
@@ -165,7 +159,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
           <p className="ant-upload-drag-icon">
             <CloudUploadOutlined />
           </p>
-          <p className="ant-upload-text">{sending ? `Đang gửi ${Math.min(sending.done + 1, sending.all)}/${sending.all} ảnh…` : owner && branch === null ? 'Hãy chọn chi nhánh trước' : 'Bấm vào đây để chọn ảnh'}</p>
+          <p className="ant-upload-text">{sending ? `Đang gửi ${Math.min(sending.done + 1, sending.all)}/${sending.all} ảnh…` : branch === null ? 'Hãy chọn chi nhánh trước' : 'Bấm vào đây để chọn ảnh'}</p>
           <p className="ant-upload-hint">Chọn được nhiều ảnh một lần. Ảnh JPG, PNG hoặc WEBP.</p>
         </Upload.Dragger>
         {notSent.length > 0 && (
@@ -188,11 +182,10 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
                 <li key={p.id} style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
                   <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{stateText(p, data.reading.on)}</div>
                   <Typography.Text type="secondary">
-                    {owner && `${p.branch.code} ${address(p.branch.name)}, `}gửi lúc {dayjs(p.uploadedAt).format('HH:mm DD/MM')}
+                    {p.branch.code} {addressOf(p.branch.name)}, gửi lúc {dayjs(p.uploadedAt).format('HH:mm DD/MM')}
                   </Typography.Text>
-                  {p.state === 'unsure' && !owner && <div>Hãy nhờ chủ công ty chọn giúp.</div>}
                   <Space size={16} wrap style={{ display: 'flex', marginTop: 4 }}>
-                    {p.state === 'unsure' && owner && (
+                    {p.state === 'unsure' && (
                       <>
                         <a onClick={() => say(p, 'so_thu')}>Là sổ thu</a>
                         <a onClick={() => say(p, 'hoa_don')}>Là hóa đơn</a>
@@ -203,7 +196,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
                     )}
                     {mayType(p, data.reading) && <a onClick={() => void type(p)}>Gõ tay sổ thu</a>}
                     <PhotoLink photoId={p.id}>Xem ảnh</PhotoLink>
-                    {owner && <a onClick={() => drop(p)}>Bỏ ảnh</a>}
+                    <a onClick={() => drop(p)}>Bỏ ảnh</a>
                   </Space>
                 </li>
               ))}

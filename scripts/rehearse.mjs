@@ -90,15 +90,12 @@ try {
     }
     check('còn lại', await waiting(), 175);
 
-    console.log('\n4. Trưởng cửa hàng CN01 chỉ thấy cửa hàng mình');
-    await login('cn01');
-    check('chi nhánh', (await get('/branches')).map((b) => b.code), ['CN01']);
-    check('file của công ty', (await get('/uploads')).length, 0);
-    check('dòng cần xử lý của công ty', await waiting(), 0);
-    check('ngày 21/12 của CN02', (await get('/dashboard/people?date=2026-12-21&branchId=2')).filter((p) => p.branchCode !== 'CN01').length, 0);
+    console.log('\n4. Kế toán làm cho cả 22 chi nhánh, không vào phần của chủ công ty');
+    await login('ketoan');
+    check('chi nhánh', (await get('/branches')).length, 22);
+    check('xem được doanh thu', (await call('/sales/days')).status, 200);
     check('trang Người dùng bị chặn', (await call('/users')).status, 403);
-    const again = await send('/uploads');
-    check('nhập file chung: chỉ lấy dòng của CN01, đã có hết', [again.data.inserted, again.data.otherStore > 250], [0, true]);
+    check('trang Quy tắc chấm công bị chặn', (await call('/rules')).status, 403);
     await login();
 
     console.log('\n5. Chấm công ngày 21/12');

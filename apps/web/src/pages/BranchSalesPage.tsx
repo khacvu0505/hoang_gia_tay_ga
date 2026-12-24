@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, DownloadOutlined } from '@ant-design/icons';
 import { Alert, App, Button, DatePicker, Empty, Select, Table } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
+import { mayOpen, useMe } from '../auth/auth';
 import { MonthWave } from '../charts/MonthWave';
 import { PairBars } from '../charts/PairBars';
 import { BrandDot, Change, Loading, Page, PageHead, Seg, TickBar } from '../look/Look';
@@ -128,6 +129,7 @@ function Body({ branch, data, months, onMonth }: { branch: SalesBranch; data: Sh
 }
 
 function MonthTop({ branch, data }: { branch: SalesBranch; data: Shown }) {
+  const me = useMe();
   const { to, month, days } = data;
   const store = useKpiStore();
   const newest = month === data.lastDate.slice(0, 7);
@@ -154,7 +156,7 @@ function MonthTop({ branch, data }: { branch: SalesBranch; data: Shown }) {
             <p className="hg-lb hg-kp">
               <TickBar share={b.reached} />
               {pct1(b.reached)} của KPI {money(b.target)}
-              <a onClick={() => go('kpi-targets', branchQuery(branch.code))}>Sửa</a>
+              {mayOpen(me.role, 'kpi-targets') && <a onClick={() => go('kpi-targets', branchQuery(branch.code))}>Sửa</a>}
             </p>
           )}
           <Against line={before} name="tháng trước" />

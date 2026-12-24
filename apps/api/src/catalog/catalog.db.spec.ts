@@ -37,5 +37,9 @@ describe.skipIf(!prisma)('catalog on the local database (read-only)', () => {
     const days = await new SourcesService(prisma!).attendanceDays();
     expect(days).toHaveLength(14);
     expect([...days].sort((a, b) => a.date.localeCompare(b.date))).toEqual(days);
+    for (const d of days) {
+      expect(d.missingCodes).toHaveLength(d.missing);
+      expect([...new Set(d.missingCodes)].sort()).toEqual(d.missingCodes);
+    }
   });
 });

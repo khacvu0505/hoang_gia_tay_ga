@@ -55,7 +55,7 @@ beforeEach(async () => {
   rows = [];
   broken = false;
   const hash = await hashPassword('mat-khau-chu');
-  users.splice(0, users.length, { id: 1, login: 'chu', name: 'Chủ', role: 'owner', branch: null, lockedAt: null, passwordHash: hash }, { id: 2, login: 'cn01', name: 'Lan', role: 'manager', branch: { id: 1, code: 'CN01', name: 'x' }, lockedAt: null, passwordHash: hash });
+  users.splice(0, users.length, { id: 1, login: 'chu', name: 'Chủ', role: 'owner', lockedAt: null, passwordHash: hash }, { id: 2, login: 'cn01', name: 'Lan', role: 'accountant', lockedAt: null, passwordHash: hash });
   const mod = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(PrismaService).useValue(db).compile();
   app = mod.createNestApplication<INestApplication<App>>();
   await app.init();

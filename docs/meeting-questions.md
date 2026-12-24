@@ -24,7 +24,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
    - Trả lời:
 8. 🟡 Mở / đóng chi nhánh, nhân viên chuyển chi nhánh hoặc nghỉ việc: ai báo, báo cách nào?
    - Trả lời:
-9. 🟡 Web đã có chỗ đặt lịch nghỉ chi nhánh (Tết, du lịch…). Ai sẽ đặt: trưởng chi nhánh hay anh? Có cần anh duyệt không?
+9. 🟡 Web đã có chỗ đặt lịch nghỉ chi nhánh (Tết, du lịch…). **Dự kiến: kế toán hoặc anh, không cần duyệt. Đúng không?**
    - Trả lời:
 
 ## 3. Chấm công: lấy dữ liệu
@@ -33,7 +33,7 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
     - Trả lời:
 11. 🔴 Cho em xin **1 file xuất thật** (vài ngày là đủ).
     - Trả lời:
-12. 🔴 Mấy giờ mỗi ngày có dữ liệu? **Dự kiến: mỗi cửa hàng 1 file, cùng một mẫu, trưởng cửa hàng nhập. Đúng không?** Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
+12. 🔴 Mấy giờ mỗi ngày có dữ liệu? **Dự kiến: kế toán nhập cho cả công ty. Đúng không?** Máy xuất **1 file chung cho cả công ty** hay **mỗi cửa hàng 1 file**? Tải lên mấy lần mỗi ngày (chỉ cuối ngày, hay sáng + tối)? Máy xuất được "chỉ phần mới" không?
     - Trả lời:
 13. 🟡 Có cần đưa dữ liệu chấm công cũ (các tháng trước) vào không?
     - Trả lời:
@@ -123,11 +123,11 @@ Ghi câu trả lời ngay dưới mỗi câu. Thiếu thời gian thì hỏi h�
 
 ## 8. Người dùng, tài khoản, đưa lên mạng
 
-33. 🔴 Ai sẽ xem (anh, quản lý chi nhánh, nhân sự)? Quản lý chi nhánh chỉ thấy chi nhánh mình hay thấy hết?
+33. 🔴 App hiện có 2 vai: **chủ công ty** (thấy hết) và **kế toán** (cả 22 chi nhánh, kể cả doanh thu; không vào phần cài đặt của chủ). Còn ai khác cần xem không?
     - Trả lời:
 34. 🔴 Anh chủ yếu **xem trên web**, hay **chỉ cần nhận tin nhắn**? Xem bằng điện thoại hay máy tính?
     - Trả lời:
-35. 🟡 Ai được sửa quy tắc chấm công, chốt KPI? **Dự kiến: trưởng cửa hàng tự sửa dòng chấm công của cửa hàng mình, không sửa được nơi khác. Đúng không, có cần anh duyệt?**
+35. 🟡 Ai được sửa quy tắc chấm công, chốt KPI? **Dự kiến: chỉ anh sửa quy tắc và KPI; kế toán sửa dòng chấm công của cả 22 chi nhánh. Đúng không, có cần anh duyệt?**
     - Trả lời:
 36. 🔴 Đồng ý đưa lên mạng không (phải làm đăng nhập trước)? Chi phí khoảng $10–15/tháng có ổn không? *(con số lấy từ kịch bản demo, chưa kiểm lại)*
     - Trả lời:

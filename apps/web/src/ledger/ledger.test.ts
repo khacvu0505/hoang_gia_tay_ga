@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { type Bill, dong, fullDong, type Line, isClear, lineReasons, linesToShow, type Page, pageReasons, totals, waitText, newLine } from './ledger';
+import { type Bill, dong, fullDong, inOrder, type Line, isClear, lineReasons, linesToShow, nextWaiting, type Page, type PageRow, pageReasons, totals, waitText, newLine } from './ledger';
 
 const line = (id: number, o: Partial<Line> = {}): Line => ({ id, rowNo: id, plate: '10001', phone: '0900000001', bike: null, work: null, isBill: false, cash: 100_000, transfer: null, status: 'draft', reasons: ['page_date'], customerId: null, bill: null, ...o });
 const page = (lines: Line[]): Page => ({ id: 1, branch: { code: 'CN01', name: '' }, photoId: 1, byHand: false, twin: null, date: null, uploadedAt: '', written: { cash: 200_000, transfer: null, income: 200_000, expense: null }, lines, freeBills: [] });
@@ -64,4 +64,12 @@ it('a page sent twice: the lines left out are still on the paper, a new line is 
   expect(isClear(p.lines[1])).toBe(true);
   const changed = line(3, { reasons: ['changed'], before: { id: 9, amount: 180_000 } });
   expect([isClear(changed), lineReasons(changed)]).toEqual([false, ['Trang gửi trước ghi 180.000']]);
+});
+
+it('the list puts work first; the next page is the next one with waiting lines, also inside one branch', () => {
+  const row = (id: number, code: string, date: string | null, draft: number, o: Partial<PageRow> = {}): PageRow => ({ id, branch: { code, name: '' }, byHand: false, date, uploadedAt: '', draft, confirmed: 1, draftMoney: 0, confirmedMoney: 0, same: false, ...o });
+  const pages = [row(1, 'CN01', '2026-12-20', 0), row(2, 'CN02', null, 0, { byHand: true, confirmed: 0 }), row(3, 'CN01', '2026-12-01', 2), row(4, 'CN02', '2026-12-19', 1), row(5, 'CN02', '2026-12-21', 0), row(6, 'CN01', '2026-12-21', 0)];
+  expect(inOrder(pages).map((p) => p.id)).toEqual([4, 3, 2, 6, 5, 1]);
+  expect([nextWaiting(pages, 1, null)?.id, nextWaiting(pages, 4, null)?.id, nextWaiting(pages, 1, 'CN01')?.id]).toEqual([4, 3, 3]);
+  expect(nextWaiting(pages, 4, 'CN02')).toBeNull(); // the empty page typed by hand is not "waiting lines"
 });

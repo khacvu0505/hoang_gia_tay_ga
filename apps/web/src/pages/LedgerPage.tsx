@@ -1,37 +1,45 @@
 // Duyệt sổ thu: the lines the software was not sure of. Nothing here counts as revenue until a person approves it.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, App, Button, Card, Col, DatePicker, Row, Space, Table, Tag, theme, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, DatePicker, Row, Select, Space, Table, Tag, theme, Typography } from 'antd';
 import { Loading, Page as Sheet, PageHead } from '../look/Look';
 import { ArrowLeftOutlined, CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { api } from '../api';
 import { go } from '../App';
-import { mayOpen, useMe } from '../auth/auth';
-import { confirmLines, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, newLine, type Page, type PageRow, pageReasons, removeBill, removeLines, setPageDate, setPhotoKind, dong, totals, untypePage, waitText } from '../ledger/ledger';
+import { confirmLines, inOrder, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, newLine, nextWaiting, type Page, type PageRow, type Pages, pageReasons, removeBill, removeLines, setPageDate, setPhotoKind, dong, totals, untypePage, waitText } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { PhotoTrouble } from '../ledger/PhotoTrouble';
 import { UploadPhotos } from '../ledger/UploadPhotos';
+import { addressOf, foldSearch } from '../text';
 import { ledgerChanged } from '../todo';
 
 const fmt = (d: string | null) => (d ? dayjs(d).format('DD/MM/YYYY') : 'chưa rõ ngày');
 /** #/ledger?upload=1 opens the upload at once: the way here when Drive has a problem. */
 const wantsUpload = () => new URLSearchParams(window.location.hash.split('?')[1]).has('upload');
-const readId = () => Number(new URLSearchParams(window.location.hash.split('?')[1]).get('page')) || null;
+/** #/ledger?branch=CN07&page=12: the chosen branch stays while its pages are opened one after the other. */
+function readLink() {
+  const q = new URLSearchParams(window.location.hash.split('?')[1]);
+  return { id: Number(q.get('page')) || null, branch: q.get('branch') };
+}
+const toList = (branch: string | null) => go('ledger', branch ? `branch=${encodeURIComponent(branch)}` : '');
+const toPage = (id: number, branch: string | null) => go('ledger', `${branch ? `branch=${encodeURIComponent(branch)}&` : ''}page=${id}`);
 
 export function LedgerPage() {
-  const [id, setId] = useState(readId);
+  const [{ id, branch }, setLink] = useState(readLink);
   useEffect(() => {
-    const on = () => setId(readId());
+    const on = () => setLink(readLink());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  return id ? <Detail key={id} id={id} /> : <List />;
+  return id ? <Detail key={id} id={id} only={branch} /> : <List only={branch} />;
 }
 
-function List() {
+/** `only`: the code of the chosen branch. */
+function List({ only }: { only: string | null }) {
   const { message, modal } = App.useApp();
-  const owner = useMe().role === 'owner';
-  const [data, setData] = useState<{ pages: PageRow[]; bills: LooseBill[] } | null>(null);
+  const [data, setData] = useState<Pages | null>(null);
+  const [branches, setBranches] = useState<PageRow['branch'][]>([]);
   const [upload, setUpload] = useState(wantsUpload);
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(
@@ -45,6 +53,7 @@ function List() {
     [],
   );
   useEffect(() => void load(), [load]);
+  useEffect(() => void api<PageRow['branch'][]>('/branches').then(setBranches, () => {}), []); // without them only the choice is missing
 
   const drop = (b: LooseBill) =>
     modal.confirm({
@@ -83,8 +92,10 @@ function List() {
       },
     });
 
-  const pages = [...(data?.pages ?? [])].sort((a, b) => Number(b.draft > 0) - Number(a.draft > 0) || (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id);
-  const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <span title={r.branch.name}>{r.branch.code}</span> };
+  const mine = (r: { branch: PageRow['branch'] }) => only === null || r.branch.code === only;
+  const pages = inOrder(data?.pages ?? []).filter(mine);
+  const bills = data?.bills.filter(mine) ?? [];
+  const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <>{r.branch.code} <span className="hg-addr">{addressOf(r.branch.name)}</span></> };
   return (
     <Sheet>
       <PageHead
@@ -103,11 +114,21 @@ function List() {
           onChange={load}
           onClose={() => {
             setUpload(false);
-            if (wantsUpload()) go('ledger'); // or a reload would open it again
+            if (wantsUpload()) toList(null); // or a reload would open it again
           }}
         />
       )}
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
+      {branches.length > 0 && (
+        <Select<string>
+          aria-label="Chi nhánh"
+          style={{ width: '100%', maxWidth: 360 }}
+          value={only ?? ''}
+          onChange={(v) => toList(v || null)}
+          showSearch={foldSearch}
+          options={[{ value: '', label: 'Tất cả chi nhánh' }, ...branches.map((b) => ({ value: b.code, label: `${b.code} ${addressOf(b.name)}` }))]}
+        />
+      )}
       <Card size="small" title="Trang sổ thu" extra={<Typography.Text type="secondary">bấm để mở</Typography.Text>}>
         <Table<PageRow>
           size="small"
@@ -117,36 +138,36 @@ function List() {
           scroll={{ x: 'max-content' }}
           pagination={{ defaultPageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
           locale={{ emptyText: 'Chưa có trang sổ thu nào' }}
-          onRow={(p) => ({ onClick: () => go('ledger', `page=${p.id}`), style: { cursor: 'pointer' } })}
+          onRow={(p) => ({ onClick: () => toPage(p.id, only), style: { cursor: 'pointer' } })}
           columns={[
             { title: 'Ngày', key: 'date', render: (_, p) => <a>{fmt(p.date)}</a> },
-            ...(owner ? [branch] : []),
+            branch,
             { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : p.same ? <Tag>Trùng, đã bỏ qua</Tag> : p.byHand && !p.confirmed ? <Tag color="warning">Chưa gõ dòng nào</Tag> : <Tag>{p.byHand ? '✓ Gõ tay' : '✓ Đã chốt'}</Tag>) },
             { title: 'Đã tính (đ)', key: 'ok', align: 'right', render: (_, p) => dong(p.confirmedMoney) },
             { title: 'Chờ duyệt (đ)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? dong(p.draftMoney) : '–') },
           ]}
         />
       </Card>
-      {data && data.bills.length > 0 && (
-        <Card size="small" title={`Hóa đơn chưa có trong sổ thu (${data.bills.length})`}>
-          <Typography.Paragraph type="secondary">Mọi khoản thu đều phải ghi vào sổ thu. Mở trang sổ đúng ngày để ghép, hoặc bỏ nếu gửi trùng.</Typography.Paragraph>
+      {data && bills.length > 0 && (
+        <Card size="small" title={`Hóa đơn chưa có trong sổ thu (${bills.length})`}>
+          <Typography.Paragraph type="secondary">Mọi khoản thu đều phải ghi vào sổ thu. Mở trang sổ đúng ngày để ghép, hoặc bỏ nếu gửi trùng.{data.billsTotal > data.bills.length && ` Chỉ hiện ${dong(data.bills.length)} hóa đơn mới nhất trong ${dong(data.billsTotal)}${only ? ' của tất cả chi nhánh' : ''}.`}</Typography.Paragraph>
           <Table<LooseBill>
             size="small"
             rowKey="id"
-            dataSource={data.bills}
+            dataSource={bills}
             scroll={{ x: 'max-content' }}
             pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             expandable={{ expandRowByClick: true, expandedRowRender: (b) => <BillView bill={b} onSaved={load} /> }}
             columns={[
               { title: 'Số', key: 'no', render: (_, b) => b.serial ?? '?' },
               { title: 'Ngày', key: 'date', render: (_, b) => fmt(b.date) },
-              ...(owner ? [branch] : []),
+              branch,
               { title: 'Biển số', key: 'plate', render: (_, b) => b.plate ?? '–' },
               { title: 'Điện thoại', key: 'phone', render: (_, b) => b.phone ?? '–' },
               { title: 'Tổng (đ)', key: 'total', align: 'right', render: (_, b) => dong(b.total) },
               { title: '', key: 'act', align: 'right', render: (_, b) => (
                 <Space size={12} onClick={(e) => e.stopPropagation()}>
-                  {owner && b.photoId !== null && <a onClick={() => isPage(b)}>Đây là sổ thu</a>}
+                  {b.photoId !== null && <a onClick={() => isPage(b)}>Đây là sổ thu</a>}
                   <a onClick={() => drop(b)}>Bỏ</a>
                 </Space>
               ) },
@@ -158,10 +179,9 @@ function List() {
   );
 }
 
-function Detail({ id }: { id: number }) {
+function Detail({ id, only }: { id: number; only: string | null }) {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
-  const owner = useMe().role === 'owner';
   const [page, setPage] = useState<Page | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -181,8 +201,8 @@ function Detail({ id }: { id: number }) {
   useEffect(() => void load(), [load]);
 
   const back = (
-    <Button type="link" icon={<ArrowLeftOutlined />} style={{ paddingInline: 0 }} onClick={() => go('ledger')}>
-      Tất cả trang sổ
+    <Button type="link" icon={<ArrowLeftOutlined />} style={{ paddingInline: 0 }} onClick={() => toList(only)}>
+      {only ? `Các trang sổ ${only}` : 'Tất cả trang sổ'}
     </Button>
   );
   if (err)
@@ -249,7 +269,7 @@ function Detail({ id }: { id: number }) {
           await setPhotoKind(page.photoId, 'hoa_don');
           message.success('Đã đổi, đang đọc lại ảnh.');
           ledgerChanged();
-          go('ledger');
+          toList(only);
         } catch (e) {
           message.error((e as Error).message);
         }
@@ -271,7 +291,7 @@ function Detail({ id }: { id: number }) {
       await untypePage(page.id);
       message.success('Phần mềm sẽ đọc ảnh này.');
       ledgerChanged();
-      go('ledger');
+      toList(only);
     } catch (e) {
       message.error((e as Error).message);
     }
@@ -299,7 +319,7 @@ function Detail({ id }: { id: number }) {
           title="Ngày này đã có một trang sổ khác"
           description={
             <>
-              Hãy <a onClick={() => go('ledger', `page=${page.twin}`)}>mở trang kia</a> xem trước. Nếu cùng là một trang thì đừng gõ lại, tiền sẽ bị tính hai lần.
+              Hãy <a onClick={() => toPage(page.twin!, only)}>mở trang kia</a> xem trước. Nếu cùng là một trang thì đừng gõ lại, tiền sẽ bị tính hai lần.
             </>
           }
         />
@@ -309,7 +329,7 @@ function Detail({ id }: { id: number }) {
         <Col xs={24} xl={11}>
           <Card size="small" title="Ảnh gốc" style={{ position: 'sticky', top: 16 }}>
             <PagePhoto photoId={page.photoId} />
-            {owner && page.lines.every((l) => l.status !== 'removed') && !(page.byHand && page.lines.length) && (
+            {page.lines.every((l) => l.status !== 'removed') && !(page.byHand && page.lines.length) && (
               <a style={{ display: 'inline-block', marginTop: 8 }} onClick={isBill}>
                 Đây là hóa đơn, không phải sổ thu?
               </a>
@@ -368,6 +388,7 @@ function Detail({ id }: { id: number }) {
                   Duyệt {clear.length} dòng đọc rõ
                 </Button>
               )}
+              {page.lines.length > 0 && page.lines.every((l) => l.status !== 'draft') && <NextPage id={page.id} only={only} />}
               <Typography.Text type="secondary">
                 {!page.byHand ? 'Tiền đã đổi ra đồng: sổ ghi 3.229 thì ở đây là 3.229.000. Bấm vào dòng để sửa.' : page.date ? 'Gõ tiền như trong sổ: gõ 3229 thì phần mềm hiểu là 3.229.000. Lưu dòng nào là tính tiền dòng đó.' : 'Chọn ngày ghi trên trang sổ trước, rồi gõ từng dòng.'}
               </Typography.Text>
@@ -432,8 +453,25 @@ function Detail({ id }: { id: number }) {
   );
 }
 
+/** Where "Duyệt N dòng" was, once nothing waits here: on to the next page, without going back to the list. */
+function NextPage({ id, only }: { id: number; only: string | null }) {
+  const [next, setNext] = useState<PageRow | null | undefined>(undefined); // undefined = asking
+  useEffect(() => void loadPages().then((d) => setNext(nextWaiting(d.pages, id, only)), () => {}), [id, only]);
+  if (next === undefined) return null;
+  if (next === null) return <div style={{ color: 'var(--ink2)' }}>✓ {only ?? 'Tất cả chi nhánh'}: không còn trang nào chờ duyệt.</div>;
+  return (
+    <Space wrap>
+      <Button type="primary" onClick={() => toPage(next.id, only)}>
+        Trang chờ duyệt tiếp theo ›
+      </Button>
+      <Typography.Text type="secondary">
+        {next.branch.code}, {fmt(next.date)}, {next.draft} dòng
+      </Typography.Text>
+    </Space>
+  );
+}
+
 function State({ l }: { l: Line }) {
-  const me = useMe();
   const { token } = theme.useToken();
   const why = lineReasons(l);
   return (
@@ -448,7 +486,7 @@ function State({ l }: { l: Line }) {
           <PhotoLink photoId={l.bill.photoId}>Xem ảnh hóa đơn</PhotoLink>
         </div>
       )}
-      {l.customerId !== null && mayOpen(me.role, 'customers') && (
+      {l.customerId !== null && (
         <div>
           {/* The row opens on click: this link must not open it too. */}
           <a onClick={(e) => (e.stopPropagation(), go('customers', `id=${l.customerId}`))}>Xem khách hàng</a>

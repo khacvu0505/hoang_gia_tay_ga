@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { CookieOptions, Request, Response } from 'express';
-import { AlsoManager, CurrentUser, Public } from './auth.guard.js';
+import { AlsoAccountant, CurrentUser, Public } from './auth.guard.js';
 import { AuthService, COOKIE, readCookie, SESSION_DAYS, type Me } from './auth.service.js';
 
 /** HttpOnly: page scripts cannot read it. Lax: other websites cannot send it with a POST. Secure whenever the visitor uses https. */
@@ -25,7 +25,7 @@ export class AuthController {
     return user;
   }
 
-  @AlsoManager()
+  @AlsoAccountant()
   @Get('me')
   me(@CurrentUser() user: Me): Me {
     return user;
@@ -41,7 +41,7 @@ export class AuthController {
   }
 
   /** Body { oldPassword, newPassword }. */
-  @AlsoManager()
+  @AlsoAccountant()
   @Post('password')
   @HttpCode(200)
   async password(@CurrentUser() user: Me, @Req() req: Request, @Body() body: { oldPassword?: unknown; newPassword?: unknown } | undefined) {

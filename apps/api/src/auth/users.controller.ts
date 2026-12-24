@@ -11,13 +11,13 @@ export class UsersController {
     return this.users.list();
   }
 
-  /** Body { login, name, role: "owner" | "manager", branchId? }. Returns the first password once. */
+  /** Body { login, name, role: "owner" | "accountant" }. Returns the first password once. */
   @Post()
   create(@Body() body: { login?: unknown } | undefined) {
     return this.users.create(parseLogin(body?.login), parseUser(body));
   }
 
-  /** Body { name, role, branchId? }. The login name cannot change. */
+  /** Body { name, role }. The login name cannot change. */
   @Put(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
     return this.users.update(id, parseUser(body));

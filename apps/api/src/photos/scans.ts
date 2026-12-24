@@ -33,14 +33,14 @@ export function history(rows: ScanRow[], first: Date | null, now: number) {
   return [...done, ...missed].sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-/** Branches away in the newest scan (`rows` newest first), and since when without a break. One store, or all. */
-export function awayNow(rows: ScanRow[], store?: number): { since: Date; codes: string[]; all: boolean; why: string } | null {
+/** Branches away in the newest scan (`rows` newest first), and since when without a break. */
+export function awayNow(rows: ScanRow[]): { since: Date; codes: string[]; all: boolean; why: string } | null {
   if (!rows.length) return null;
-  const away = problemsOf(rows[0]).filter((p) => p.away !== undefined && (store === undefined || p.away === store));
+  const away = problemsOf(rows[0]).filter((p) => p.away !== undefined);
   if (!away.length) return null;
   const since = away.map((a) => {
     const back = rows.findIndex((r) => !problemsOf(r).some((p) => p.away === a.away));
     return rows[(back < 0 ? rows.length : back) - 1].startedAt.getTime();
   });
-  return { since: new Date(Math.min(...since)), codes: away.map((a) => a.branch), all: store !== undefined || away.length === rows[0].folders, why: away[0].why };
+  return { since: new Date(Math.min(...since)), codes: away.map((a) => a.branch), all: away.length === rows[0].folders, why: away[0].why };
 }

@@ -90,7 +90,7 @@ function setup() {
   const drive = { download: vi.fn(async (d: string): Promise<Buffer | null> => (d === 'gone' ? null : Buffer.from('img'))) };
   return { service: new ReviewService(db as unknown as PrismaService, drive as unknown as Drive), pages, lines, bills, customers, vehicles, logs, drive, photos, typing: () => Object.assign(db, typing) };
 }
-const owner = { userId: 7, store: undefined };
+const owner = { userId: 7 };
 const input = (o: Partial<LineInput> = {}): LineInput => ({ plate: '10001', phone: '0900000001', bike: 'Vision', work: 'Nhớt', cash: 180_000, transfer: null, billId: null, ...o });
 
 describe('approving a line', () => {
@@ -145,22 +145,19 @@ describe('typing a page by hand', () => {
   const start = async () => {
     const t = setup();
     t.typing();
-    return { ...t, id: (await t.service.typePage(21, owner)).id };
+    return { ...t, id: (await t.service.typePage(21)).id };
   };
   it('opens one page for the photo, however often it is asked for', async () => {
     const t = await start();
     expect(t.pages.at(-1)).toMatchObject({ id: t.id, branchId: 1, photoId: 21, byHand: true, date: null });
     expect(t.photos[0].kind).toBe('so_thu');
-    expect(await t.service.typePage(21, owner)).toEqual({ id: t.id });
+    expect(await t.service.typePage(21)).toEqual({ id: t.id });
     expect(t.pages).toHaveLength(3);
   });
-  it('not from a hóa đơn, a photo taken away, or one of another store', async () => {
+  it('not from a hóa đơn or a photo taken away', async () => {
     const t = await start();
-    await expect(t.service.typePage(22, owner)).rejects.toThrow('là hóa đơn');
-    await expect(t.service.typePage(23, owner)).rejects.toThrow('Không có ảnh');
-    await expect(t.service.typePage(21, { userId: 8, store: 2 })).rejects.toThrow('Không có ảnh');
-    await expect(t.service.addLine(t.id, 1, input(), { userId: 8, store: 2 })).rejects.toThrow('Không tìm thấy');
-    await expect(t.service.untype(t.id, { userId: 8, store: 2 })).rejects.toThrow('Không tìm thấy');
+    await expect(t.service.typePage(22)).rejects.toThrow('là hóa đơn');
+    await expect(t.service.typePage(23)).rejects.toThrow('Không có ảnh');
   });
   it('a line counts at once, with customer, hóa đơn and log; the same checks as approving', async () => {
     const t = await start();
@@ -188,13 +185,13 @@ describe('typing a page by hand', () => {
   });
   it('goes back to the software only while nothing was typed', async () => {
     const t = await start();
-    await t.service.untype(t.id, owner);
+    await t.service.untype(t.id);
     expect(t.pages).toHaveLength(2);
-    const { id } = await t.service.typePage(21, owner);
+    const { id } = await t.service.typePage(21);
     await t.service.setDate(id, new Date('2026-12-23'), owner);
     await t.service.addLine(id, 1, input(), owner);
-    await expect(t.service.untype(id, owner)).rejects.toThrow('đã có dòng');
-    await expect(t.service.untype(1, owner)).rejects.toThrow('do phần mềm đọc');
+    await expect(t.service.untype(id)).rejects.toThrow('đã có dòng');
+    await expect(t.service.untype(1)).rejects.toThrow('do phần mềm đọc');
   });
 });
 
@@ -225,10 +222,9 @@ describe('a page sent twice', () => {
     await expect(t.service.confirm(5, input({ replaces: 1 }), owner)).rejects.toThrow('Dòng cũ');
     expect(t.lines.at(-1)!.status).toBe('draft');
   });
-  it('Bỏ cả trang: all or none, only waiting lines of one page of the own store', async () => {
+  it('Bỏ cả trang: all or none, only waiting lines of one page', async () => {
     const t = setup();
     await expect(t.service.removeMany([1, 4], owner)).rejects.toThrow('Không tìm thấy');
-    await expect(t.service.removeMany([1], { userId: 8, store: 2 })).rejects.toThrow('Không tìm thấy');
     await t.service.removeMany([1, 2], owner);
     expect(t.lines.slice(0, 3).map((l) => l.status)).toEqual(['removed', 'removed', 'draft']);
     expect(t.bills[1]).toMatchObject({ lineId: null, status: 'draft' });
@@ -282,12 +278,17 @@ describe('undo and remove', () => {
   });
 });
 
-it('a trưởng cửa hàng cannot reach another store in any way', async () => {
-  const t = setup();
-  const other = { userId: 8, store: 2 };
-  const calls = [t.service.confirm(1, input(), other), t.service.confirmMany([1], other), t.service.remove(1, other), t.service.reopen(1, other), t.service.removeBill(11, other), t.service.setDate(1, new Date('2026-12-21'), other), t.service.image(1, 2)];
-  for (const c of await Promise.allSettled(calls)) expect(c).toMatchObject({ status: 'rejected', reason: { status: 404 } });
-  expect([t.logs, t.lines[0].status, t.drive.download.mock.calls]).toEqual([[], 'draft', []]);
+it('the list: an old page that still waits is never pushed out by newer ones that are done', async () => {
+  const branch = { code: 'CN01', name: 'A' };
+  const page = (id: number, o: Row = {}, ...status: string[]): Row => ({ id, branch, byHand: false, date: null, photo: { uploadedAt: new Date() }, lines: status.map((s) => ({ status: s, reasons: [], cash: 1000, transfer: null })), ...o });
+  const all = [page(1, {}, 'confirmed', 'draft'), page(2, { byHand: true }), ...Array.from({ length: 400 }, (_, i) => page(10 + i, {}, 'confirmed')), page(500, {}, 'draft')];
+  // Reads the filters the way the database does, so a wrong one is found here.
+  const open = (p: Row, w: Row) => w.OR.some((o: Row) => (o.lines.some ? p.lines.some((l: Row) => l.status === o.lines.some.status) : p.byHand === o.byHand && p.lines.length === 0));
+  const findMany = async ({ where: w, take }: Row) => all.filter((p) => (w.NOT ? !open(p, w.NOT) : open(p, w))).sort((a, b) => b.id - a.id).slice(0, take);
+  const service = new ReviewService({ ledgerPage: { findMany }, repairBill: { findMany: async () => [], count: async () => 412 } } as unknown as PrismaService, {} as Drive);
+  const { pages, billsTotal } = await service.list();
+  expect(pages.slice(0, 3).map((p) => [p.id, p.draft])).toEqual([[500, 1], [2, 0], [1, 1]]);
+  expect([pages.length, new Set(pages.map((p) => p.id)).size, pages.at(-1)!.id, billsTotal]).toEqual([303, 303, 110, 412]);
 });
 
 it('only real pictures are shown', async () => {
@@ -351,9 +352,8 @@ describe('correcting a hóa đơn', () => {
     await t.service.editBill(12, { items: [{ ...same[0], amount: 999_000 }, same[1]], notes: null }, owner);
     expect(t.lines[1]).toEqual(line);
   });
-  it('not for another store, a removed hóa đơn, or an item that is not there', async () => {
+  it('not for a removed hóa đơn or an item that is not there', async () => {
     const t = setup();
-    await expect(t.service.editBill(13, text, { userId: 8, store: 1 })).rejects.toThrow('Không tìm thấy');
     await expect(t.service.editBill(11, { items: [text.items[0], { no: 9, work: 'y', amount: null }], notes: null }, owner)).rejects.toThrow('đã thay đổi');
     t.bills[0].status = 'removed';
     await expect(t.service.editBill(11, text, owner)).rejects.toThrow('đã bị bỏ');

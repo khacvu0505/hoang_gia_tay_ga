@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
+import { AlsoAccountant } from '../auth/auth.guard.js';
 import { CustomersService, parseBike, parseCustomer, parseName, parsePage } from './customers.service.js';
 
-/** Khách hàng. Owner only for now: customers are shared by all branches. */
+/** Khách hàng, shared by all branches. */
+@AlsoAccountant()
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
