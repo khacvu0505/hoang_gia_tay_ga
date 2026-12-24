@@ -102,6 +102,9 @@ body { margin: 0; color: var(--ink); background: radial-gradient(760px 420px at 
 .hg-lg .hg-b { padding: 4px 8px; margin: 0 -8px; border-radius: 8px; transition: background .15s, color .15s; }
 
 /* ---- Kinh doanh ---- */
+/* One branch: the chart beside its table; under each other when there is no room. */
+.hg-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 32px; align-items: start; } .hg-split > * { min-width: 0; } .hg-split > :only-child { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .hg-split { grid-template-columns: minmax(0, 1fr); } }
 .hg-cards { display: grid; grid-template-columns: 5fr 4.3fr 3.4fr; gap: 14px; }
 .hg-cards .hg-card { display: flex; flex-direction: column; padding: 16px 20px; }
 .hg-cards .hg-n { font-size: 30px; line-height: 1.25; display: block; }

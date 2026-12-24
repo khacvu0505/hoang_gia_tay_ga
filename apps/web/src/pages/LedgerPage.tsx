@@ -6,6 +6,7 @@ import { ArrowLeftOutlined, CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
+import { linkOf } from '../customers/customers';
 import { confirmLines, inOrder, isClear, type Line, lineReasons, linesToShow, loadPage, loadPages, type LooseBill, moneyOf, newLine, nextWaiting, type Page, type PageRow, type Pages, pageReasons, removeBill, removeLines, reopenBill, setPageDate, setPhotoKind, dong, totals, untypePage, waitText } from '../ledger/ledger';
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
@@ -556,10 +557,10 @@ function State({ l }: { l: Line }) {
           <PhotoLink photoId={l.bill.photoId}>Xem ảnh hóa đơn</PhotoLink>
         </div>
       )}
-      {l.customerId !== null && (
+      {l.status === 'confirmed' && (l.customerId !== null || l.plate) && (
         <div>
           {/* The row opens on click: this link must not open it too. */}
-          <a onClick={(e) => (e.stopPropagation(), go('customers', `id=${l.customerId}`))}>Xem khách hàng</a>
+          <a onClick={(e) => (e.stopPropagation(), go('customers', linkOf(l.customerId, l.plate)))}>Xem khách hàng</a>
         </div>
       )}
     </div>

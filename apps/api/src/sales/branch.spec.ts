@@ -3,7 +3,7 @@ import 'dotenv/config';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BranchSalesService, monthPeriods, parseBills, parseMonth, yearOfMonths } from './branch.service.js';
-import { type BranchDayRow, branchDaysSql, branchMonthsSql } from './branch.sql.js';
+import { billDaysSql, type BranchDayRow, branchDaysSql, branchMonthsSql, undatedBillsSql } from './branch.sql.js';
 import { barsOf } from './periods.js';
 import type { Sources } from './sales.sql.js';
 
@@ -61,6 +61,18 @@ describe.skipIf(!prisma)('one branch (read-only)', () => {
   });
   it('its months, up to the newest day that is over', async () => {
     expect(await prisma!.$queryRaw(branchMonthsSql(1, '2026-12-22', src))).toEqual([{ month: '2026-11', revenue: 100, days: 1 }, { month: '2026-12', revenue: 70, days: 1 }]);
+  });
+  it('hóa đơn: approved ones are under the day of their sổ thu, the others under the day on the paper', async () => {
+    const bills = {
+      ...src,
+      // 1, 2: approved, misread or unread day · 3: its line still waits · 4: no line · 5: no day at all · 6: removed · 7: other branch
+      bill: Prisma.sql`(SELECT * FROM (VALUES (1, 1, 2, 'confirmed', '2026-01-21'::date, '049', '30940', NULL, 'Anh Đức'), (2, 1, 2, 'confirmed', NULL, '045', '80014', NULL, NULL), (3, 1, 4, 'draft', '2026-12-05', '051', NULL, '0900000001', NULL), (4, 1, NULL::int, 'draft', '2026-01-21', '052', NULL, NULL, NULL), (5, 1, NULL, 'draft', NULL, '053', NULL, NULL, NULL), (6, 1, 2, 'removed', '2026-12-01', '054', NULL, NULL, NULL), (7, 2, 5, 'confirmed', '2026-12-01', '055', NULL, NULL, NULL)) x(id, branch_id, line_id, status, date, serial, plate, phone, customer_name))`,
+    };
+    const ask = async (from: string, to: string, q = '') => (await prisma!.$queryRaw<{ id: number; date: string }[]>(billDaysSql(1, { from, to, q }, bills))).map((b) => `${b.id} ${b.date}`);
+    expect(await ask('2026-12-01', '2026-12-31')).toEqual(['3 2026-12-05', '1 2026-12-01', '2 2026-12-01']);
+    expect(await ask('2026-01-01', '2026-01-31')).toEqual(['4 2026-01-21']);
+    expect([await ask('2026-12-01', '2026-12-31', '309.40'), await ask('2026-12-01', '2026-12-31', 'anh'), await ask('2026-12-01', '2026-12-31', '%')]).toEqual([['1 2026-12-01'], ['1 2026-12-01'], []]);
+    expect(await prisma!.$queryRaw(undatedBillsSql(1, bills))).toEqual([{ n: 1 }]);
   });
   it('the real tables: the month adds up in all three places, and hóa đơn come in pages', async () => {
     const s = new BranchSalesService(prisma!);

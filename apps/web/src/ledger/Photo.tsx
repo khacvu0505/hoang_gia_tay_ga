@@ -54,13 +54,36 @@ export function PhotoLink({ photoId, children }: { photoId: number; children: Re
   );
 }
 
-/** The hóa đơn photo, small; a click opens it large. */
+/** The hóa đơn photo, small; a click opens it large. It comes from Drive, which can be slow or away for a moment. */
 export function BillPhoto({ photoId }: { photoId: number }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <Typography.Text type="secondary">Không mở được ảnh hóa đơn.</Typography.Text>;
+  const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
+  const [again, setAgain] = useState(0); // in the address, so that the browser really asks once more
+  if (state === 'failed') {
+    return (
+      <span onClick={(e) => e.stopPropagation()} style={{ width: 180 }}>
+        <Typography.Text type="secondary">Chưa mở được ảnh hóa đơn.</Typography.Text>{' '}
+        <a
+          onClick={() => {
+            setAgain((n) => n + 1);
+            setState('loading');
+          }}
+        >
+          Thử lại
+        </a>
+      </span>
+    );
+  }
   return (
-    <span onClick={(e) => e.stopPropagation()}>
-      <Image src={photoUrl(photoId)} alt="Ảnh hóa đơn" width={180} style={{ maxHeight: 240, objectFit: 'cover', objectPosition: 'top', borderRadius: 6 }} onError={() => setFailed(true)} />
+    <span onClick={(e) => e.stopPropagation()} style={{ position: 'relative', minHeight: state === 'loading' ? 120 : undefined }}>
+      {state === 'loading' && <Spin style={{ position: 'absolute', inset: 0, margin: 'auto', height: 32 }} />}
+      <Image
+        src={`${photoUrl(photoId)}${again ? `?again=${again}` : ''}`}
+        alt={state === 'ok' ? 'Ảnh hóa đơn' : ''}
+        width={180}
+        style={{ maxHeight: 240, objectFit: 'cover', objectPosition: 'top', borderRadius: 6 }}
+        onLoad={() => setState('ok')}
+        onError={() => setState('failed')}
+      />
     </span>
   );
 }

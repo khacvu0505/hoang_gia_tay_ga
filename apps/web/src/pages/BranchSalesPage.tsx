@@ -229,8 +229,18 @@ function Against({ line, name }: { line: ReturnType<typeof compareLines>[number]
   );
 }
 
+/** The newest rows; the rest opens with one click, so that the hóa đơn below stay near. */
+const ROWS = 7;
+const Fold = ({ all, open, onOpen, name }: { all: number; open: boolean; onOpen: (open: boolean) => void; name: string }) =>
+  all <= ROWS ? null : (
+    <Button type="link" aria-expanded={open} style={{ paddingInline: 8, marginTop: 4 }} onClick={() => onOpen(!open)}>
+      {open ? 'Thu gọn' : `Xem đủ ${all} ${name}`}
+    </Button>
+  );
+
 function Days({ branch, data, onDay }: { branch: SalesBranch; data: Shown; onDay: (d: string) => void }) {
   const { to } = data;
+  const [open, setOpen] = useState(false);
   const month = dayjs(to).month() + 1;
   const lines = dayLines(data, to);
   const byDay = [...lines].reverse();
@@ -253,51 +263,55 @@ function Days({ branch, data, onDay }: { branch: SalesBranch; data: Shown; onDay
     );
   };
   return (
-    <>
+    <div className="hg-split">
       {lines.some((l) => l.revenue !== null) && (
         <MonthWave
           values={byDay.map((l) => l.revenue)}
           days={dayjs(to).daysInMonth()}
           month={month}
           need={null}
-          size={phone ? { height: 190, top: 64 } : { height: 170, top: 40 }}
+          size={phone ? { height: 190, top: 64 } : { height: 300, top: 40 }}
           tip={tip}
           label={`Doanh thu từng ngày của ${branch.name} trong tháng ${month}. Dùng phím mũi tên để xem từng ngày.`}
         />
       )}
-      <p className="hg-lb" style={{ margin: '14px 0 8px' }}>
-        Bấm vào ngày để xem hóa đơn của ngày đó.
-      </p>
-      <Table<DayLine>
-        size="small"
-        rowKey="date"
-        dataSource={lines}
-        pagination={false}
-        onRow={(l) => ({ onClick: () => onDay(l.date), style: { cursor: 'pointer' } })}
-        columns={[
-          {
-            title: 'Ngày',
-            key: 'date',
-            render: (_, l) => (
-              <button type="button" className="hg-b hg-name" style={{ whiteSpace: 'nowrap' }}>
-                {WEEKDAY_SHORT[dayjs(l.date).day()]} {dm(l.date)}
-              </button>
-            ),
-          },
-          { title: 'Doanh thu', key: 'now', align: 'right', render: (_, l) => (l.revenue === null ? <span className="hg-lb">{l.state === 'waits' ? 'Chờ duyệt' : 'Chưa có sổ thu'}</span> : vndExact(l.revenue)) },
-          { title: 'Lượt khách', key: 'visits', align: 'right', responsive: ['md'], render: (_, l) => l.visits ?? '–' },
-          { title: phone ? 'Tháng trước' : 'Cùng ngày tháng trước', key: 'before', align: 'right', render: (_, l) => <span style={{ color: 'var(--ink2)' }}>{l.before === null ? '–' : vndExact(l.before)}</span> },
-          ...(lines.some((l) => l.waiting > 0) ? [{ title: 'Đang chờ duyệt', key: 'waiting', align: 'right' as const, responsive: ['md' as const], render: (_: unknown, l: DayLine) => (l.waiting ? vndExact(l.waiting) : '–') }] : []),
-        ]}
-      />
-    </>
+      <div>
+        <p className="hg-lb" style={{ margin: '0 0 8px' }}>
+          Bấm vào ngày để xem hóa đơn của ngày đó.
+        </p>
+        <Table<DayLine>
+          size="small"
+          rowKey="date"
+          dataSource={open ? lines : lines.slice(0, ROWS)}
+          pagination={false}
+          onRow={(l) => ({ onClick: () => onDay(l.date), style: { cursor: 'pointer' } })}
+          columns={[
+            {
+              title: 'Ngày',
+              key: 'date',
+              render: (_, l) => (
+                <button type="button" className="hg-b hg-name" style={{ whiteSpace: 'nowrap' }}>
+                  {WEEKDAY_SHORT[dayjs(l.date).day()]} {dm(l.date)}
+                </button>
+              ),
+            },
+            { title: 'Doanh thu', key: 'now', align: 'right', render: (_, l) => (l.revenue === null ? <span className="hg-lb">{l.state === 'waits' ? 'Chờ duyệt' : 'Chưa có sổ thu'}</span> : vndExact(l.revenue)) },
+            { title: 'Lượt khách', key: 'visits', align: 'right', responsive: ['md'], render: (_, l) => l.visits ?? '–' },
+            ...(lines.some((l) => l.waiting > 0) ? [{ title: 'Đang chờ duyệt', key: 'waiting', align: 'right' as const, responsive: ['md' as const], render: (_: unknown, l: DayLine) => (l.waiting ? vndExact(l.waiting) : '–') }] : []),
+          ]}
+        />
+        <Fold all={lines.length} open={open} onOpen={setOpen} name="ngày" />
+      </div>
+    </div>
   );
 }
 
 function MonthsTab({ months, month, onMonth }: { months: Months; month: string; onMonth: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
   if (months.err) return <Alert type="error" showIcon title={`Không tải được các tháng: ${months.err}`} />;
   if (!months.data) return <Loading />;
   const lines = monthLines(months.data.months);
+  const rows = [...lines].reverse();
   const year = lines.at(-1)?.month.slice(0, 4) ?? '';
   const tip = (i: number): ReactNode => {
     const l = lines[i];
@@ -315,48 +329,53 @@ function MonthsTab({ months, month, onMonth }: { months: Months; month: string; 
     );
   };
   return (
-    <>
-      <div className="hg-lg" style={{ margin: '0 0 4px' }}>
-        <span>
-          <i className="hg-sq" />
-          12 tháng gần nhất
-        </span>
-        <span>
-          <i className="hg-sq o" />
-          Cùng tháng năm trước
-        </span>
+    <div className="hg-split">
+      <div>
+        <div className="hg-lg" style={{ margin: '0 0 4px' }}>
+          <span>
+            <i className="hg-sq" />
+            12 tháng gần nhất
+          </span>
+          <span>
+            <i className="hg-sq o" />
+            Cùng tháng năm trước
+          </span>
+        </div>
+        {lines.length > 0 && (
+          <PairBars pairs={lines.map((l) => ({ now: l.now, before: l.before ?? 0 }))} name={(i, w) => `${w < 44 ? '' : 'Th'}${Number(lines[i].month.slice(5))}`} tip={tip} label="Doanh thu 12 tháng gần nhất và cùng tháng năm trước. Dùng phím mũi tên để xem từng tháng." />
+        )}
       </div>
-      {lines.length > 0 && (
-        <PairBars pairs={lines.map((l) => ({ now: l.now, before: l.before ?? 0 }))} name={(i, w) => `${w < 44 ? '' : 'Th'}${Number(lines[i].month.slice(5))}`} tip={tip} label="Doanh thu 12 tháng gần nhất và cùng tháng năm trước. Dùng phím mũi tên để xem từng tháng." />
-      )}
-      <p className="hg-lb" style={{ margin: '14px 0 8px' }}>
-        So cùng số ngày, chỉ tính ngày có sổ thu ở cả hai năm. Bấm vào tháng để mở.
-      </p>
-      <Table<MonthLine>
-        size="small"
-        rowKey="month"
-        dataSource={[...lines].reverse()}
-        pagination={false}
-        onRow={(l) => (l.total === null ? {} : { onClick: () => onMonth(l.month), style: { cursor: 'pointer' } })}
-        columns={[
-          {
-            title: 'Tháng',
-            key: 'month',
-            render: (_, l) =>
-              l.total === null ? (
-                monthName(l.month)
-              ) : (
-                <button type="button" className="hg-b hg-name" aria-current={l.month === month || undefined}>
-                  {l.month === month ? <b>{monthName(l.month)}</b> : monthName(l.month)}
-                </button>
-              ),
-          },
-          { title: 'Doanh thu', key: 'now', align: 'right', render: (_, l) => (l.total === null ? <span className="hg-lb">Chưa có sổ thu</span> : vndExact(l.total)) },
-          { title: 'Cùng tháng năm trước', key: 'before', align: 'right', responsive: ['md'], render: (_, l) => <span style={{ color: 'var(--ink2)' }}>{l.before === null ? '–' : vndExact(l.before)}</span> },
-          { title: 'Tăng, giảm', key: 'change', align: 'right', render: (_, l) => <Change share={l.change} /> },
-        ]}
-      />
-    </>
+      <div>
+        <p className="hg-lb" style={{ margin: '0 0 8px' }}>
+          So cùng số ngày, chỉ tính ngày có sổ thu ở cả hai năm. Bấm vào tháng để mở.
+        </p>
+        <Table<MonthLine>
+          size="small"
+          rowKey="month"
+          dataSource={open ? rows : rows.slice(0, ROWS)}
+          pagination={false}
+          onRow={(l) => (l.total === null ? {} : { onClick: () => onMonth(l.month), style: { cursor: 'pointer' } })}
+          columns={[
+            {
+              title: 'Tháng',
+              key: 'month',
+              render: (_, l) =>
+                l.total === null ? (
+                  monthName(l.month)
+                ) : (
+                  <button type="button" className="hg-b hg-name" aria-current={l.month === month || undefined}>
+                    {l.month === month ? <b>{monthName(l.month)}</b> : monthName(l.month)}
+                  </button>
+                ),
+            },
+            { title: 'Doanh thu', key: 'now', align: 'right', render: (_, l) => (l.total === null ? <span className="hg-lb">Chưa có sổ thu</span> : vndExact(l.total)) },
+            { title: 'Cùng tháng năm trước', key: 'before', align: 'right', responsive: ['md'], render: (_, l) => <span style={{ color: 'var(--ink2)' }}>{l.before === null ? '–' : vndExact(l.before)}</span> },
+            { title: 'Tăng, giảm', key: 'change', align: 'right', render: (_, l) => <Change share={l.change} /> },
+          ]}
+        />
+        <Fold all={rows.length} open={open} onOpen={setOpen} name="tháng" />
+      </div>
+    </div>
   );
 }
 

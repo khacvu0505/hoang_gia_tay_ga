@@ -7,17 +7,19 @@ import dayjs from 'dayjs';
 import { go } from '../App';
 import { CustomerDrawer } from '../customers/CustomerDrawer';
 import { CustomerModal } from '../customers/CustomerModal';
-import { type CustomerRow, digits, isPhone, loadCustomers, PAGE_SIZE, phoneText } from '../customers/customers';
+import { type CustomerRow, digits, isPhone, linkOf, loadCustomers, PAGE_SIZE, phoneText, readLink } from '../customers/customers';
 import { vndExact } from '../sales/sales';
 
-/** `#/customers?id=5` opens that customer. */
-const readId = () => Number(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) || null;
+/** `#/customers?id=5` opens that customer, `?plate=30940` the visits of that plate without a phone. */
+const readOpen = () => readLink(window.location.hash);
+const keyOf = (c: CustomerRow) => linkOf(c.id, c.plates[0]);
+const none = <Typography.Text type="secondary">không có</Typography.Text>;
 const DEBOUNCE_MS = 250;
 /** One bike per line, so a plate and its type stand next to each other. */
 const perBike = (all: (string | null)[]) => (all.length ? all.map((x, i) => <div key={i}>{x ?? '–'}</div>) : '–');
 
 export function CustomersPage() {
-  const [id, setId] = useState(readId);
+  const [link, setLink] = useState(readOpen);
   const [text, setText] = useState('');
   const [asked, setAsked] = useState({ q: '', page: 1 });
   const [data, setData] = useState<{ total: number; customers: CustomerRow[] } | null>(null);
@@ -27,7 +29,7 @@ export function CustomersPage() {
   const last = useRef(0);
 
   useEffect(() => {
-    const on = () => setId(readId());
+    const on = () => setLink(readOpen());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -52,13 +54,13 @@ export function CustomersPage() {
   }, [asked]);
   useEffect(() => void load(), [load]);
 
-  const open = (n: number) => go('customers', `id=${n}`);
+  const open = (to: string) => go('customers', to);
   const phone = Grid.useBreakpoint().md === false;
   const nobody = asked.q ? `Không có khách nào khớp "${asked.q}"` : 'Chưa có khách hàng nào';
   const paging = { current: asked.page, pageSize: PAGE_SIZE, total: data?.total ?? 0, hideOnSinglePage: true, showSizeChanger: false, onChange: (page: number) => setAsked((a) => ({ ...a, page })) };
   return (
     <Page>
-      <PageHead title="Khách hàng">Khách tự có ở đây khi dòng sổ thu của họ được duyệt. Bấm vào khách để xem lịch sử sửa xe.</PageHead>
+      <PageHead title="Khách hàng">Khách tự có ở đây khi dòng sổ thu của họ được duyệt; lượt không có số điện thoại thì gom theo biển số xe. Bấm vào khách để xem lịch sử sửa xe.</PageHead>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Input.Search allowClear aria-label="Tìm khách hàng" placeholder="Tìm số điện thoại, biển số hoặc tên" style={{ width: phone ? '100%' : 340 }} value={text} onChange={(e) => setText(e.target.value)} />
         {data && <Typography.Text type="secondary">{data.total.toLocaleString('vi-VN')} khách</Typography.Text>}
@@ -73,11 +75,13 @@ export function CustomersPage() {
         ) : (
           <div className="hg-list">
             {data?.customers.map((c) => (
-              <button key={c.id} type="button" className="hg-b" onClick={() => open(c.id)}>
-                <b>{c.name ?? phoneText(c.phone)}</b>
+              <button key={keyOf(c)} type="button" className="hg-b" onClick={() => open(keyOf(c))}>
+                <b>{c.name ?? (c.phone ? phoneText(c.phone) : `Xe ${c.plates[0]}`)}</b>
                 <span className="hg-n">{vndExact(c.paid)}</span>
                 <span className="hg-lb">
-                  {[c.name && phoneText(c.phone), c.plates.map((p, i) => [p, c.bikes[i]].filter(Boolean).join(' ')).join(', ')].filter(Boolean).join(', ') || 'chưa có biển số'}
+                  {c.phone === null
+                    ? [c.bikes[0], 'không có số điện thoại'].filter(Boolean).join(', ')
+                    : [c.name && phoneText(c.phone), c.plates.map((p, i) => [p, c.bikes[i]].filter(Boolean).join(' ')).join(', ')].filter(Boolean).join(', ') || 'chưa có biển số'}
                 </span>
                 <span className="hg-lb">{c.visits ? `${c.visits} lần, ${dayjs(c.lastVisit).format('DD/MM')}` : 'chưa ghé'}</span>
               </button>
@@ -89,17 +93,17 @@ export function CustomersPage() {
       ) : (
       <Table<CustomerRow>
         size="small"
-        rowKey="id"
+        rowKey={keyOf}
         loading={loading}
         dataSource={data?.customers}
         scroll={{ x: 'max-content' }}
         locale={{ emptyText: nobody }}
         pagination={paging}
-        onRow={(c) => ({ onClick: () => open(c.id), style: { cursor: 'pointer' } })}
+        onRow={(c) => ({ onClick: () => open(keyOf(c)), style: { cursor: 'pointer' } })}
         columns={[
-          { title: 'Điện thoại', key: 'phone', render: (_, c) => <a>{phoneText(c.phone)}</a> },
-          { title: 'Tên', key: 'name', render: (_, c) => c.name ?? <Typography.Text type="secondary">chưa có tên</Typography.Text> },
-          { title: 'Biển số xe', key: 'plates', render: (_, c) => perBike(c.plates) },
+          { title: 'Điện thoại', key: 'phone', render: (_, c) => (c.phone ? <a>{phoneText(c.phone)}</a> : none) },
+          { title: 'Tên', key: 'name', render: (_, c) => c.name ?? (c.phone ? <Typography.Text type="secondary">chưa có tên</Typography.Text> : none) },
+          { title: 'Biển số xe', key: 'plates', render: (_, c) => (c.phone ? perBike(c.plates) : <a>{c.plates[0]}</a>) },
           { title: 'Loại xe', key: 'bikes', render: (_, c) => perBike(c.bikes) },
           { title: 'Lần gần nhất', key: 'last', render: (_, c) => (c.lastVisit ? dayjs(c.lastVisit).format('DD/MM/YYYY') : 'chưa ghé') },
           { title: 'Số lần', dataIndex: 'visits', align: 'right' },
@@ -107,7 +111,7 @@ export function CustomersPage() {
         ]}
       />
       )}
-      <CustomerDrawer id={id} onClose={() => go('customers')} onChanged={() => void load()} />
+      <CustomerDrawer link={link} onClose={() => go('customers')} onChanged={() => void load()} />
       {adding && (
         <CustomerModal
           phone={isPhone(text) ? digits(text) : ''}
@@ -115,7 +119,7 @@ export function CustomersPage() {
           onSaved={(n) => {
             setAdding(false);
             void load();
-            open(n);
+            open(linkOf(n, null));
           }}
         />
       )}

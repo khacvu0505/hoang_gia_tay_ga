@@ -34,11 +34,11 @@ export function branchSheets(branch: { code: string; name: string }, data: Branc
     },
     {
       name: 'Hóa đơn',
-      widths: [10, 13, 11, 14, 14, 24, 15, 22, 40],
+      widths: [10, 13, 16, 11, 14, 14, 24, 15, 22, 40],
       rows: [
         ...top(`hóa đơn tháng ${month}`, 'Hóa đơn chỉ để đối chiếu, không cộng vào doanh thu.', ...(bills.total > bills.bills.length ? [`Chỉ có ${bills.bills.length} trong ${bills.total} hóa đơn.`] : []), ...sample),
-        heads('Số', 'Ngày', 'Biển số', 'Loại xe', 'Điện thoại', 'Khách', 'Tổng', 'Trạng thái', 'Ghi chú'),
-        ...bills.bills.map((b): Cell[] => [b.serial, b.date && { day: b.date }, b.plate, b.bike, b.phone, b.customerName, b.total, BILL_STATE[b.state], b.notes]),
+        heads('Số', 'Ngày', 'Ngày trên giấy', 'Biển số', 'Loại xe', 'Điện thoại', 'Khách', 'Tổng', 'Trạng thái', 'Ghi chú'),
+        ...bills.bills.map((b): Cell[] => [b.serial, b.date && { day: b.date }, b.paperDate && { day: b.paperDate }, b.plate, b.bike, b.phone, b.customerName, b.total, BILL_STATE[b.state], b.notes]),
       ],
     },
     {

@@ -35,7 +35,7 @@ describe('file Excel', () => {
     expect([excelDay('1900-03-01'), excelDay('2026-12-22')]).toEqual([61, 46378]);
   });
   it('one sheet each, phones keep their 0, text is safe', () => {
-    const bill = { id: 1, photoId: null, serial: '001', date: '2026-12-01', plate: '01234', phone: '0900000001', bike: null, customerName: '=1+1 <b>&"\u0001', total: 950_000, notes: null, status: 'confirmed', reasons: [], state: 'matched', items: [{ no: 1, work: null, amount: 0 }] } as BranchBill;
+    const bill = { id: 1, photoId: null, serial: '001', date: '2026-12-01', paperDate: '2026-01-21', plate: '01234', phone: '0900000001', bike: null, customerName: '=1+1 <b>&"\u0001', total: 950_000, notes: null, status: 'confirmed', reasons: [], state: 'matched', items: [{ no: 1, work: null, amount: 0 }] } as BranchBill;
     const data = { lastDate: '2026-12-03', month: '2026-12', to: '2026-12-03', days: [day('2026-12-01', 100, { sample: true }), day('2026-12-03', 200)], before: [], compare: [] };
     const files = unzipSync(toXlsx(branchSheets({ code: 'CN01', name: 'A · B' }, data, [row()], { total: 1, bills: [bill] })));
     const text = (n: string) => strFromU8(files[n]);
@@ -48,6 +48,7 @@ describe('file Excel', () => {
     const bills = text('xl/worksheets/sheet3.xml');
     expect(bills).toContain('t="inlineStr"><is><t xml:space="preserve">0900000001<');
     expect(bills).toContain('=1+1 &lt;b&gt;&amp;&quot;<');
+    expect(bills).toContain(`<v>${excelDay('2026-01-21')}</v>`); // the day on the paper is another one
     expect(bills).not.toContain('<f>');
     expect(text('xl/worksheets/sheet4.xml')).toContain('(không đọc được)');
   });

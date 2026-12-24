@@ -2,7 +2,7 @@
 import 'dotenv/config';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CustomersService, parseBike, parseCustomer, parseName, parsePage } from './customers.service.js';
+import { CustomersService, parseBike, parseCustomer, parseName, parsePage, parsePlate } from './customers.service.js';
 import { customerListSql, type CustomerRow, needles, type Sources } from './customers.sql.js';
 
 const duplicate = () => new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
@@ -16,6 +16,8 @@ describe('what the page may send', () => {
   it('a bike, a name, a page number', () => {
     expect(parseBike({ plate: '2841' })).toEqual({ plate: '2841', bike: null });
     expect(() => parseBike({})).toThrow('Biển số');
+    expect(parsePlate('02194')).toBe('02194');
+    for (const p of ['219', '59X1', '%']) expect(() => parsePlate(p)).toThrow('Biển số');
     expect([parseName({ name: ' A ' }), parseName({ name: ' ' }), parseName(null)]).toEqual(['A', null, null]);
     expect([parsePage(undefined), parsePage('3')]).toEqual([1, 3]);
     for (const p of ['0', '-1', '1.5', 'x', ['1', '2']]) expect(() => parsePage(p)).toThrow();
@@ -32,8 +34,9 @@ describe('saving', () => {
   const setup = (o: Record<string, unknown> = {}) => {
     const customer = { findUnique: vi.fn(async (): Promise<unknown> => null), create: vi.fn(async (): Promise<unknown> => ({ id: 5 })), updateMany: vi.fn(async () => ({ count: 1 })), deleteMany: vi.fn(async () => ({ count: 1 })), ...o };
     const vehicle = { create: vi.fn(async (): Promise<unknown> => ({})), findMany: vi.fn(async (): Promise<unknown[]> => []) };
-    const db = { customer, vehicle, $transaction: async (f: (tx: unknown) => unknown) => f({ customer, vehicle }) };
-    return { service: new CustomersService(db as unknown as PrismaService), customer, vehicle };
+    const ledgerLine = { findMany: vi.fn(async (): Promise<unknown[]> => []) };
+    const db = { customer, vehicle, ledgerLine, $transaction: async (f: (tx: unknown) => unknown) => f({ customer, vehicle }) };
+    return { service: new CustomersService(db as unknown as PrismaService), customer, vehicle, ledgerLine };
   };
   const input = { phone: '0900000001', name: 'Anh B', vehicle: { plate: '28413', bike: null } };
 
@@ -60,8 +63,18 @@ describe('saving', () => {
   it('says which other customers have a bike with the same plate digits', async () => {
     const t = setup({ findUnique: vi.fn(async () => ({ id: 5, phone: '0900000001', name: null, vehicles: [{ id: 1, plate: '28413', bike: 'AB' }, { id: 2, plate: '7083', bike: null }], lines: [] })) });
     t.vehicle.findMany.mockResolvedValueOnce([{ plate: '28413', bike: 'Vision', customer: { id: 9, phone: '0911222333', name: 'Chị C' } }]);
-    expect((await t.service.one(5)).vehicles).toEqual([{ id: 1, plate: '28413', bike: 'AB', alsoAt: [{ id: 9, phone: '0911222333', name: 'Chị C', bike: 'Vision' }] }, { id: 2, plate: '7083', bike: null, alsoAt: [] }]);
+    t.ledgerLine.findMany.mockResolvedValueOnce([{ plate: '7083' }]); // approved without a phone
+    expect((await t.service.one(5)).vehicles).toEqual([{ id: 1, plate: '28413', bike: 'AB', alsoAt: [{ id: 9, phone: '0911222333', name: 'Chị C', bike: 'Vision' }] }, { id: 2, plate: '7083', bike: null, alsoAt: [{ id: null, phone: null, name: null, bike: null }] }]);
     expect(t.vehicle.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { plate: { in: ['28413', '7083'] }, customerId: { not: 5 } } }));
+  });
+  it('visits without a phone, by plate: every bike type on them, and the customers with that plate', async () => {
+    const t = setup();
+    const line = (id: number, bike: string | null, cash: number) => ({ id, plate: '30940', bike, work: null, cash, transfer: null, bill: null, page: { date: new Date('2026-12-21'), photoId: 7, branch: { code: 'CN01', name: 'A' } } });
+    t.ledgerLine.findMany.mockResolvedValueOnce([line(2, 'Honda150', 200), line(1, 'SH', 50), line(3, null, 1)]);
+    t.vehicle.findMany.mockResolvedValueOnce([{ plate: '30940', bike: 'SH', customer: { id: 9, phone: '0911222333', name: null } }]);
+    expect(await t.service.byPlate('30940')).toMatchObject({ id: null, phone: null, name: null, paid: 251, vehicles: [{ plate: '30940', bike: 'Honda150, SH', alsoAt: [{ id: 9, phone: '0911222333', name: null, bike: 'SH' }] }], visits: [{ id: 2, date: '2026-12-21' }, { id: 1 }, { id: 3 }] });
+    expect(t.ledgerLine.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'confirmed', customerId: null, plate: '30940' } }));
+    await expect(t.service.byPlate('30940')).rejects.toMatchObject({ status: 404 });
   });
   it('only a customer without any line can be deleted; an unknown one is 404', async () => {
     const t = setup();
@@ -93,11 +106,11 @@ describe.skipIf(!prisma)('the list (read-only)', () => {
   const src: Sources = {
     customer: Prisma.sql`(VALUES (1, '0900000001', 'Nguyễn Văn Đức', '2026-12-01'::timestamptz), (2, '0911222333', NULL, '2026-12-01'::timestamptz), (3, '0988000111', 'Chị Hoa', '2026-12-22T18:00:00Z'::timestamptz)) AS`,
     vehicle: Prisma.sql`(VALUES (1, 1, '28413', NULL), (2, 1, '7083', 'Vision'), (3, 2, '10002', 'AB')) AS`,
-    line: Prisma.sql`(VALUES (1, 1, 1, 'confirmed', 180000, NULL::int), (2, 1, 2, 'confirmed', NULL, 500000), (3, 1, 2, 'draft', 999000, NULL), (4, 2, 2, 'confirmed', 100000, 20000)) AS`,
+    line: Prisma.sql`(VALUES (1, 1, 1, 'confirmed', 180000, NULL::int, '28413', NULL), (2, 1, 2, 'confirmed', NULL, 500000, '7083', NULL), (3, 1, 2, 'draft', 999000, NULL, NULL, NULL), (4, 2, 2, 'confirmed', 100000, 20000, '10002', NULL)) AS`,
     page: Prisma.sql`(VALUES (1, '2026-12-10'::date), (2, '2026-12-20'::date)) AS`,
   };
   // A VALUES list needs its column names after the alias, so the aliases of the real query are wrapped here.
-  const cols = { customer: 'id, phone, name, created_at', vehicle: 'id, customer_id, plate, bike', line: 'id, customer_id, page_id, status, cash, transfer', page: 'id, date' };
+  const cols = { customer: 'id, phone, name, created_at', vehicle: 'id, customer_id, plate, bike', line: 'id, customer_id, page_id, status, cash, transfer, plate, bike', page: 'id, date' };
   const rows = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, Prisma.sql`(SELECT * FROM ${v} x(${Prisma.raw(cols[k as keyof Sources])}))`])) as Sources;
   const find = (q: string, page = 1) => prisma!.$queryRaw<CustomerRow[]>(customerListSql(q, page, rows));
   const ids = async (q: string) => (await find(q)).map((c) => c.id);
@@ -115,6 +128,20 @@ describe.skipIf(!prisma)('the list (read-only)', () => {
     expect(await ids('ĐỨC')).toEqual([1]);
     expect(await ids('chi hoa')).toEqual([3]);
     expect(await ids('%')).toEqual([]);
+  });
+  it('approved lines without a phone: one row per plate, never joined to a customer with that plate', async () => {
+    const more = {
+      ...rows,
+      // 5, 6: one plate, two days · 7: same plate as customer 1 · 8: draft · 9: removed · 10: no plate
+      line: Prisma.sql`(SELECT * FROM ${rows.line} a UNION ALL SELECT * FROM (VALUES (5, NULL::int, 1, 'confirmed', 200000, 750000, '30940', 'Honda150'), (6, NULL, 2, 'confirmed', 50000, NULL, '30940', 'SH'), (7, NULL, 1, 'confirmed', 10000, NULL, '28413', NULL), (8, NULL, 2, 'draft', 1, NULL, '55555', NULL), (9, NULL, 2, 'removed', 1, NULL, '55555', NULL), (10, NULL, 2, 'confirmed', 1, NULL, NULL, NULL)) b)`,
+    };
+    const ask = async (q: string, page = 1) => prisma!.$queryRaw<CustomerRow[]>(customerListSql(q, page, more));
+    const list = await ask('');
+    expect(list.map((c) => c.id ?? c.plates[0])).toEqual([3, 2, 1, '30940', '28413']);
+    expect(list[3]).toEqual({ id: null, phone: null, name: null, plates: ['30940'], bikes: ['Honda150, SH'], visits: 2, paid: 1_000_000, lastVisit: '2026-12-20', total: 5 });
+    expect((await ask('284.13')).map((c) => c.id)).toEqual([1, null]);
+    expect((await ask('hoa')).map((c) => c.id)).toEqual([3]);
+    expect(await ask('55555')).toEqual([]);
   });
   it('a page past the end is empty, and the real tables answer too', async () => {
     expect(await find('', 2)).toEqual([]);

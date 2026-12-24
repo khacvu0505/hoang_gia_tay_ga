@@ -1,6 +1,7 @@
 // The hóa đơn of one branch, for a month or one day. Only to look at: they are corrected on Duyệt sổ thu.
 import { useEffect, useState, type RefObject } from 'react';
 import { Alert, Button, Input, Table, Tag } from 'antd';
+import dayjs from 'dayjs';
 import { go } from '../App';
 import { phoneText } from '../customers/customers';
 import { BillView } from '../ledger/LineEditor';
@@ -64,6 +65,7 @@ export function BranchBills({ code, month, picked, whole, onWhole, head }: { cod
               render: (_, b) => (
                 <>
                   <b>{b.serial ?? '?'}</b> <span className="hg-lb">{b.date && dm(b.date)}</span>
+                  {b.paperDate && <div className="hg-lb">trên giấy: {dayjs(b.paperDate).format('DD/MM/YYYY')}</div>}
                 </>
               ),
             },
