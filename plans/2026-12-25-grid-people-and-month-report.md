@@ -22,6 +22,10 @@ While there is no automatic feed, uploading the client's file must save the empl
 6. Branch names are guessed from the address (702, 398 LQĐ, PVĐ), only when one branch fits, and shown as a guess.
 7. After saving, "Nhập tiếp" opens the next grid of the same file.
 
+## A month sent again: look, then approve (user, 25/12)
+
+The user wants to see at a glance what a corrected file changes before saying yes. The small box ("7 ngày công sẽ thay đổi") is now a screen (`MonthCompare.tsx`, `month.diff.ts`; the 409 `month_exists` carries `changes`): people who lose their công first, in red, with the number in the button; edited days as "13/10: 1 → OFF"; new people; days added for everybody as one line. The grid below shows only those rows, with the changed days coloured. "Quay lại" keeps every answer and the old month.
+
 ## Checked 25/12
 
 | Needed | Today |
