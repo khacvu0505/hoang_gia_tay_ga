@@ -171,6 +171,7 @@ export class ReportsService {
         ? {
             staffTotal: day.staffTotal,
             present: day.present,
+            off: day.off,
             late: people.filter((p) => p.status === 'late').map((p) => ({ ...person(p), firstIn: p.firstIn, lateMin: p.lateMin })),
             absent: people.filter((p) => p.status === 'absent').map(person),
             notSent: shops.filter((b) => b.sourceStatus === 'missing' && b.staffTotal > 0).map((b) => b.name),

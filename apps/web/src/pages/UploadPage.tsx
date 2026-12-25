@@ -10,11 +10,14 @@ import { guessMapping } from '../guessMapping';
 import { showTime, showType } from '../plainText';
 import { dailyTask, loadDays, type ReceivedDay } from '../sources/sources';
 import { todoChanged } from '../todo';
+import { previewMonth, type MonthPreview, type MonthResult } from '../upload/month';
 import { WaitingRows } from '../upload/WaitingRows';
 
 const FileDetailDrawer = lazy(() => import('../upload/FileDetailDrawer').then((m) => ({ default: m.FileDetailDrawer })));
+const MonthReview = lazy(() => import('../upload/MonthReview').then((m) => ({ default: m.MonthReview })));
+const MonthDone = lazy(() => import('../upload/MonthReview').then((m) => ({ default: m.MonthDone })));
 
-type UploadPreview = { headers: string[]; rows: string[][]; total: number };
+type UploadPreview = { kind?: 'punches'; headers: string[]; rows: string[][]; total: number };
 type UploadResult = {
   fileId: number;
   rows: number;
@@ -23,7 +26,7 @@ type UploadResult = {
   duplicates: number; // punches we already had; nothing to do
   summary: { from: string; to: string } | { error: string } | null;
 };
-type FileRow = { id: number; method?: 'file' | 'api'; filename: string; uploadedAt: string; punches: number; errorsOpen: number };
+type FileRow = { id: number; kind?: 'attendance' | 'month_grid'; method?: 'file' | 'api'; filename: string; uploadedAt: string; punches: number; errorsOpen: number };
 type Problem = { type: 'warning' | 'error'; text: string; fileId?: number };
 
 const FIELDS: Field[] = ['staff_code', 'branch_code', 'punch_time', 'type'];
@@ -46,6 +49,9 @@ export function UploadPage() {
   const [preview, setPreview] = useState<UploadPreview | null>(null);
   const [mapping, setMapping] = useState<Record<string, string | undefined>>({});
   const [ask, setAsk] = useState<Field[]>([]); // columns the app could not find by itself
+  const [grid, setGrid] = useState<MonthPreview | null>(null); // the file is a bảng công tháng, not punches
+  const [saved, setSaved] = useState<MonthResult | null>(null);
+  const [savedSheets, setSavedSheets] = useState<string[]>([]); // of this file
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
@@ -81,7 +87,7 @@ export function UploadPage() {
   }, []);
 
   const load = useCallback(() => {
-    api<FileRow[]>('/uploads?kind=attendance')
+    api<FileRow[]>('/uploads')
       .then(setFiles)
       .catch((e: Error) => setProblem({ type: 'error', text: `Không tải được danh sách file: ${e.message}` }));
     loadDays()
@@ -94,6 +100,9 @@ export function UploadPage() {
     lastPick.current++;
     setFile(null);
     setPreview(null);
+    setGrid(null);
+    setSaved(null);
+    setSavedSheets([]);
     setResult(null);
     setProblem(null);
     setReading(false);
@@ -110,8 +119,12 @@ export function UploadPage() {
     const form = new FormData();
     form.append('file', f);
     try {
-      const p = await api<UploadPreview>('/uploads/preview', { method: 'POST', body: form });
+      const p = await api<UploadPreview | MonthPreview>('/uploads/preview', { method: 'POST', body: form });
       if (n !== lastPick.current) return; // another file was picked meanwhile
+      if (p.kind === 'month') {
+        setGrid(p);
+        return;
+      }
       if (p.total === 0) {
         setProblem({ type: 'error', text: 'File này không có lượt chấm nào. Hãy chọn file khác.' });
         return;
@@ -126,6 +139,20 @@ export function UploadPage() {
       setProblem({ type: 'error', text: tooBig ? 'File lớn hơn 10 MB.' : (e as Error).message });
     } finally {
       if (n === lastPick.current) setReading(false);
+    }
+  }
+
+  /** The next bảng công of the same file, without choosing the file again. */
+  async function nextSheet(sheet: string) {
+    const n = ++lastPick.current;
+    setProblem(null);
+    try {
+      const p = await previewMonth(file!, sheet);
+      if (n !== lastPick.current) return;
+      setSaved(null);
+      setGrid(p);
+    } catch (e) {
+      if (n === lastPick.current) setProblem({ type: 'error', text: (e as Error).message });
     }
   }
 
@@ -156,7 +183,7 @@ export function UploadPage() {
     }
   }
 
-  const step = result ? 2 : preview ? 1 : 0;
+  const step = result || saved ? 2 : preview || grid ? 1 : 0;
   const task = days && step === 0 ? dailyTask(days, vnToday()) : null;
 
   return (
@@ -190,7 +217,7 @@ export function UploadPage() {
               <CloudUploadOutlined />
             </p>
             <p className="ant-upload-text">{reading ? 'Đang đọc file…' : 'Bấm vào đây để chọn file chấm công'}</p>
-            <p className="ant-upload-hint">hoặc kéo file thả vào. File Excel (.xlsx) hoặc CSV lấy từ máy chấm công.</p>
+            <p className="ant-upload-hint">hoặc kéo file thả vào. File Excel (.xlsx) hoặc CSV lấy từ máy chấm công, hoặc bảng công tháng.</p>
           </Upload.Dragger>
         )}
 
@@ -206,6 +233,25 @@ export function UploadPage() {
             onBack={restart}
           />
         )}
+
+        <Suspense fallback="Đang mở bảng công…">
+          {step === 1 && grid && file && (
+            <MonthReview
+              key={savedSheets.length}
+              file={file}
+              first={grid}
+              onBack={restart}
+              onSaved={(r, sheet) => {
+                setSaved(r);
+                setSavedSheets((l) => [...l, sheet]);
+                setVersion((n) => n + 1);
+                load();
+                todoChanged();
+              }}
+            />
+          )}
+          {saved && <MonthDone result={saved} sheets={(grid?.sheets ?? []).filter((s) => !savedSheets.includes(s))} onSheet={(s) => void nextSheet(s)} onAgain={restart} onDetail={() => showFile(saved.fileId)} />}
+        </Suspense>
 
         {step === 2 && result && <Done result={result} now={files.find((f) => f.id === result.fileId)} onAgain={restart} onDetail={() => showFile(result.fileId)} />}
       </Card>
@@ -230,11 +276,12 @@ export function UploadPage() {
                 render: (v: string, f) => (
                   <>
                     <a>{v}</a>
+                    {f.kind === 'month_grid' && <Tag style={{ marginInlineStart: 8 }}>Bảng công tháng</Tag>}
                     {f.method === 'api' && <Tag style={{ marginInlineStart: 8 }}>Máy tự gửi</Tag>}
                   </>
                 ),
               },
-              { title: 'Lượt chấm đã nhận', dataIndex: 'punches', align: 'right', render: num },
+              { title: 'Lượt chấm đã nhận', dataIndex: 'punches', align: 'right', render: (n: number, f) => (f.kind === 'month_grid' ? '' : num(n)) },
               {
                 title: 'Cần xử lý',
                 dataIndex: 'errorsOpen',

@@ -4,6 +4,8 @@ import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
 import type { UploadKind } from '../generated/prisma/client.js';
 import { IngestService, UPLOAD_KINDS } from './ingest.service.js';
+import { parseAnswers, parseMonth } from './month.answers.js';
+import { MonthService } from './month.service.js';
 import { DEFAULT_MAPPING, FIELDS, type Mapping } from './parse.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -13,7 +15,10 @@ const NO_FILE = 'Send the file (CSV or .xlsx) in a form field named "file".';
 @AlsoAccountant()
 @Controller('uploads')
 export class IngestController {
-  constructor(private readonly ingest: IngestService) {}
+  constructor(
+    private readonly ingest: IngestService,
+    private readonly month: MonthService,
+  ) {}
 
   /** Uploaded files, newest first, with punch and error counts. `?kind=attendance` keeps one kind. */
   @Get()
@@ -39,13 +44,24 @@ export class IngestController {
     return this.ingest.rows(id, intIn(offset, 0, 0, 1_000_000, 'offset'), intIn(limit, 50, 1, 200, 'limit'), only === 'errors');
   }
 
-  /** multipart/form-data: `file`. Headers + first rows, for picking columns. Saves nothing. */
+  /**
+   * multipart/form-data: `file`, and for a bảng công tháng optional `sheet` and `month` (YYYY-MM). Saves nothing.
+   * kind "month": the grid as read. kind "punches": headers + first rows, for picking columns.
+   */
   @Post('preview')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
-  preview(@UploadedFile() file: Express.Multer.File | undefined) {
+  async preview(@UploadedFile() file: Express.Multer.File | undefined, @Body('sheet') sheet?: string, @Body('month') month?: string) {
     if (!file) throw new BadRequestException(NO_FILE);
-    return this.ingest.preview(file.buffer);
+    return (await this.month.preview(file.buffer, sheet || undefined, parseMonth(month))) ?? { kind: 'punches' as const, ...(await this.ingest.preview(file.buffer)) };
+  }
+
+  /** multipart/form-data: `file` and `answers` (JSON, see month.answers.ts). 409 `month_exists` → ask, then send again with `replace`. */
+  @Post('month')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
+  saveMonth(@CurrentUser() user: Me, @UploadedFile() file: Express.Multer.File | undefined, @Body('answers') answers?: string) {
+    if (!file) throw new BadRequestException(NO_FILE);
+    return this.month.save(file.originalname, file.buffer, parseAnswers(answers), { userId: user.id });
   }
 
   /**

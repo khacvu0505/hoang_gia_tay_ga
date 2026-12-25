@@ -20,7 +20,7 @@ import { loadLookup } from './lookup.js';
 import { parseUpload } from './xlsx.js';
 
 /** Kinds of file the app knows. Keep in step with the UploadKind enum in schema.prisma. */
-export const UPLOAD_KINDS: readonly UploadKind[] = ['attendance'];
+export const UPLOAD_KINDS: readonly UploadKind[] = ['attendance', 'month_grid'];
 
 export type FileDetail = {
   id: number;
@@ -35,6 +35,8 @@ export type FileDetail = {
   days: { from: string; to: string } | null;
   staff: number;
   branches: { code: string; name: string; punches: number }[];
+  /** Only a bảng công tháng: its marks still in use (a newer file of the month takes their place). days, staff and branches are then of the marks. */
+  marks: { total: number; work: number; elsewhere: number; off: number } | null;
 };
 
 /** One stored row of the file as it was uploaded, and what happened to it. */
@@ -241,7 +243,7 @@ export class IngestService {
         filename: true,
         uploadedAt: true,
         rowCount: true,
-        _count: { select: { punches: true } },
+        _count: { select: { punches: true, marks: true } },
         errors: { select: { status: true } },
       },
     });
@@ -253,6 +255,7 @@ export class IngestService {
       uploadedAt: f.uploadedAt,
       rows: f.rowCount,
       punches: f._count.punches,
+      marks: f._count.marks,
       errorsOpen: f.errors.filter((e) => e.status === 'open').length,
       errorsTotal: f.errors.length,
     }));
@@ -265,6 +268,7 @@ export class IngestService {
       select: { id: true, kind: true, method: true, filename: true, uploadedAt: true, rowCount: true },
     });
     if (!file) throw new NotFoundException(NOT_FOUND);
+    if (file.kind === 'month_grid') return this.monthDetail(file);
     const [errors, totals, branches] = await Promise.all([
       this.prisma.ingestError.groupBy({ by: ['status'], where: { fileId: id }, _count: { _all: true } }),
       this.prisma.$queryRaw<{ punches: number; staff: number; from: string | null; to: string | null }[]>`
@@ -292,6 +296,33 @@ export class IngestService {
       days: t?.from && t.to ? { from: t.from, to: t.to } : null,
       staff: t?.staff ?? 0,
       branches,
+      marks: null,
+    };
+  }
+
+  private async monthDetail({ rowCount, ...file }: { id: number; kind: UploadKind; method: UploadMethod; filename: string; uploadedAt: Date; rowCount: number }): Promise<FileDetail> {
+    const [[t], branches] = await Promise.all([
+      this.prisma.$queryRaw<{ total: number; work: number; elsewhere: number; off: number; staff: number; from: string | null; to: string | null }[]>`
+        SELECT count(*)::int AS total, count(DISTINCT staff_id)::int AS staff,
+               COALESCE(sum(CASE kind WHEN 'full' THEN 1 WHEN 'half' THEN 0.5 ELSE 0 END) FILTER (WHERE branch_id = grid_branch_id), 0)::float8 AS work,
+               count(*) FILTER (WHERE kind <> 'off' AND branch_id <> grid_branch_id)::int AS elsewhere,
+               count(*) FILTER (WHERE kind = 'off')::int AS off,
+               to_char(min(date), 'YYYY-MM-DD') AS "from", to_char(max(date), 'YYYY-MM-DD') AS "to"
+        FROM core.day_mark WHERE file_id = ${file.id}`,
+      this.prisma.$queryRaw<FileDetail['branches']>`
+        SELECT b.code, b.name, 0 AS punches
+        FROM core.branch b WHERE EXISTS (SELECT 1 FROM core.day_mark m WHERE m.file_id = ${file.id} AND m.grid_branch_id = b.id)
+        ORDER BY b.code`,
+    ]);
+    return {
+      ...file,
+      rows: rowCount,
+      punches: 0,
+      errors: { open: 0, fixed: 0, ignored: 0 },
+      days: t.from && t.to ? { from: t.from, to: t.to } : null,
+      staff: t.staff,
+      branches,
+      marks: { total: t.total, work: t.work, elsewhere: t.elsewhere, off: t.off },
     };
   }
 

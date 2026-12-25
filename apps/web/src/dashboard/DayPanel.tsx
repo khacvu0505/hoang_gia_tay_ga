@@ -7,11 +7,11 @@ import { dm, weekdayIn } from '../sales/view';
 import type { BranchDay } from './attendanceDay';
 import type { PeopleFilter } from './dayLists';
 
-/** Adds up the branches that sent their day. Closed and not-sent branches are not counted: nobody knows who came there. */
+/** Adds up the branches. Of a branch that sent nothing or was closed only the people known from elsewhere count (they helped at another branch); the others are unknown, not absent. */
 export function dayTotals(branches: BranchDay[]) {
-  const sent = branches.filter((b) => b.sourceStatus === 'received');
-  const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => sent.reduce((a, b) => a + b[k], 0);
-  return { total: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), missingOut: sum('missingOut'), notSent: branches.filter((b) => b.sourceStatus === 'missing' && b.staffTotal > 0).length };
+  const sent = branches.map((b) => (b.sourceStatus === 'missing' ? { ...b, staffTotal: b.present, absent: 0 } : b));
+  const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut' | 'off') => sent.reduce((a, b) => a + b[k], 0);
+  return { total: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), missingOut: sum('missingOut'), off: sum('off'), notSent: branches.filter((b) => b.sourceStatus === 'missing' && b.staffTotal > 0).length };
 }
 export type DayTotals = ReturnType<typeof dayTotals>;
 
@@ -74,6 +74,7 @@ export function DayPanel({ totals: t, date, average, onList, onBranches }: { tot
         {part('absent', t.absent, 'vắng', STATUS_COLOR.absent)}
         {part('late', t.late, 'trễ', STATUS_COLOR.late)}
         {part('on_time', t.present - t.late, 'đúng giờ', STATUS_COLOR.on_time)}
+        {t.off > 0 && part('off', t.off, 'nghỉ', STATUS_COLOR.off)}
       </div>
     </section>
   );

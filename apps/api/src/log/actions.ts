@@ -96,6 +96,7 @@ export const ACTIONS: Record<string, Action> = {
   'POST /summary/rebuild': { say: (c) => `tính lại chấm công ${vn(c.result.from)} đến ${vn(c.result.to)}` },
 
   'POST /uploads': { say: (c) => `nhập file chấm công, ${str(c.result.inserted) || 0} lượt chấm` },
+  'POST /uploads/month': { say: (c) => `nhập bảng công tháng ${str(c.result.month).split('-').reverse().join('/')}, ${str(c.result.people) || 0} người` },
   'POST /errors/words': { say: (c) => `nhớ chữ "${str(c.body.word)}" là ${inOut(c.body.type)}` },
   'DELETE /errors/words/:word': { say: (c) => `bỏ chữ "${str(c.p.word)}" đã nhớ` },
   'POST /errors/ignore': { say: (c) => `bỏ qua ${str(c.result.ignored) || 0} dòng chấm công` },
@@ -137,7 +138,7 @@ export const ACTIONS: Record<string, Action> = {
 export const NOT_LOGGED = ['POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
-export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
+export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/month', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
 
 export function changesOf(was: Row | null, now: Row | null): Change[] {
   return Object.keys({ ...was, ...now })

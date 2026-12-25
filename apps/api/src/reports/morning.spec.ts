@@ -4,7 +4,7 @@ const person = (name: string, branch = 'Nồi Tay Ga · 222 Bình Long') => ({ n
 const late = (name: string, lateMin: number) => ({ ...person(name), firstIn: '07:58', lateMin });
 const shop = (name: string, now: number, before: number, over: object = {}) => ({ name: `Nồi Tay Ga · ${name}`, days: 23, matched: 23, total: now, now, before, ...over });
 const month = { from: '2026-12-01', to: '2026-12-23', beforeFrom: '2026-11-01', beforeTo: '2026-11-23', noBook: [], waits: [] };
-const quiet: MorningInput = { today: '2026-12-24', morning: true, attendance: { staffTotal: 10, present: 10, late: [], absent: [], notSent: [] }, sales: null };
+const quiet: MorningInput = { today: '2026-12-24', morning: true, attendance: { staffTotal: 10, present: 10, off: 0, late: [], absent: [], notSent: [] }, sales: null };
 const att = quiet.attendance!;
 
 describe('morningText', () => {
@@ -41,6 +41,11 @@ Xem chi tiết: https://example.com`);
 
   it('nothing from today: says so', () => {
     expect(morningText({ ...quiet, attendance: null })).toBe('[Hoàng Gia] Sáng 24/12\nChưa có chấm công hôm nay.');
+  });
+
+  it('people on a day off are one number, and nothing is said when there are none', () => {
+    expect(morningText({ ...quiet, attendance: { ...att, off: 2 } })).toMatch(/Có mặt 10\/10 · Trễ 0 · Vắng 0 · Nghỉ 2$/);
+    expect(morningText(quiet)).not.toContain('Nghỉ');
   });
 
   it('shops that did not send: five by address, the rest as a number', () => {

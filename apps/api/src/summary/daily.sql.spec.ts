@@ -9,12 +9,13 @@ type Staff = [id: number, branchId: number, start?: string | null, end?: string 
 type Move = [staffId: number, fromBranchId: number, date: string];
 type Punch = [staffId: number, branchId: number, at: string, type: 'in' | 'out'];
 type Rule = [branchId: number | null, lateAfter: string, graceMin: number, earlyBefore: string, validFrom: string, validTo: string | null];
+type Mark = [staffId: number, date: string, kind: 'full' | 'half' | 'off', gridBranchId: number, lateAt?: string, workedAt?: number];
 type Closure = [branchId: number | null, from: string, to: string, reason: string];
 
 const values = (rows: Prisma.Sql[], cols: string, empty: string) =>
   rows.length ? Prisma.sql`SELECT * FROM (VALUES ${Prisma.join(rows)}) AS t(${Prisma.raw(cols)})` : Prisma.raw(empty);
 
-function sources(staff: Staff[], branches: number[], punches: Punch[], rules: Rule[], closures: Closure[] = [], moves: Move[] = []): Sources {
+function sources(staff: Staff[], branches: number[], punches: Punch[], rules: Rule[], closures: Closure[] = [], moves: Move[] = [], marks: Mark[] = []): Sources {
   return {
     staff: values(
       staff.map(([id, b, start, end]) => Prisma.sql`(${id}::int, ${b}::int, ${start ?? null}::date, ${end ?? null}::date)`),
@@ -42,6 +43,11 @@ function sources(staff: Staff[], branches: number[], punches: Punch[], rules: Ru
       'branch_id, date_from, date_to, reason',
       'SELECT NULL::int AS branch_id, NULL::date AS date_from, NULL::date AS date_to, NULL::text AS reason WHERE false',
     ),
+    mark: values(
+      marks.map(([s, d, k, g, l, w]) => Prisma.sql`(${s}::int, ${d}::date, ${k}::text, ${g}::int, ${w ?? g}::int, ${l ?? null}::text)`),
+      'staff_id, date, kind, grid_branch_id, branch_id, late_at',
+      'SELECT 0 AS staff_id, NULL::date AS date, NULL::text AS kind, 0 AS grid_branch_id, 0 AS branch_id, NULL::text AS late_at WHERE false',
+    ),
   };
 }
 
@@ -63,10 +69,10 @@ async function readOnly<T>(sql: Prisma.Sql): Promise<T[]> {
   });
 }
 
-type Att = { date: Date; staff_id: number; branch_id: number; status: string; late_min: number; early_min: number; missing_out: boolean };
+type Att = { date: Date; staff_id: number; branch_id: number; first_in: Date | null; status: string; late_min: number; early_min: number; missing_out: boolean };
 type Br = {
   date: Date; branch_id: number; staff_total: number; present: number; late: number; absent: number; early: number; missing_out: number;
-  source_status: string; closed_reason: string | null; closed_punch_staff: number;
+  source_status: string; closed_reason: string | null; closed_punch_staff: number; off: number; off_punched: number;
 };
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -204,6 +210,99 @@ describe.skipIf(!prisma)('branch closures (read-only, hand-checked)', () => {
 
   it('a day with no punch at all still has no rows', () => {
     expect(br.some((r) => day(r.date) === '2026-12-09')).toBe(false);
+  });
+});
+
+// Thu 1 and Fri 2 October 2026. Branch 10 sent its grid for both days, and punches only on the 2nd. Branch 20 sent nothing:
+// staff 7 of branch 10 worked there. Branch 30 sent punches only.
+describe.skipIf(!prisma)('monthly grid (read-only, hand-checked)', () => {
+  const R: Range = { from: '2026-10-01', to: '2026-10-03' };
+  const staff: Staff[] = [[1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10], [7, 10], [8, 20], [9, 30], [10, 30]];
+  const punches: Punch[] = [
+    [1, 10, '2026-10-02 07:45:00+07', 'in'], [1, 10, '2026-10-02 17:00:00+07', 'out'],
+    [2, 10, '2026-10-02 07:20:00+07', 'in'], [2, 10, '2026-10-02 17:40:00+07', 'out'],
+    [3, 10, '2026-10-02 13:00:00+07', 'in'], [3, 10, '2026-10-02 17:00:00+07', 'out'],
+    [9, 30, '2026-10-01 07:00:00+07', 'in'], [9, 30, '2026-10-01 17:30:00+07', 'out'],
+  ];
+  const marks: Mark[] = [
+    [1, '2026-10-01', 'full', 10], [1, '2026-10-02', 'full', 10],
+    [2, '2026-10-01', 'off', 10], [2, '2026-10-02', 'off', 10],
+    [3, '2026-10-01', 'half', 10], [3, '2026-10-02', 'half', 10],
+    [4, '2026-10-01', 'full', 10, '07:35'], [4, '2026-10-02', 'full', 10],
+    [7, '2026-10-01', 'full', 10], [7, '2026-10-02', 'full', 10],
+    // 5 and 6 are not in the grid
+  ];
+  const RULE: Rule[] = [[null, '07:30', 0, '17:30', '2026-01-01', null]];
+  const SRC2 = sources(staff, [10, 20, 30], punches, RULE, [], [], marks);
+  let att: Att[];
+  let br: Br[];
+  const a = (date: string, id: number) => att.find((x) => day(x.date) === date && x.staff_id === id);
+  const b = (date: string, id: number) => br.find((x) => day(x.date) === date && x.branch_id === id);
+
+  beforeAll(async () => {
+    att = await readOnly<Att>(attendanceSelect(R, SRC2));
+    br = await readOnly<Br>(branchSelect(R, SRC2));
+  });
+
+  it.each([
+    ['full day without punches: came, no hour, nothing missing', '2026-10-01', 1, { status: 'on_time', first_in: null, late_min: 0, missing_out: false }],
+    ['day off without punches is not absent', '2026-10-01', 2, { status: 'off', late_min: 0, early_min: 0 }],
+    ['half day without punches: came', '2026-10-01', 3, { status: 'on_time' }],
+    ['an hour in the grid is the hour of arrival', '2026-10-01', 4, { status: 'late', late_min: 5, missing_out: false }],
+    ['punches still say late and early', '2026-10-02', 1, { status: 'late', late_min: 15, early_min: 30 }],
+    ['day off with punches: came', '2026-10-02', 2, { status: 'on_time', early_min: 0 }],
+    ['half day with punches: never late or early', '2026-10-02', 3, { status: 'on_time', late_min: 0, early_min: 0 }],
+    ['full day, forgot to punch: came', '2026-10-02', 4, { status: 'on_time', first_in: null }],
+    ['no grid at the branch: no punch is absent, as before', '2026-10-01', 10, { status: 'absent' }],
+  ])('%s', (_name, date, id, want) => {
+    expect(a(date, id)).toMatchObject(want);
+  });
+
+  it('someone who is not in the grid: not known when only the grid came, absent when punches came too', () => {
+    expect(a('2026-10-01', 5)).toBeUndefined();
+    expect(a('2026-10-02', 5)).toMatchObject({ status: 'absent' });
+  });
+
+  it('a day with neither punches nor marks has no rows', () => {
+    expect(att.some((x) => day(x.date) === '2026-10-03')).toBe(false);
+    expect(br).toHaveLength(2 * 3);
+  });
+
+  it('branch totals: a day off is not in the number of people expected', () => {
+    expect(b('2026-10-01', 10)).toMatchObject({ staff_total: 4, present: 4, late: 1, absent: 0, off: 1, off_punched: 0, source_status: 'received' });
+    expect(b('2026-10-02', 10)).toMatchObject({ staff_total: 7, present: 5, late: 1, absent: 2, off: 0, off_punched: 1, source_status: 'received' });
+  });
+
+  it('a branch without its own grid rows or punches has not sent, whoever else worked there', () => {
+    expect(b('2026-10-01', 20)).toMatchObject({ source_status: 'missing', off: 0 });
+    expect(b('2026-10-01', 30)).toMatchObject({ source_status: 'received', staff_total: 2, present: 1, absent: 1 });
+  });
+
+  it('someone who moved, or helps elsewhere, is known although the own branch sent nothing; the others there are not made up', async () => {
+    // 7 moved from branch 10 to branch 20 on 2 October; its grid row is still in the grid of branch 10
+    const moved = sources(staff.map(([id, b]): Staff => (id === 7 ? [7, 20] : [id, b])), [10, 20, 30], punches, RULE, [], [[7, 10, '2026-10-02']], marks);
+    const rows = await readOnly<Br>(branchSelect(R, moved));
+    expect(rows.find((x) => day(x.date) === '2026-10-02' && x.branch_id === 20)).toMatchObject({ source_status: 'missing', present: 1, absent: 1, staff_total: 2 }); // shown: 1 known, 1 unknown
+    const one = await readOnly<Att>(attendanceSelect(R, moved));
+    expect(one.filter((x) => x.staff_id === 7).map((x) => [day(x.date), x.branch_id, x.status])).toEqual([['2026-10-01', 10, 'on_time'], ['2026-10-02', 20, 'on_time']]);
+  });
+
+  it('own branch closed: helping at an open branch still counts, by punch or by grid; anything else that day does not', async () => {
+    const on = '2026-10-01';
+    const p: Punch[] = [[1, 30, `${on} 07:10:00+07`, 'in'], [1, 30, `${on} 17:40:00+07`, 'out'], [2, 10, `${on} 07:10:00+07`, 'in'], [9, 30, `${on} 07:00:00+07`, 'in']];
+    const m: Mark[] = [[3, on, 'full', 10, undefined, 30], [4, on, 'full', 10], [5, on, 'off', 10]];
+    const src = (closures: Closure[]) => sources(staff, [10, 20, 30], p, RULE, closures, [], m);
+    const who = async (closures: Closure[]) => (await readOnly<Att>(attendanceSelect(R, src(closures)))).filter((x) => x.branch_id === 10).map((x) => [x.staff_id, x.status]);
+    expect(await who([[10, on, on, 'Sửa cửa hàng']])).toEqual([[1, 'on_time'], [3, 'on_time']]);
+    expect(await who([[null, on, on, 'Tết']])).toEqual([]); // every branch closed
+    const br10 = (await readOnly<Br>(branchSelect(R, src([[10, on, on, 'Sửa cửa hàng']])))).find((x) => x.branch_id === 10);
+    expect(br10).toMatchObject({ source_status: 'closed', staff_total: 2, present: 2, absent: 0 });
+  });
+
+  it('a closed branch stays closed', async () => {
+    const closed = { ...SRC2, closure: sources([], [], [], [], [[10, '2026-10-01', '2026-10-01', 'Tết']]).closure };
+    const rows = await readOnly<Br>(branchSelect(R, closed));
+    expect(rows.find((x) => day(x.date) === '2026-10-01' && x.branch_id === 10)).toMatchObject({ source_status: 'closed', staff_total: 0, off: 0 });
   });
 });
 
