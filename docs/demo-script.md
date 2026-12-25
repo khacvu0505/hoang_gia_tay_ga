@@ -76,6 +76,7 @@ Bấm **Xem chấm công** trong khối Đi làm (hoặc **Chấm công** trên 
 | Bấm dòng **CN03** | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
 | **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Số, câu tóm tắt, bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Bấm dòng **CN03** → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng; bấm vào một ngày trên đó cũng mở ngày ấy." |
 | **Trễ và vắng** | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng). Bấm **Tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
+| Bấm **Tháng** ở đầu trang | Mỗi người một dòng: công, số công ở chi nhánh khác, nghỉ, nửa ngày, trễ, vắng. Số liệu mẫu bắt đầu từ 07/12 nên có dòng báo **ngày chưa có dữ liệu**, không tính là vắng. Dữ liệu mẫu không có ai đi hỗ trợ nên cột **Ở chi nhánh khác** trống. Bấm **Xuất Excel** để tải bảng; bấm **Ngày** để quay lại |
 
 > Nói: "Mỗi sáng anh/chị sẽ nhận qua Zalo tên người đi trễ, người vắng của sáng đó; bấm link sẽ mở trang Tổng quan."
 

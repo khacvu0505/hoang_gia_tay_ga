@@ -72,7 +72,7 @@ export function OverviewPage() {
   ];
 
   const received = day?.branches.filter((b) => b.sourceStatus === 'received').length ?? 0;
-  const branchTotal = day?.branches.filter((b) => b.staffTotal > 0).length ?? 0; // closed branches have no staff rows
+  const branchTotal = day?.branches.filter((b) => b.staffTotal > 0 && b.sourceStatus !== 'closed').length ?? 0;
   const closed = day?.branches.filter((b) => b.sourceStatus === 'closed').length ?? 0;
 
   return (
@@ -207,6 +207,7 @@ function PeoplePanel({ day, date }: { day: AttendanceDay; date: string }) {
         {part('absent', t.absent, 'vắng', STATUS_COLOR.absent)}
         {part('late', t.late, 'trễ', STATUS_COLOR.late)}
         {part('on_time', t.present - t.late, 'đúng giờ', STATUS_COLOR.on_time)}
+        {t.off > 0 && part('off', t.off, 'nghỉ', STATUS_COLOR.off)}
       </div>
     </section>
   );

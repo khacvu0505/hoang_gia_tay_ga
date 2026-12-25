@@ -9,13 +9,17 @@ import { Loading } from '../look/Look';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
 
 /** no_data: the branch has not sent its file, so nobody knows if the person came. */
-type Day = { date: string; status: StatusKey | 'no_data'; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
+type Day = { date: string; status: StatusKey | 'no_data'; /** What the bảng công says of the day. */ mark: 'full' | 'half' | 'off' | null; /** Another branch, where they helped that day. */ at?: string | null; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
 type History = { staff: { id: number; code: string; name: string; branch: { code: string; name: string }; next: { date: string; branch: { code: string } } | null }; days: Day[] };
 type Meta = { firstDate: string; lastDate: string } | null;
 
 const DAYS = 14;
 
-export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | null; onClose: () => void }) {
+/** Without an hour nobody can say "on time": the bảng công only says that the person came. */
+const dayLabel = (d: Day, s: StatusKey) =>
+  d.mark === 'half' ? 'Nửa ngày' : s === 'on_time' && d.mark === 'full' && !d.firstIn ? 'Có đi làm' : STATUS_LABEL[s];
+
+export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: number | null; /** YYYY-MM: that month instead of the newest days. */ month?: string; onClose: () => void }) {
   const [data, setData] = useState<History | null>(null);
   const [range, setRange] = useState<[string, string] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -29,7 +33,8 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
       const meta = await api<Meta>('/dashboard/meta');
       if (!meta) return { range: null, hist: null };
       const from = dayjs(meta.lastDate).subtract(DAYS - 1, 'day');
-      const r: [string, string] = [(from.isBefore(meta.firstDate) ? dayjs(meta.firstDate) : from).format('YYYY-MM-DD'), meta.lastDate];
+      const end = month && dayjs(`${month}-01`).endOf('month').format('YYYY-MM-DD');
+      const r: [string, string] = month && end ? [`${month}-01`, end < meta.lastDate ? end : meta.lastDate] : [(from.isBefore(meta.firstDate) ? dayjs(meta.firstDate) : from).format('YYYY-MM-DD'), meta.lastDate];
       return { range: r, hist: await api<History>(`/staff/${staffId}/days?from=${r[0]}&to=${r[1]}`) };
     })()
       .then(({ range: r, hist }) => {
@@ -42,11 +47,12 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
     return () => {
       stale = true;
     };
-  }, [staffId]);
+  }, [staffId, month]);
 
   const days = data?.days ?? [];
   const late = days.filter((d) => d.status === 'late');
   const noData = days.filter((d) => d.status === 'no_data').length;
+  const off = days.filter((d) => d.status === 'off').length;
   return (
     <Drawer
       zIndex={1010} // above the branch drawer it may be opened from
@@ -65,11 +71,11 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
               {data.staff.next && <div>{nextText(data.staff.next)}</div>}
             </Descriptions.Item>
             <Descriptions.Item label="Khoảng">
-              {range ? `${dayjs(range[0]).format('DD/MM')} → ${dayjs(range[1]).format('DD/MM/YYYY')}` : ''} ({days.length - noData} ngày làm{noData > 0 && `, ${noData} ngày chưa có dữ liệu`})
+              {range ? `${dayjs(range[0]).format('DD/MM')} → ${dayjs(range[1]).format('DD/MM/YYYY')}` : ''} ({days.length - noData - off} ngày làm{off > 0 && `, ${off} ngày nghỉ`}{noData > 0 && `, ${noData} ngày chưa có dữ liệu`})
             </Descriptions.Item>
             <Descriptions.Item label="Đi trễ">
               {late.length} lần{late.length ? `, tổng ${late.reduce((a, d) => a + d.lateMin, 0)} phút` : ''}
-              {range && (
+              {range && !month && (
                 // Same window as "Cần chú ý" on Tổng quan (the last day and the 6 before), so the two numbers can be compared.
                 <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
                   7 ngày gần nhất: {late.filter((d) => d.date >= dayjs(range[1]).subtract(6, 'day').format('YYYY-MM-DD')).length} lần
@@ -99,10 +105,14 @@ export function StaffHistoryDrawer({ staffId, onClose }: { staffId: number | nul
               {
                 title: 'Trạng thái',
                 dataIndex: 'status',
-                render: (s: Day['status']) => s === 'no_data' ? <Typography.Text type="secondary">Chưa có dữ liệu</Typography.Text> : (
+                render: (s: Day['status'], d: Day) => s === 'no_data' ? <Typography.Text type="secondary">Chưa có dữ liệu</Typography.Text> : (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 4, background: STATUS_COLOR[s] }} />
-                    {STATUS_LABEL[s]}
+                    <span style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: STATUS_COLOR[s] }} />
+                    <span>
+                      {dayLabel(d, s)}
+                      {d.at && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>làm ở {d.at}</Typography.Text>}
+                      {d.mark === 'off' && s !== 'off' && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>bảng công ghi nghỉ</Typography.Text>}
+                    </span>
                   </span>
                 ),
               },

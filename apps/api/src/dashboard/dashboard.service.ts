@@ -6,6 +6,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkRange, localDate } from '../summary/summary.service.js';
 import { TZ } from '../summary/daily.sql.js';
+import { type Helper, monthHelpersSql, monthPeopleSql, type MonthPerson, type MonthReport } from './month.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function checkDate(d: unknown, name = 'date'): string {
@@ -15,10 +16,14 @@ export function checkDate(d: unknown, name = 'date'): string {
   return d;
 }
 
-const sumSent = (column: 'staff_total' | 'present' | 'late' | 'absent' | 'early' | 'missing_out') =>
-  Prisma.sql`COALESCE(sum(${Prisma.raw(column)}) FILTER (WHERE source_status <> 'missing'), 0)::int`;
+/**
+ * A branch that sent nothing: of its people only the ones known from somewhere else count (they helped at another branch, or are in its grid).
+ * Nobody knows about the others, so they are neither expected nor absent.
+ */
+const COUNTED = { staff_total: `CASE WHEN source_status = 'missing' THEN present ELSE staff_total END`, absent: `CASE WHEN source_status = 'missing' THEN 0 ELSE absent END`, present: 'present', late: 'late', early: 'early', missing_out: 'missing_out', off: 'off' };
+const sumSent = (column: keyof typeof COUNTED) => Prisma.sql`COALESCE(sum(${Prisma.raw(COUNTED[column])}), 0)::int`;
 
-const STATUSES = ['on_time', 'late', 'absent'] as const;
+const STATUSES = ['on_time', 'late', 'absent', 'off'] as const;
 
 /** Lowercase, no Vietnamese accents, so "nguyen van" finds "Nguyễn Văn". */
 export function fold(s: string): string {
@@ -27,19 +32,21 @@ export function fold(s: string): string {
 
 export type DayRow = {
   date: string;
-  staffTotal: number;
+  staffTotal: number; // without the people on a day off
   present: number;
   late: number;
   absent: number;
   early: number;
   missingOut: number;
+  off: number;
   branchesMissing: number;
   branchesClosed: number;
   avgLateMin: number | null;
 };
 
-export type StaffDayRow = { date: string; status: string; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
-const MART = { attendance: Prisma.sql`mart.daily_attendance`, branch: Prisma.sql`mart.daily_branch` };
+/** `mark`: what the monthly grid says of that day, if there is one. */
+export type StaffDayRow = { date: string; status: string; mark: 'full' | 'half' | 'off' | null; /** Code of another branch, where the person helped that day. */ at: string | null; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
+const MART = { attendance: Prisma.sql`mart.daily_attendance`, branch: Prisma.sql`mart.daily_branch`, mark: Prisma.sql`core.day_mark`, punch: Prisma.sql`core.punch`, name: Prisma.sql`core.branch` };
 /**
  * The days of one person, newest first. No punch while the branch has not sent its file = "no_data": nobody knows if they came.
  * People and totals of a day leave such a branch out for the same reason. A punch made at another branch still counts. `src`: fixed rows in the tests.
@@ -47,11 +54,15 @@ const MART = { attendance: Prisma.sql`mart.daily_attendance`, branch: Prisma.sql
 export const staffDaysSql = (staffId: number, from: string, to: string, src = MART) => Prisma.sql`
   SELECT to_char(a.date, 'YYYY-MM-DD') AS date,
          CASE WHEN a.status::text = 'absent' AND d.source_status = 'missing' THEN 'no_data' ELSE a.status::text END AS status,
+         k.kind::text AS mark,
+         (SELECT n.code FROM ${src.name} n WHERE a.status::text IN ('on_time', 'late') AND n.id <> a.branch_id AND n.id = COALESCE(
+           (SELECT p.branch_id FROM ${src.punch} p WHERE p.staff_id = a.staff_id AND p.punch_at >= (a.date::timestamp AT TIME ZONE ${TZ}) AND p.punch_at < ((a.date + 1)::timestamp AT TIME ZONE ${TZ}) ORDER BY p.punch_at LIMIT 1), k.branch_id)) AS at,
          to_char(a.first_in AT TIME ZONE ${TZ}, 'HH24:MI') AS "firstIn",
          to_char(a.last_out AT TIME ZONE ${TZ}, 'HH24:MI') AS "lastOut",
          a.late_min AS "lateMin", a.early_min AS "earlyMin", a.missing_out AS "missingOut"
   FROM ${src.attendance} a
   LEFT JOIN ${src.branch} d ON d.date = a.date AND d.branch_id = a.branch_id
+  LEFT JOIN ${src.mark} k ON k.staff_id = a.staff_id AND k.date = a.date
   WHERE a.staff_id = ${staffId} AND a.date BETWEEN ${from}::date AND ${to}::date
   ORDER BY a.date DESC`;
 
@@ -74,8 +85,8 @@ export class DashboardService {
   }
 
   /**
-   * One row per work day: totals over all branches (or one branch, or one brand = the name before " · "). Branches that have not sent that day are left out of the
-   * numbers and counted in branchesMissing: nobody knows yet who came to work there.
+   * One row per work day: totals over all branches (or one branch, or one brand = the name before " · "). Branches that have not sent that day are counted in
+   * branchesMissing; of their people only the ones known from another branch are in the numbers.
    */
   async days(from: string, to: string, branchId?: number, brand?: string): Promise<DayRow[]> {
     checkRange(from, to);
@@ -86,6 +97,7 @@ export class DashboardService {
         SELECT date,
                ${sumSent('staff_total')} AS "staffTotal", ${sumSent('present')} AS present, ${sumSent('late')} AS late,
                ${sumSent('absent')} AS absent, ${sumSent('early')} AS early, ${sumSent('missing_out')} AS "missingOut",
+               ${sumSent('off')} AS off,
                count(*) FILTER (WHERE source_status = 'missing' AND staff_total > 0)::int AS "branchesMissing",
                count(*) FILTER (WHERE source_status = 'closed')::int AS "branchesClosed"
         FROM mart.daily_branch
@@ -99,7 +111,7 @@ export class DashboardService {
         GROUP BY date
       )
       SELECT to_char(br.date, 'YYYY-MM-DD') AS date, br."staffTotal", br.present, br.late, br.absent, br.early,
-             br."missingOut", br."branchesMissing", br."branchesClosed", lm."avgLateMin"
+             br."missingOut", br.off, br."branchesMissing", br."branchesClosed", lm."avgLateMin"
       FROM br LEFT JOIN lm USING (date)
       ORDER BY br.date`;
   }
@@ -121,17 +133,20 @@ export class DashboardService {
         sourceStatus: 'received' | 'missing' | 'closed';
         closedReason: string | null;
         closedPunchStaff: number;
+        off: number;
+        offPunched: number;
       }[]
     >`
       SELECT d.branch_id AS "branchId", b.code, b.name, d.staff_total AS "staffTotal", d.present, d.late, d.absent,
              d.early, d.missing_out AS "missingOut", d.source_status AS "sourceStatus",
-             d.closed_reason AS "closedReason", d.closed_punch_staff AS "closedPunchStaff"
+             d.closed_reason AS "closedReason", d.closed_punch_staff AS "closedPunchStaff",
+             d.off, d.off_punched AS "offPunched"
       FROM mart.daily_branch d JOIN core.branch b ON b.id = d.branch_id
       WHERE d.date = ${date}::date AND (${branchId ?? null}::int IS NULL OR d.branch_id = ${branchId ?? null}::int)
       ORDER BY b.code`;
   }
 
-  /** People for one day, optionally one branch and one status. Late first, then absent. Same people as counted in days(). */
+  /** People for one day, optionally one branch and one status. Late first, then absent, days off last. Same people as counted in days(), plus its days off. */
   async people(date: string, branchId?: number, status?: string) {
     checkDate(date);
     if (status !== undefined && !(STATUSES as readonly string[]).includes(status)) {
@@ -160,11 +175,29 @@ export class DashboardService {
       FROM mart.daily_attendance a
       JOIN core.staff s ON s.id = a.staff_id
       JOIN core.branch b ON b.id = a.branch_id
-      JOIN mart.daily_branch d ON d.date = a.date AND d.branch_id = a.branch_id AND d.source_status <> 'missing'
+      JOIN mart.daily_branch d ON d.date = a.date AND d.branch_id = a.branch_id AND (d.source_status <> 'missing' OR a.status::text <> 'absent')
       WHERE a.date = ${date}::date
         AND (${b}::int IS NULL OR a.branch_id = ${b}::int)
         AND (${st}::text IS NULL OR a.status::text = ${st}::text)
-      ORDER BY CASE a.status WHEN 'late' THEN 0 WHEN 'absent' THEN 1 ELSE 2 END, a.late_min DESC, s.code`;
+      ORDER BY CASE a.status WHEN 'late' THEN 0 WHEN 'absent' THEN 1 WHEN 'on_time' THEN 2 ELSE 3 END, a.late_min DESC, s.code`;
+  }
+
+  /** Công of a whole month, per person. `branchId`: only the days people belonged to that branch, and who came to help there. */
+  async month(month: string, branchId?: number): Promise<MonthReport> {
+    const from = checkDate(`${month}-01`, 'month');
+    const to = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+    const b = branchId ?? null;
+    const [people, helpers, empty] = await Promise.all([
+      this.prisma.$queryRaw<MonthPerson[]>(monthPeopleSql(from, to, b)),
+      b === null ? [] : this.prisma.$queryRaw<Helper[]>(monthHelpersSql(from, to, b)),
+      this.prisma.$queryRaw<{ date: string }[]>`
+        SELECT to_char(d, 'YYYY-MM-DD') AS date
+        FROM generate_series(${from}::date, LEAST(${to}::date, ${localDate(new Date())}::date - 1), interval '1 day') d
+        WHERE NOT EXISTS (SELECT 1 FROM mart.daily_branch x WHERE x.date = d::date AND x.source_status <> 'missing' AND (${b}::int IS NULL OR x.branch_id = ${b}::int))
+          AND NOT EXISTS (SELECT 1 FROM core.branch_closure c WHERE d::date BETWEEN c.date_from AND c.date_to AND (c.branch_id IS NULL OR c.branch_id = ${b}::int))
+        ORDER BY d`,
+    ]);
+    return { month, people, helpers, emptyDays: empty.map((e) => e.date) };
   }
 
   /** Staff late most often in the range, of one branch or one brand (cut to `limit` after that, so a small brand keeps its own people). Ties: more late minutes first. */

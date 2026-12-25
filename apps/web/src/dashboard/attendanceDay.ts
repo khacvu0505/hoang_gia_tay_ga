@@ -11,6 +11,7 @@ export type DayRow = {
   absent: number;
   early: number;
   missingOut: number;
+  off: number; // on a day off (bảng công), not counted in staffTotal
   branchesMissing: number;
   branchesClosed: number; // Lịch nghỉ chi nhánh: closed that day, not counted in staffTotal
   avgLateMin: number | null;
@@ -29,6 +30,8 @@ export type BranchDay = {
   sourceStatus: 'received' | 'missing' | 'closed'; // closed = Lịch nghỉ chi nhánh covers that day
   closedReason: string | null;
   closedPunchStaff: number; // closed, yet this many staff punched
+  off: number; // on a day off (bảng công), not counted in staffTotal
+  offPunched: number; // a day off in the bảng công, yet they punched: counted as present
 };
 export type TopLate = { staffId: number; code: string; name: string; branchCode: string; branchName: string; lateDays: number; lateMin: number };
 type FileRow = { uploadedAt: string };
@@ -74,7 +77,7 @@ export async function loadAttendanceDay(date: string, brand: string | null = nul
 }
 
 /**
- * "Cần chú ý": branches that sent nothing, closed branches where people punched anyway, people often late,
+ * "Cần chú ý": branches that sent nothing, closed branches or days off where people punched anyway, people often late,
  * error rows waiting. Most urgent first. Closed branches are never "chưa gửi".
  */
 export function buildAttention(day: Pick<AttendanceDay, 'branches' | 'late7' | 'openErrors'>): Attention[] {
@@ -89,6 +92,9 @@ export function buildAttention(day: Pick<AttendanceDay, 'branches' | 'late7' | '
         tag: 'Ngày nghỉ',
         text: `${b.code} ${b.name.split(' · ').at(-1)}: đang đặt nghỉ (${b.closedReason ?? ''}) nhưng có ${b.closedPunchStaff} người chấm công`,
       })),
+    ...day.branches
+      .filter((b) => b.sourceStatus === 'received' && b.offPunched > 0)
+      .map((b) => ({ key: `o${b.branchId}`, tag: 'Ngày nghỉ', text: `${b.code} ${b.name.split(' · ').at(-1)}: ${b.offPunched} người ghi nghỉ trong bảng công nhưng có chấm công, đang tính là đi làm` })),
     ...day.late7.map((t) => ({
       key: `s${t.staffId}`,
       tag: `Trễ ${t.lateDays} lần`,

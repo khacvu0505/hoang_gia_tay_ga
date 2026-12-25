@@ -14,7 +14,8 @@ export const excelDay = (day: string) => Math.round(Date.parse(day) / 86_400_000
 
 function cell(c: Cell, ref: string): string {
   if (c === null || c === '') return '';
-  if (typeof c === 'number') return `<c r="${ref}" s="${STYLE.amount}"><v>${c}</v></c>`;
+  // The amount style has no decimals: half a day would show as a whole one.
+  if (typeof c === 'number') return `<c r="${ref}"${Number.isInteger(c) ? ` s="${STYLE.amount}"` : ''}><v>${c}</v></c>`;
   if (typeof c === 'object' && 'day' in c) return `<c r="${ref}" s="${STYLE.day}"><v>${excelDay(c.day)}</v></c>`;
   // Always as text: a phone keeps its first 0, and nothing written on a paper can run as a formula.
   const [text, style] = typeof c === 'string' ? [c, ''] : [c.bold, ` s="${STYLE.bold}"`];

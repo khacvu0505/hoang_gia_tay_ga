@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Grid } from 'antd';
 
 // Each page is its own chunk, loaded the first time it is opened.
@@ -23,6 +23,7 @@ import { Loading } from './look/Look';
 import { IcAsk, IcMenu, IcSearch } from './shell/icons';
 import { Sidebar, TabBar } from './shell/Sidebar';
 import type { SearchPick } from './search/SearchPalette';
+import { askFirst } from './leave';
 import { OpenStaffCtx } from './search/staffLink';
 import { useLedgerCount, useTodoCount } from './todo';
 
@@ -82,6 +83,11 @@ export function App() {
   const todo = useTodoCount();
   const ledger = useLedgerCount();
   const [staffId, setStaffId] = useState<number | null>(null);
+  const [staffMonth, setStaffMonth] = useState<string | undefined>();
+  const openStaff = useCallback((id: number, month?: string) => {
+    setStaffId(id);
+    setStaffMonth(month);
+  }, []);
   const canAsk = useAssistantOn(me.role === 'owner');
   const [askOpen, setAskOpen] = useState(false);
   const [askUsed, setAskUsed] = useState(false);
@@ -95,7 +101,16 @@ export function App() {
   }, [staffId]);
 
   useEffect(() => {
-    const on = () => setPage(readHash());
+    let now = readHash();
+    const on = () => {
+      const [next, to] = [readHash(), window.location.hash];
+      if (next !== now && askFirst(() => (window.location.hash = to))) {
+        history.replaceState(null, '', `#/${now}`); // the page stays until the person says to leave
+        return;
+      }
+      now = next;
+      setPage(next);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -160,7 +175,7 @@ export function App() {
   const small = wide && folded;
 
   return (
-    <OpenStaffCtx.Provider value={setStaffId}>
+    <OpenStaffCtx.Provider value={openStaff}>
       <div className={`hg-app${small ? ' folded' : ''}${!wide && menuOpen ? ' menu-open' : ''}`}>
         {/* The log has no line of its own in the menu: it is a part of Kết nối phần mềm. */}
         <Sidebar page={page} role={me.role} counts={counts} folded={small} canFold={wide} foldKey={IS_MAC ? '⌘B' : 'Ctrl+B'} onFold={fold} onGo={open} onSearch={search} onAsk={canAsk ? askAi : undefined} />
@@ -209,7 +224,7 @@ export function App() {
           {searchUsed && <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={onPick} pages={PAGE_LABELS.filter((p) => mayOpen(me.role, p.key) && (p.key !== 'ledger' || ledger.any))} />}
         </Suspense>
         <Suspense fallback={null}>{askUsed && <AssistantDrawer open={askOpen} onClose={() => setAskOpen(false)} />}</Suspense>
-        <Suspense fallback={null}>{drawerUsed && <StaffHistoryDrawer staffId={staffId} onClose={() => setStaffId(null)} />}</Suspense>
+        <Suspense fallback={null}>{drawerUsed && <StaffHistoryDrawer staffId={staffId} month={staffMonth} onClose={() => setStaffId(null)} />}</Suspense>
       </div>
     </OpenStaffCtx.Provider>
   );

@@ -27,6 +27,7 @@ model UploadFile {
 
   rows    AttendanceRow[]
   punches Punch[]
+  marks   DayMark[]
   errors  IngestError[]
   user    AppUser?        @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
   branch  Branch?         @relation(fields: [branchId], references: [id])
@@ -36,9 +37,10 @@ model UploadFile {
   @@schema("raw")
 }
 
-/// What a file feeds. Only attendance exists today; sổ thu / hóa đơn photos and branch reports come later.
+/// What a file holds: attendance = punches, month_grid = bảng công tháng (one mark per person per day).
 enum UploadKind {
   attendance
+  month_grid
 
   @@schema("raw")
 }
@@ -164,6 +166,9 @@ model Branch {
   pages    LedgerPage[]
   bills    RepairBill[]
 
+  marks     DayMark[] @relation("MarkBranch")
+  gridMarks DayMark[] @relation("MarkGridBranch")
+
   photoFolder PhotoFolder?
 
   @@map("branch")
@@ -194,6 +199,7 @@ model Staff {
   punches Punch[]
   aliases CodeAlias[]
   moves   StaffMove[]
+  marks   DayMark[]
 
   @@map("staff")
   @@schema("core")
@@ -358,6 +364,37 @@ model BranchClosure {
 
   @@index([dateFrom, dateTo])
   @@map("branch_closure")
+  @@schema("core")
+}
+
+/// What one day counts for in the monthly grid (bảng công): a full day, half a day, or a day off.
+enum DayMarkKind {
+  full
+  half
+  off
+
+  @@schema("core")
+}
+
+// One cell of the monthly grid. Punches say when someone came, this says what the day counts for; both are kept.
+// See plans/2026-12-25-month-grid-upload.md
+model DayMark {
+  staffId      Int         @map("staff_id")
+  date         DateTime    @db.Date
+  kind         DayMarkKind
+  branchId     Int         @map("branch_id") // where the person worked that day
+  gridBranchId Int         @map("grid_branch_id") // the branch whose grid the row is in: only that branch has sent its day
+  lateAt       String?     @map("late_at") // "HH:MM", local time, when the grid has an hour instead of 1
+  fileId       Int?        @map("file_id")
+
+  staff      Staff       @relation(fields: [staffId], references: [id])
+  branch     Branch      @relation("MarkBranch", fields: [branchId], references: [id])
+  gridBranch Branch      @relation("MarkGridBranch", fields: [gridBranchId], references: [id])
+  file       UploadFile? @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, date])
+  @@index([date, gridBranchId])
+  @@map("day_mark")
   @@schema("core")
 }
 
@@ -549,6 +586,7 @@ enum DayStatus {
   on_time
   late
   absent
+  off // a day off in the monthly grid: not absent, not expected
 
   @@schema("mart")
 }
@@ -582,6 +620,8 @@ model DailyBranch {
   sourceStatus     String   @map("source_status") // "received" | "missing" | "closed"
   closedReason     String?  @map("closed_reason") // set when closed
   closedPunchStaff Int      @default(0) @map("closed_punch_staff") // closed, yet this many staff punched in
+  off              Int      @default(0) // on a day off; not in staffTotal
+  offPunched       Int      @default(0) @map("off_punched") // a day off in the grid, yet they punched: counted as present
 
   @@id([date, branchId])
   @@map("daily_branch")

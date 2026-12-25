@@ -12,6 +12,7 @@ import { BranchDayTable } from '../dashboard/BranchDayTable';
 import { dayInRange, filterPeople, PEOPLE_FILTERS, readAttendanceLink, type PeopleFilter, type Person } from '../dashboard/dayLists';
 import { DayPanel, dayTotals } from '../dashboard/DayPanel';
 import { dayPresets, rangePresets } from '../dashboard/datePresets';
+import { MonthReport } from '../dashboard/MonthReport';
 import { AttendanceNoteLine, AttentionList } from '../dashboard/parts';
 import { MIN_WEEKS, trendPoints } from '../dashboard/trend';
 import { BrandFilter, Loading, Page, PageHead, Seg } from '../look/Look';
@@ -28,6 +29,8 @@ const TOP = 5;
 export function DashboardPage() {
   const [meta, setMeta] = useState<Meta | undefined>(undefined);
   const [date, setDate] = useState<string | null>(null);
+  const [view, setView] = useState<'day' | 'month'>('day');
+  const [month, setMonth] = useState<string | undefined>(); // asked for by a link
   const [brand, setBrand] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [closures, setClosures] = useState<Closure[]>([]); // Lịch nghỉ chi nhánh, to name a whole-company closed day
@@ -108,6 +111,10 @@ export function DashboardPage() {
       if (!meta || Object.keys(link).length === 0) return;
       const b = link.branchId ? branches.find((x) => x.branchId === link.branchId) : undefined;
       if (link.branchId && !b) return;
+      if (link.month) {
+        setMonth(link.month);
+        setView('month');
+      } else setView('day');
       if (link.date) setDate(dayInRange(link.date, meta));
       if (b || link.list) {
         setPeopleFilter(link.list ?? 'all');
@@ -138,6 +145,9 @@ export function DashboardPage() {
       </Page>
     );
   }
+
+  const views = <Seg label="Xem" value={view} onChange={setView} options={[{ value: 'day', label: 'Ngày' }, { value: 'month', label: 'Tháng' }]} />;
+  if (view === 'month' && meta) return <MonthReport key={month} meta={meta} first={month} views={views} />;
 
   const brands = [...new Set(branches.map((b) => brandOf(b.name)))];
   const mine = brand === null ? branches : branches.filter((b) => brandOf(b.name) === brand);
@@ -192,6 +202,7 @@ export function DashboardPage() {
         title="Chấm công"
         actions={
           <>
+            {views}
             {brands.length > 1 && <BrandFilter value={brand} onChange={setBrand} brands={brands} />}
             <DatePicker
               aria-label="Ngày xem"
@@ -327,7 +338,7 @@ export function DashboardPage() {
         )}
         {/* Buttons, not a Segmented: seven choices must wrap on a phone. */}
         <Space wrap size={[8, 8]} style={{ marginBottom: 12 }}>
-          {PEOPLE_FILTERS.map((f) => (
+          {PEOPLE_FILTERS.filter((f) => f.key !== 'off' || f.key === peopleFilter || listed?.some(f.test)).map((f) => (
             <Button
               key={f.key}
               size="small"
@@ -368,7 +379,7 @@ export function DashboardPage() {
                 ]
               : []),
             // Every row of a one-status list says the same thing: leave the column out, so the minutes fit on a phone.
-            ...(peopleFilter === 'late' || peopleFilter === 'absent' || peopleFilter === 'on_time'
+            ...(peopleFilter === 'late' || peopleFilter === 'absent' || peopleFilter === 'off' || peopleFilter === 'on_time'
               ? []
               : [{ title: 'Trạng thái', dataIndex: 'status', render: (s: StatusKey) => <StatusDot status={s} /> }]),
             // Minutes come before the times so they show on a phone; a column with nothing in it is left out.

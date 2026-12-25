@@ -40,6 +40,13 @@ export class DashboardController {
     return this.dash.people(checkDate(date), optId(branchId, 'branchId'), status || undefined);
   }
 
+  /** `month`: YYYY-MM. */
+  @Get('dashboard/month')
+  month(@Query('month') month: string, @Query('branchId') branchId?: string) {
+    if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must be YYYY-MM.');
+    return this.dash.month(month, optId(branchId, 'branchId'));
+  }
+
   @Get('dashboard/top-late')
   topLate(@Query('from') from: string, @Query('to') to: string, @Query('limit') limit?: string, @Query('brand') brand?: string) {
     return this.dash.topLate(checkDate(from, 'from'), checkDate(to, 'to'), limit ? Number(limit) : 5, undefined, typeof brand === 'string' ? brand : undefined);

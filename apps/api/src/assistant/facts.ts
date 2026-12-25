@@ -177,6 +177,7 @@ export class Facts {
       present_of_staff: `${d.present}/${d.staffTotal}`,
       late: d.late,
       absent: d.absent,
+      on_day_off_not_absent_not_in_staff: d.off,
       left_early: d.early,
       no_check_out: d.missingOut,
       average_per_day: { days: days.length, late: average('late'), absent: average('absent') },

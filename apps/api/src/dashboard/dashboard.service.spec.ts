@@ -68,30 +68,47 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
       CROSS JOIN (SELECT NULL::timestamptz AS last_out, 0 AS late_min, 0 AS early_min, false AS missing_out) r)`;
     // 18: the branch sent nothing · 19: it did, the person did not come · 20: only this person has a punch, made at another branch
     const branch = Prisma.sql`(SELECT * FROM (VALUES (1, '2026-12-18'::date, 'missing'), (1, '2026-12-19', 'received'), (1, '2026-12-20', 'missing')) x(branch_id, date, source_status))`;
-    const rows = await prisma!.$queryRaw<StaffDayRow[]>(staffDaysSql(7, '2026-12-01', '2026-12-31', { attendance, branch }));
-    expect(rows.map((r) => [r.date, r.status, r.firstIn])).toEqual([['2026-12-20', 'late', '07:45'], ['2026-12-19', 'absent', null], ['2026-12-18', 'no_data', null]]);
+    const mark = Prisma.sql`(SELECT 7 AS staff_id, '2026-12-20'::date AS date, 'off' AS kind, 1 AS branch_id)`;
+    const punch = Prisma.sql`(SELECT 7 AS staff_id, 10 AS branch_id, '2026-12-20 07:45+07'::timestamptz AS punch_at)`;
+    const name = Prisma.sql`(SELECT * FROM (VALUES (1, 'CN01'), (10, 'CN10')) x(id, code))`;
+    const rows = await prisma!.$queryRaw<StaffDayRow[]>(staffDaysSql(7, '2026-12-01', '2026-12-31', { attendance, branch, mark, punch, name }));
+    expect(rows.map((r) => r.at)).toEqual(['CN10', null, null]);
+    expect(rows.map((r) => [r.date, r.status, r.mark, r.firstIn])).toEqual([['2026-12-20', 'late', 'off', '07:45'], ['2026-12-19', 'absent', null, null], ['2026-12-18', 'no_data', null, null]]);
   });
   it('every day: totals = sum of branches = people list', async () => {
     const days = await dash().days(meta!.firstDate, meta!.lastDate);
     expect(days.length).toBeGreaterThan(0);
     for (const d of days) {
       const br = await dash().branchDay(d.date);
-      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.filter((b) => b.sourceStatus !== 'missing').reduce((a, b) => a + b[k], 0); // not sent = not counted
+      const sum = (k: 'staffTotal' | 'present' | 'late' | 'absent' | 'early' | 'missingOut') => br.reduce((a, b) => a + (b.sourceStatus !== 'missing' ? b[k] : k === 'absent' ? 0 : b[k === 'staffTotal' ? 'present' : k]), 0); // not sent = only the people known from elsewhere
       expect({ staff: d.staffTotal, present: d.present, late: d.late, absent: d.absent, early: d.early, mo: d.missingOut }).toEqual({
         staff: sum('staffTotal'), present: sum('present'), late: sum('late'), absent: sum('absent'), early: sum('early'), mo: sum('missingOut'),
       });
       const people = await dash().people(d.date);
-      expect(people).toHaveLength(d.staffTotal);
+      expect(people).toHaveLength(d.staffTotal + d.off);
       expect(people.filter((p) => p.status === 'late')).toHaveLength(d.late);
       expect(d.present + d.absent).toBe(d.staffTotal);
     }
+  });
+
+  it('the month: the people of the report add up to its days, and its branches to the whole', async () => {
+    const month = meta!.lastDate.slice(0, 7);
+    const all = await dash().month(month);
+    const days = (await dash().days(meta!.firstDate, meta!.lastDate)).filter((d) => d.date.startsWith(month));
+    const sum = <K extends string>(rows: Record<K, number>[], k: K) => rows.reduce((a, r) => a + r[k], 0);
+    expect(sum(all.people, 'work') + sum(all.people, 'half') / 2).toBe(sum(days, 'present'));
+    expect({ late: sum(all.people, 'late'), absent: sum(all.people, 'absent'), off: sum(all.people, 'off') }).toEqual({ late: sum(days, 'late'), absent: sum(days, 'absent'), off: sum(days, 'off') });
+    expect(all.emptyDays.some((d) => days.some((x) => x.date === d && x.staffTotal > 0))).toBe(false);
+    let work = 0;
+    for (const b of await dash().branches()) work += sum((await dash().month(month, b.id)).people, 'work');
+    expect(work).toBe(sum(all.people, 'work'));
   });
 
   it('people filters by branch and status; late come first', async () => {
     const date = meta!.lastDate;
     const [b] = await dash().branchDay(date);
     const inBranch = await dash().people(date, b.branchId);
-    expect(inBranch).toHaveLength(b.staffTotal);
+    expect(inBranch).toHaveLength(b.staffTotal + b.off);
     expect(inBranch.every((p) => p.branchCode === b.code)).toBe(true);
     const absent = await dash().people(date, undefined, 'absent');
     expect(absent.every((p) => p.status === 'absent' && p.firstIn === null)).toBe(true);
