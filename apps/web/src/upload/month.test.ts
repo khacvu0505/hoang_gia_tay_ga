@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Branch, Staff } from '../catalog/catalog';
-import { askBranches, clash, dateOffers, firstAnswers, guessBranch, likely, moveOffers, NEW, NO_ANSWERS, notInGrid, openQuestions, personOf, workText, type MonthPreview, type MonthRow } from './month';
+import { askBranches, clash, compareGroups, dateOffers, firstAnswers, guessBranch, likely, moveOffers, NEW, NO_ANSWERS, notInGrid, openQuestions, personOf, workOf, workText, type MonthPreview, type MonthRow } from './month';
 
 const row = (n: number, x: Partial<MonthRow>): MonthRow => ({ row: n, code: `NV${n}`, name: null, branch: '11 MẪU', note: null, marks: ['1', '1', 'OFF'], staffId: n, homes: [1], startDate: null, endDate: null, ...x });
 const p: MonthPreview = {
@@ -87,6 +87,19 @@ describe('month review', () => {
     expect(typed('nguoi 5')).toEqual([5]); // the same name
     expect(typed('Lan')).toEqual([]);
     expect(typed('Người 6')).toEqual([]); // already another row
+  });
+
+  it('what to look at first: lost công, then edits, then new people; days added for everybody are one line', () => {
+    const d = (n: number, from: string | null, to: string | null) => ({ date: `2026-10-${n}`, from, to });
+    const g = compareGroups([
+      { staffId: 1, name: 'A', kind: 'changed', days: [d(11, '1', 'OFF'), d(12, null, '1'), d(13, null, '1')] },
+      { staffId: 2, name: 'B', kind: 'changed', days: [d(12, null, '1'), d(13, null, 'OFF')] },
+      { staffId: -8, name: 'C', kind: 'added', days: [d(12, null, '0,5')] },
+      { staffId: 3, name: 'D', kind: 'removed', days: [d(11, '1', null), d(12, 'CN05', null), d(13, 'OFF', null), d(14, '0,5', null)] },
+    ]);
+    expect(g.edited).toEqual([{ staffId: 1, name: 'A', kind: 'changed', days: [d(11, '1', 'OFF')] }]);
+    expect(g.filled).toEqual([{ days: '12/10 đến 13/10', names: ['A', 'B'] }]);
+    expect([g.added.length, workOf(g.removed[0].days, 'from')]).toEqual([1, 2.5]);
   });
 
   it('one total, as in the month report', () => {

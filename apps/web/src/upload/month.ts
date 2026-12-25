@@ -1,6 +1,7 @@
 // Bảng công tháng: types, API calls, and which questions the review still has to ask.
 import { api } from '../api';
 import { isTempCode, type Branch, type Staff } from '../catalog/catalog';
+import { dayRanges } from '../dashboard/month';
 import { addressOf, fold } from '../text';
 
 export type MonthRow = {
@@ -25,6 +26,29 @@ export type MonthPreview = {
   texts: { text: string; cells: number; branchId: number | null }[];
 };
 export type MonthResult = { fileId: number; month: string; people: number; added: number; moved: number; leftOut: number; work: number; elsewhere: number; off: number; summary: { from: string; to: string } | { error: string } };
+
+/** What the file would change in a month that is already there (`month.diff.ts` in the API). Below 0: a new person, minus the Excel row. */
+export type MonthChange = { staffId: number; name: string; kind: 'added' | 'changed' | 'removed'; days: { date: string; from: string | null; to: string | null }[] };
+
+/** Behind a changed day, in the list and in the grid. See-through, so the same three work on the light and the dark theme (the theme's own are too pale to spot). */
+export const changeColor = (d: { from: string | null; to: string | null }) => (d.to === null ? 'rgba(229, 57, 53, .30)' : d.from === null ? 'rgba(46, 175, 95, .30)' : 'rgba(255, 190, 0, .42)');
+
+/** Công of the days before or after: a day off is 0, half a day 0,5. */
+export const workOf = (days: MonthChange['days'], side: 'from' | 'to') => days.reduce((n, d) => n + (d[side] === null || d[side] === 'OFF' ? 0 : d[side] === '0,5' ? 0.5 : 1), 0);
+
+/**
+ * In the order a person should look. A month sent again halfway mostly has more days for everybody: those are one line,
+ * so they do not hide the days that were really edited.
+ */
+export function compareGroups(changes: MonthChange[]) {
+  const edited = changes.filter((c) => c.kind === 'changed').map((c) => ({ ...c, days: c.days.filter((d) => d.from !== null) })).filter((c) => c.days.length);
+  const filled = new Map<string, string[]>();
+  for (const c of changes) {
+    const fresh = c.kind === 'changed' ? c.days.filter((d) => d.from === null).map((d) => d.date) : [];
+    if (fresh.length) filled.set(dayRanges(fresh), [...(filled.get(dayRanges(fresh)) ?? []), c.name]);
+  }
+  return { removed: changes.filter((c) => c.kind === 'removed'), edited, added: changes.filter((c) => c.kind === 'added'), filled: [...filled].map(([days, names]) => ({ days, names })) };
+}
 
 /** A person who is not in the staff list yet; typed in the row. Real ids start at 1. */
 export const NEW = 0;
@@ -122,7 +146,7 @@ export function openQuestions(p: MonthPreview, a: Answers): number {
 }
 
 /** Where and how the person worked that day, the same words for "1" at the branch and for its name in another grid. */
-const factOf = (p: MonthPreview, a: Answers, r: MonthRow, mark: string) => (isPlain(mark) ? `${mark}@${branchIdOf(p, a, r.branch)}` : `1@${branchIdOf(p, a, mark)}`);
+const factOf = (p: MonthPreview, a: Answers, r: MonthRow, mark: string) => (mark === 'OFF' ? mark : isPlain(mark) ? `${mark}@${branchIdOf(p, a, r.branch)}` : `1@${branchIdOf(p, a, mark)}`);
 
 /** The first two rows given to one person on the same day: one of the answers is wrong. Two branches that say the same (someone helped there) are fine. */
 export function clash(p: MonthPreview, a: Answers): { staffId: number; rows: [number, number] } | null {

@@ -121,7 +121,9 @@ describe('MonthService.save', () => {
     const { service, calls } = make({ old });
     const e = await service.save('t10.xlsx', FILE, answers({ people: { 8: null }, branches: { ...ALL.branches, '22 MẪU': 1 } }), { userId: 5 }).catch((x) => x);
     expect(e.getStatus()).toBe(409);
-    expect(e.getResponse()).toMatchObject({ reason: 'month_exists', changed: 31 * 3 - 1, missing: [] });
+    const { reason, changes } = e.getResponse();
+    expect([reason, changes.map((c: any) => [c.staffId, c.name, c.kind, c.days.length])]).toEqual(['month_exists', [[1, 'NV901 – Người 1', 'changed', 30], [3, 'NV903 – Người 3', 'changed', 31], [2, 'NV902 – Người 2', 'added', 31]]]);
+    expect(changes[0].days.find((x: any) => x.date === '2026-10-05')).toEqual({ date: '2026-10-05', from: '1', to: 'OFF' });
     expect(calls.marks).toEqual([]);
     await service.save('t10.xlsx', FILE, answers({ replace: true }), { userId: 5 });
     expect(calls.deleted[0]).toEqual({ OR: [{ date: { gte: d('2026-10-01'), lte: d('2026-10-31') }, gridBranchId: { in: [1, 2] } }] });
@@ -140,7 +142,7 @@ describe('MonthService.save', () => {
   it('the two grids say different things about a day: asked first, then only that day is replaced', async () => {
     const { service, calls } = make({ old: [own('2026-10-20', 9), own('2026-10-21', 3)] });
     const e = await service.save('t10.xlsx', FILE, answers(), { userId: 5 }).catch((x) => x);
-    expect(e.getResponse()).toMatchObject({ reason: 'month_exists', missing: [] });
+    expect(e.getResponse().changes.find((c: any) => c.staffId === 3).days).toContainEqual({ date: '2026-10-20', from: 'CN09', to: 'CN03' });
     await service.save('t10.xlsx', FILE, answers({ replace: true }), { userId: 5 });
     expect(calls.deleted[0].OR.slice(1)).toEqual([{ staffId: 3, date: d('2026-10-20') }]);
   });

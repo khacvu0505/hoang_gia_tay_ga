@@ -1,13 +1,14 @@
 // A bảng công tháng before it is saved: only the questions the app cannot answer, the grid as it was read, one button.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Checkbox, Collapse, DatePicker, Input, Select, Space, Table, Typography } from 'antd';
+import { Alert, Button, Checkbox, Collapse, DatePicker, Input, Select, Space, Table, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { ApiError } from '../api';
 import { fmt, isTempCode, loadBranches, loadStaff, type Branch, type Staff } from '../catalog/catalog';
 import { go } from '../App';
 import { useAskBeforeLeaving } from '../leave';
 import { addressOf, foldSearch } from '../text';
-import { askBranches, askPerson, branchIdOf, clash, dateOffers, firstAnswers, guessBranches, isPlain, likely, listedAt, markKey, monthText, moveOffers, NEW, notInGrid, openQuestions, personOf, previewMonth, saveMonth, workText, type Answers, type MonthPreview, type MonthResult, type MonthRow } from './month';
+import { MonthCompare } from './MonthCompare';
+import { askBranches, askPerson, branchIdOf, changeColor, clash, dateOffers, firstAnswers, guessBranches, isPlain, likely, listedAt, markKey, monthText, moveOffers, NEW, notInGrid, openQuestions, personOf, previewMonth, saveMonth, workText, type Answers, type MonthChange, type MonthPreview, type MonthResult, type MonthRow } from './month';
 
 const LEAVE_OUT = -1; // a Select cannot hold null as a choice
 const num = (n: number) => n.toLocaleString('vi-VN');
@@ -17,13 +18,13 @@ const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 type Props = { file: File; first: MonthPreview; onBack: () => void; onSaved: (r: MonthResult, sheet: string) => void };
 
 export function MonthReview({ file, first, onBack, onSaved }: Props) {
-  const { modal } = App.useApp();
   const [p, setP] = useState(first);
   const [lists, setLists] = useState<{ staff: Staff[]; branches: Branch[] } | null>(null);
   const [a, setA] = useState<Answers>(() => firstAnswers(first));
   const [guessed, setGuessed] = useState<Record<string, number>>({});
   const [touched, setTouched] = useState(false); // something was answered by hand: do not lose it
   const askLeave = useAskBeforeLeaving(touched, 'Bảng công này chưa lưu. Các câu đã trả lời sẽ mất.');
+  const [changes, setChanges] = useState<MonthChange[] | null>(null); // the month is already there: waits for a yes
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const today = vnToday();
@@ -59,26 +60,12 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
     try {
       onSaved(await saveMonth(file, p, a, replace), p.sheet!);
     } catch (e) {
-      if (e instanceof ApiError && e.body.reason === 'month_exists') askReplace(Number(e.body.changed), (e.body.missing ?? []) as string[]);
+      if (e instanceof ApiError && e.body.reason === 'month_exists') setChanges((e.body.changes ?? []) as MonthChange[]);
       else setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  const askReplace = (changed: number, missing: string[]) =>
-    modal.confirm({
-      title: `Tháng ${monthText(p.month!)} đã có bảng công. Thay bằng file này?`,
-      content: (
-        <>
-          <div>{changed ? `${num(changed)} ngày công sẽ thay đổi.` : 'Không có ngày công nào thay đổi.'}</div>
-          {missing.length > 0 && <div>Không còn trong file mới, sẽ bị xóa ngày công tháng này: {missing.join(', ')}.</div>}
-        </>
-      ),
-      okText: 'Thay bằng file này',
-      cancelText: 'Giữ như cũ',
-      onOk: () => save(true),
-    });
-
   const back = (
     <Button size="large" disabled={busy} onClick={() => askLeave(onBack)}>
       Chọn file khác
@@ -107,13 +94,19 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
   const { staff, branches } = lists;
   const staffOptions = staff.map((s) => ({ value: s.id, label: `${s.code} – ${s.name} (${s.branch.code})` }));
   const branchOptions = branches.map((b) => ({ value: b.id, label: `${b.code} – ${addressOf(b.name)}` }));
+  if (changes)
+    return (
+      <MonthCompare month={p.month} file={file.name} changes={changes} busy={busy} problem={problem} onYes={() => void save(true)} onBack={() => { setErr(null); setChanges(null); }}>
+        <GridTable p={p} a={a} staff={staff} changes={changes} />
+      </MonthCompare>
+    );
   const change = (f: (x: Answers) => Answers) => {
     setTouched(true);
     setA(f);
   };
   const without = (list: number[], row: number) => list.filter((r) => r !== row);
   const setPerson = (r: MonthRow, v: number | null) =>
-    change((x) => ({ ...x, people: { ...x.people, [r.row]: v }, newPeople: { ...x.newPeople, [r.row]: x.newPeople[r.row] ?? { name: r.name ?? '', code: r.staffId === null ? (r.code ?? '') : '' } }, moves: without(x.moves, r.row), starts: without(x.starts, r.row), ends: without(x.ends, r.row) }));
+    change((x) => ({ ...x, people: { ...x.people, [r.row]: v }, newPeople: { ...x.newPeople, [r.row]: x.newPeople[r.row] ?? { name: r.name ?? '', code: r.staffId === null ? (r.code ?? '').replace(/\s/g, '') : '' } }, moves: without(x.moves, r.row), starts: without(x.starts, r.row), ends: without(x.ends, r.row) }));
   const typeNew = (row: number, what: { name?: string; code?: string }) => change((x) => ({ ...x, newPeople: { ...x.newPeople, [row]: { ...x.newPeople[row], ...what } } }));
   const setBranch = (text: string, v: number | null | undefined) => change((x) => ({ ...x, branches: { ...x.branches, [markKey(text)]: v } }));
   const tick = (key: 'moves' | 'starts' | 'ends', row: number, on: boolean) => change((x) => ({ ...x, [key]: on ? [...x[key], row] : without(x[key], row) }));
@@ -265,7 +258,9 @@ function Line({ what, about, warn, open, children }: { what: ReactNode; about?: 
 }
 
 /** The grid as the app understood it, to compare with Excel at a glance. */
-function GridTable({ p, a, staff }: { p: MonthPreview; a: Answers; staff: Staff[] }) {
+function GridTable({ p, a, staff, changes }: { p: MonthPreview; a: Answers; staff: Staff[]; /** Only the rows with a change, and their days marked. */ changes?: MonthChange[] }) {
+  const changeOf = (r: MonthRow) => { const id = personOf(p, a, r); return changes?.find((c) => c.staffId === (id === NEW ? -r.row : id)); };
+  const dayOfRow = (r: MonthRow, i: number) => changeOf(r)?.days.find((d) => d.date === dayOf(p.month!, i));
   const who = (r: MonthRow) => {
     const id = personOf(p, a, r);
     const s = staff.find((x) => x.id === id);
@@ -274,12 +269,12 @@ function GridTable({ p, a, staff }: { p: MonthPreview; a: Answers; staff: Staff[
   return (
     <div>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-        Hệ thống đọc được như sau. 1 = cả ngày, 0,5 = nửa ngày, OFF = nghỉ, NV = đã nghỉ việc, có giờ = đi trễ.
+        {changes ? 'Ô có màu là ngày thay đổi: vàng là sửa, xanh là thêm, đỏ là bỏ. Chữ gạch ngang là số cũ.' : 'Hệ thống đọc được như sau.'} 1 = cả ngày, 0,5 = nửa ngày, OFF = nghỉ, NV = đã nghỉ việc, có giờ = đi trễ.
       </Typography.Paragraph>
       <Table<MonthRow>
         size="small"
         rowKey="row"
-        dataSource={p.rows}
+        dataSource={changes ? p.rows.filter(changeOf) : p.rows}
         scroll={{ x: 'max-content' }}
         pagination={{ defaultPageSize: 25, hideOnSinglePage: true, showSizeChanger: false }}
         columns={[
@@ -288,7 +283,8 @@ function GridTable({ p, a, staff }: { p: MonthPreview; a: Answers; staff: Staff[
             title: <span style={{ whiteSpace: 'nowrap' }}>{i + 1}<br /><small>{WEEKDAY[new Date(`${dayOf(p.month!, i)}T00:00:00Z`).getUTCDay()]}</small></span>,
             key: `d${i}`,
             align: 'center' as const,
-            render: (_: unknown, r: MonthRow) => <Mark text={r.marks[i]} />,
+            onCell: (r: MonthRow) => { const d = dayOfRow(r, i); return d ? { style: { background: changeColor(d) } } : {}; },
+            render: (_: unknown, r: MonthRow) => { const d = dayOfRow(r, i); return d ? <>{d.from && <s style={{ display: 'block', fontSize: 12 }}>{d.from}</s>}<b>{r.marks[i]}</b></> : <Mark text={r.marks[i]} />; },
           })),
         ]}
       />

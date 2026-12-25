@@ -12,6 +12,7 @@ import type { Sender } from './ingest.service.js';
 import { loadLookup } from './lookup.js';
 import type { MonthAnswers } from './month.answers.js';
 import { type Cell, daysIn, fits, type Grid, type GridRow, markKey, readGrids } from './month-grid.js';
+import { monthChanges, sameFact } from './month.diff.js';
 import { UploadFormatError } from './parse.js';
 
 export type PreviewRow = {
@@ -62,8 +63,6 @@ type Mark = { staffId: number; date: string; kind: 'full' | 'half' | 'off'; bran
 const dayOf = (month: string, day: number) => `${month}-${String(day).padStart(2, '0')}`;
 const dayBefore = (date: string) => ymd(new Date(asDate(date).getTime() - 86_400_000));
 const vn = (date: string) => date.split('-').reverse().join('/');
-/** Two grids that say the same about a day: came (or not) at the same branch. */
-const sameFact = (x: Omit<Mark, 'staffId' | 'date' | 'gridBranchId'>, y: Omit<Mark, 'staffId' | 'date' | 'gridBranchId'>) => x.kind === y.kind && x.branchId === y.branchId && x.lateAt === y.lateAt;
 const homeOn = (p: Person, date: string) => branchOn({ branch: p.branchId, moves: p.moves.map((m) => ({ date: m.date, fromBranch: m.fromBranchId })) }, date).now;
 /** Shorter than this at another branch is helping out, not worth a question. */
 const MOVE_DAYS = 14;
@@ -235,15 +234,11 @@ export class MonthService {
         const old = [...here.filter((o) => gridBranches.includes(o.gridBranchId)), ...against];
         const news = list.filter((m) => !agreed.has(`${m.staffId}|${m.date}`));
         if (old.length && !a.replace) {
-          const same = (o: (typeof old)[number], m: Mark) => sameFact(o, m) && o.gridBranchId === m.gridBranchId;
-          const before = new Map(old.map((o) => [`${o.staffId}|${ymd(o.date)}`, o]));
-          const changed = news.filter((m) => { const o = before.get(`${m.staffId}|${m.date}`); return !o || !same(o, m); }).length + [...before.keys()].filter((k) => !marks.has(k)).length;
-          const missing = [...new Set(old.map((o) => o.staffId))].filter((id) => !staffIds.includes(id)).map((id) => known.people.get(id)).filter((p) => p !== undefined);
+          const names = new Map([...known.people.values(), ...taken.map((t) => t.p)].map((p) => [p.id, p.code ? `${p.code} – ${p.name}` : p.name]));
           throw new ConflictException({
             message: 'Tháng này đã có bảng công.',
             reason: 'month_exists',
-            changed,
-            missing: missing.map((p) => `${p.code} – ${p.name}`),
+            changes: monthChanges(old.map((o) => ({ ...o, date: ymd(o.date) })), news, (id) => names.get(id) ?? '', (id) => known.branchCode.get(id) ?? ''),
           });
         }
         const file = await tx.uploadFile.create({
