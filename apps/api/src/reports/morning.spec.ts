@@ -48,9 +48,14 @@ Xem chi tiết: https://example.com`);
     expect(text).toMatch(/CHI NHÁNH CHƯA GỬI CHẤM CÔNG \(7\)\n• Số 1\n[^]*• Số 5\n• và 2 chi nhánh khác$/);
   });
 
-  it('too few days in the month before: the revenue without a percentage', () => {
+  it('nothing in the month before: only the revenue of this month', () => {
+    const text = morningText({ ...quiet, sales: { ...month, branches: [shop('A', 0, 0, { matched: 0, total: 50e6 })] } });
+    expect(text).toMatch(/\n\nKINH DOANH 01–23\/12\nThu 50 tr$/);
+  });
+
+  it('too few days in the month before: the same, and the shops without a sổ thu are still named', () => {
     const text = morningText({ ...quiet, sales: { ...month, noBook: ['Nồi Tay Ga · Số 1', 'Nồi Tay Ga · Số 2'], waits: [], branches: [shop('A', 10e6, 9e6, { matched: 11, total: 50e6 })] } });
-    expect(text).toMatch(/Thu 50 tr\nChưa đủ sổ thu tháng trước để so sánh\.\n2 chi nhánh chưa có sổ thu ngày 23\/12: Số 1, Số 2$/);
+    expect(text).toMatch(/Thu 50 tr\n2 chi nhánh chưa có sổ thu ngày 23\/12: Số 1, Số 2$/);
   });
 
   it('shops without a sổ thu and shops that only wait are named, word for word as on Kinh doanh (view.test.ts)', () => {
