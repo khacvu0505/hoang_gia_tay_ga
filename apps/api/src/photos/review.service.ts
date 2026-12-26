@@ -29,6 +29,8 @@ const NOT_FOUND = 'Không tìm thấy mục này.';
 const FROM_PHOTO = { photoId: { not: null } };
 /** Pages someone still has to work on: a line waits, or a page to type by hand has no line yet. */
 const OPEN_PAGE = { OR: [{ lines: { some: { status: 'draft' as const } } }, { byHand: true, lines: { none: {} } }] };
+/** Looked at, but not surely one of the two papers: a person says which, on Duyệt sổ thu. */
+export const UNSURE = { kind: null, skipped: false, page: null, bill: null, reads: { some: { kind: null, error: null } } };
 /** 22 branches send about 22 pages a day: the newest ones that are done are enough to look back at. */
 export const DONE_SHOWN = 300;
 /** To take one back that was removed by mistake: that is noticed soon. */
@@ -120,14 +122,15 @@ export class ReviewService {
 
   // ---------- look ----------
 
-  /** For the menu: `todo` = sổ thu pages that still wait, however many lines, as in the list (user, 25/12). `any` = there is something to show at all. */
+  /** For the menu: `todo` = sổ thu pages that still wait, however many lines, as in the list (user, 25/12), and photos to sort by hand (26/12). `any` = there is something to show at all. */
   async count() {
-    const [todo, pages, bills] = await Promise.all([
+    const [todo, pages, bills, unsure] = await Promise.all([
       this.prisma.ledgerPage.count({ where: { ...FROM_PHOTO, ...OPEN_PAGE } }),
       this.prisma.ledgerPage.count({ where: FROM_PHOTO }),
       this.prisma.repairBill.count({ where: FROM_PHOTO }),
+      this.prisma.photo.count({ where: UNSURE }),
     ]);
-    return { todo, any: pages + bills > 0 };
+    return { todo: todo + unsure, any: pages + bills + unsure > 0 };
   }
 
   /** Every page that still waits, however old, and the newest that are done. `billsTotal`: `bills` holds only the newest of them. `removedBills`: the newest a person left out. */

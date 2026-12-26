@@ -12,12 +12,28 @@ export const BILLS_A_PAGE = 20;
 const BILLS_AT_MOST = 3000;
 const MONTHS = 12;
 
-const dayBefore = (date: string) => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
+/** A year: more days are looked at by month. */
+const MOST_DAYS = 366;
+
+const daysBack = (date: string, n: number) => new Date(Date.parse(date) - n * 86_400_000).toISOString().slice(0, 10);
+const dayBefore = (date: string) => daysBack(date, 1);
+/** Both days included. */
+const daysIn = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 
 /** The two comparisons of a month that is shown up to and including `to`: the month before, and the same month last year. */
 export function monthPeriods(to: string): Period[] {
   const month = periodsTo(to).find((p) => p.key === 'month')!;
   return [month, { key: 'year', pairs: month.pairs.map(({ date }) => ({ date, before: sameDayLastYear(date) })) }];
+}
+
+/** Any days, against as many days just before them, and against the same days last year. The keys only choose the columns, which the page does not use here. */
+export function rangePeriods(from: string, to: string): Period[] {
+  const n = daysIn(from, to);
+  const dates = Array.from({ length: n }, (_, i) => daysBack(to, n - 1 - i));
+  return [
+    { key: 'days7', pairs: dates.map((date) => ({ date, before: daysBack(date, n) })) },
+    { key: 'year', pairs: dates.map((date) => ({ date, before: sameDayLastYear(date) })) },
+  ];
 }
 
 /** The last 12 months up to and including `to`, each day next to the same day a year before. */
@@ -37,18 +53,30 @@ export function parseMonth(s: unknown): string | null {
   if (!isMonth(s)) throw new BadRequestException('Tháng không đúng.');
   return s;
 }
-/** ?date= one day, or ?month= the whole month · ?q= · ?page= from 1 · ?all=1 without pages. */
+/** ?from=&to=, both days included. null = not asked for. */
+export function parseRange(from: unknown, to: unknown): { from: string; to: string } | null {
+  if (from === undefined && to === undefined) return null;
+  if (!isDay(from) || !isDay(to) || from > to) throw new BadRequestException('Khoảng ngày không đúng.');
+  if (daysIn(from, to) > MOST_DAYS) throw new BadRequestException(`Chỉ xem được tối đa ${MOST_DAYS} ngày một lần.`);
+  return { from, to };
+}
+/** ?date= one day, ?from=&to= some days, or ?month= the whole month · ?q= · ?page= from 1 · ?all=1 without pages. */
 export function parseBills(query: Record<string, unknown>): BillsAsked {
-  const { date, month, q, page, all } = query;
+  const { date, from, to, month, q, page, all } = query;
   const rest = { q: typeof q === 'string' ? q.trim().slice(0, 50) : '', page: Number(page ?? 1), all: all === '1' };
   if (!Number.isInteger(rest.page) || rest.page < 1 || rest.page > 100_000) throw new BadRequestException('Số trang không đúng.');
   if (date !== undefined) {
     if (!isDay(date)) throw new BadRequestException('Ngày không đúng.');
     return { from: date, to: date, ...rest };
   }
+  const range = parseRange(from, to);
+  if (range) return { ...range, ...rest };
   if (!isMonth(month)) throw new BadRequestException('Tháng không đúng.');
   return { from: `${month}-01`, to: dayBefore(monthStart(`${month}-01`, 1)), ...rest };
 }
+
+/** No approved sổ thu at all yet. */
+const NOTHING = { lastDate: null, month: null, from: null, to: null, days: [], before: [], compare: [] };
 
 @Injectable()
 export class BranchSalesService {
@@ -78,17 +106,30 @@ export class BranchSalesService {
   async month(code: string, month: string | null, today = vnToday()) {
     const branch = await this.branch(code);
     const lastDate = await this.lastDate(today);
-    if (!lastDate) return { lastDate, month: null, to: null, days: [], before: [], compare: [] };
+    if (!lastDate) return { ...NOTHING, lastDate };
     const shown = month ?? lastDate.slice(0, 7);
     if (shown > lastDate.slice(0, 7)) throw new BadRequestException('Tháng này chưa có số liệu.');
     const first = `${shown}-01`;
     const to = shown === lastDate.slice(0, 7) ? lastDate : dayBefore(monthStart(first, 1));
+    return { lastDate, month: shown as string | null, from: first, to, ...(await this.shown(branch, first, to, monthStart(first, -1), monthPeriods(to))) };
+  }
+
+  /** The days a person chose, in the same shape. `before`: as many days just before them. */
+  async range(code: string, { from, to }: { from: string; to: string }, today = vnToday()) {
+    const branch = await this.branch(code);
+    const lastDate = await this.lastDate(today);
+    if (!lastDate) return { ...NOTHING, lastDate };
+    if (to > lastDate) throw new BadRequestException(`Mới có số liệu đến ngày ${lastDate.split('-').reverse().join('/')}.`);
+    return { lastDate, month: null, from, to, ...(await this.shown(branch, from, to, daysBack(from, daysIn(from, to)), rangePeriods(from, to))) };
+  }
+
+  private async shown(branch: { id: number; code: string }, from: string, to: string, beforeFrom: string, periods: Period[]) {
     const [days, before, compare] = await Promise.all([
-      this.prisma.$queryRaw<BranchDayRow[]>(branchDaysSql(branch.id, first, to)),
-      this.prisma.$queryRaw<BranchDayRow[]>(branchDaysSql(branch.id, monthStart(first, -1), dayBefore(first))),
-      this.compared(branch.code, monthPeriods(to)),
+      this.prisma.$queryRaw<BranchDayRow[]>(branchDaysSql(branch.id, from, to)),
+      this.prisma.$queryRaw<BranchDayRow[]>(branchDaysSql(branch.id, beforeFrom, dayBefore(from))),
+      this.compared(branch.code, periods),
     ]);
-    return { lastDate, month: shown, to, days, before, compare: compare.map(({ rows, ...p }) => ({ ...p, branches: byBranch(rows, p.bars.length) })) };
+    return { days, before, compare: compare.map(({ rows, ...p }) => ({ ...p, branches: byBranch(rows, p.bars.length) })) };
   }
 
   /** `all`: every month with money, for the month picker. `months`: the last 12, each next to the same month a year before. */

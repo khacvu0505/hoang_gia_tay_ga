@@ -2,7 +2,7 @@
 import 'dotenv/config';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { BranchSalesService, monthPeriods, parseBills, parseMonth, yearOfMonths } from './branch.service.js';
+import { BranchSalesService, monthPeriods, parseBills, parseMonth, parseRange, rangePeriods, yearOfMonths } from './branch.service.js';
 import { billDaysSql, type BranchDayRow, branchDaysSql, branchMonthsSql, undatedBillsSql } from './branch.sql.js';
 import { barsOf } from './periods.js';
 import type { Sources } from './sales.sql.js';
@@ -14,6 +14,11 @@ describe('what is compared', () => {
     expect(ends('2028-02-29')).toEqual([['month', '2028-02-01~2028-01-01', '2028-02-29~2028-01-29'], ['year', '2028-02-01~2027-02-01', '2028-02-29~null']]);
     expect(ends('2026-10-31')[0][2]).toBe('2026-10-31~null'); // September has 30 days
   });
+  it('chosen days against as many days before, and the same days last year', () => {
+    const ends = (from: string, to: string) => rangePeriods(from, to).map((p) => [p.pairs.length, `${p.pairs[0].date}~${p.pairs[0].before}`, `${p.pairs.at(-1)!.date}~${p.pairs.at(-1)!.before}`]);
+    expect(ends('2026-12-30', '2027-01-02')).toEqual([[4, '2026-12-30~2026-12-26', '2027-01-02~2026-12-29'], [4, '2026-12-30~2025-12-30', '2027-01-02~2026-01-02']]);
+    expect(ends('2028-02-29', '2028-02-29')).toEqual([[1, '2028-02-29~2028-02-28', '2028-02-29~2028-02-28'], [1, '2028-02-29~null', '2028-02-29~null']]);
+  });
   it('twelve months, also over a new year', () => {
     const { bars } = barsOf(yearOfMonths('2027-01-05'));
     expect([bars.length, bars[0].from, bars.at(-1)]).toEqual([12, '2026-02-01', { from: '2027-01-01', to: '2027-01-05', beforeFrom: '2026-01-01', beforeTo: '2026-01-05' }]);
@@ -24,6 +29,13 @@ describe('what may be asked', () => {
   it('a month', () => {
     expect([parseMonth(undefined), parseMonth('2026-02')]).toEqual([null, '2026-02']);
     for (const m of ['2026-13', '12/2026', '2026-1', ['2026-01']]) expect(() => parseMonth(m)).toThrow('Tháng không đúng');
+  });
+  it('some days: real, in order, at most a year', () => {
+    expect([parseRange(undefined, undefined), parseRange('2026-12-20', '2026-12-20'), parseRange('2028-01-01', '2028-12-31')]).toEqual([null, { from: '2026-12-20', to: '2026-12-20' }, { from: '2028-01-01', to: '2028-12-31' }]);
+    for (const [from, to] of [['2026-12-20', undefined], [undefined, '2026-12-20'], ['2026-12-21', '2026-12-20'], ['2026-02-30', '2026-03-01'], [['2026-12-20'], '2026-12-21']]) expect(() => parseRange(from, to)).toThrow('Khoảng ngày không đúng');
+    expect(() => parseRange('2026-01-01', '2027-01-02')).toThrow('tối đa 366 ngày');
+    expect(parseBills({ from: '2026-12-01', to: '2026-12-20', page: '2' })).toEqual({ from: '2026-12-01', to: '2026-12-20', q: '', page: 2, all: false });
+    expect(() => parseBills({ from: '2026-12-01' })).toThrow('Khoảng ngày');
   });
   it('hóa đơn of a month or a day', () => {
     expect(parseBills({ month: '2028-02', q: ' 001 ' })).toEqual({ from: '2028-02-01', to: '2028-02-29', q: '001', page: 1, all: false });
@@ -87,6 +99,10 @@ describe.skipIf(!prisma)('one branch (read-only)', () => {
     expect(months).toHaveLength(12);
     expect(months.at(-1)!.total ?? 0).toBeCloseTo(sum, 0);
     expect(m.compare[0].branches[0]?.total ?? 0).toBeCloseTo(sum, 0);
+    // The same days chosen by hand give the same money.
+    const r = await s.range('CN02', { from: m.from!, to: m.to! });
+    expect([r.month, r.days, r.compare[1].branches]).toEqual([null, m.days, m.compare[1].branches]);
+    await expect(s.range('CN02', { from: m.from!, to: '2099-01-01' })).rejects.toThrow('Mới có số liệu đến ngày');
     const ask = parseBills({ month: m.month });
     const [one, all] = [await s.bills('CN02', ask), await s.bills('CN02', { ...ask, all: true })];
     expect(one.bills.length).toBe(Math.min(20, one.total));

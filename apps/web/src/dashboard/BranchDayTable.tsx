@@ -90,7 +90,7 @@ function Row({ branch: b, people, brands, onOpen }: { branch: BranchDay; people:
       </td>
       {g === 0 || g === NOT_COUNTED ? (
         <td className="p z" colSpan={4}>
-          {g === 0 ? 'Chưa có số liệu' : b.sourceStatus === 'closed' ? `Nghỉ: ${b.closedReason ?? ''}${b.closedPunchStaff > 0 ? `, có ${b.closedPunchStaff} người vẫn chấm công` : ''}` : 'Chưa có nhân viên'}
+          {g === 0 ? `Chưa có số liệu${b.present ? `, chỉ biết ${b.present} người có đi làm` : ''}` : b.sourceStatus === 'closed' ? `Nghỉ: ${b.closedReason ?? ''}${b.closedPunchStaff > 0 ? `, có ${b.closedPunchStaff} người vẫn chấm công` : ''}` : b.off > 0 ? `Cả ${b.off} người nghỉ theo bảng công` : 'Chưa có nhân viên'}
         </td>
       ) : (
         <>

@@ -176,3 +176,17 @@ describe('CatalogService', () => {
     expect(log).toEqual([['alias.create', { data: { kind: 'staff', code: '0012', staffId: 4 }, select: { id: true } }], ['retry', 'staff', '0012']]);
   });
 });
+
+it('a temporary code can be changed, any other cannot', async () => {
+  const a = fake({ staff: { code: 'TAM001', branchId: 1, startDate: null, endDate: null, moves: [] } as never });
+  await a.service.updateStaff(1, edit({ code: 'NV7' }));
+  expect(a.log).toEqual([['staff.update', { where: { id: 1 }, data: { name: 'A', code: 'NV7', startDate: null, endDate: null } }], ['retry', 'staff', 'NV7']]);
+  const b = fake({ staff: { code: 'NV1', branchId: 1, startDate: null, endDate: null, moves: [] } as never });
+  await expect(b.service.updateStaff(1, edit({ code: 'NV7' }))).rejects.toThrow('mã tạm');
+  expect(b.log).toEqual([]);
+});
+
+it('a code only comes along when it was sent', () => {
+  expect(parseStaffUpdate({ name: 'A', branchId: 1, code: ' NV7 ' }).code).toBe('NV7');
+  expect(() => parseStaffUpdate({ name: 'A', branchId: 1, code: 'N 7' })).toThrow();
+});

@@ -490,10 +490,10 @@ it('waiting lines whose hóa đơn came in at another branch say where; other mo
   expect(asked[0]).toMatchObject({ branchId: { not: 1 }, status: { not: 'removed' }, plate: { in: ['10001', '10002', '10003'] } });
 });
 
-it('the number in the menu is the pages that wait, not their lines or loose hóa đơn', async () => {
+it('the number in the menu is the pages that wait and the photos to sort, not lines or loose hóa đơn', async () => {
   const asked: Row[] = [];
-  const db = { ledgerPage: { count: async ({ where }: Row) => (asked.push(where), where.OR || where.lines ? 2 : 9) }, repairBill: { count: async () => 7 } };
-  expect(await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).count()).toEqual({ todo: 2, any: true });
+  const db = { ledgerPage: { count: async ({ where }: Row) => (asked.push(where), where.OR || where.lines ? 2 : 9) }, repairBill: { count: async () => 7 }, photo: { count: async () => 1 } };
+  expect(await new ReviewService(db as unknown as PrismaService, {} as Drive, {} as LedgerService).count()).toEqual({ todo: 3, any: true });
   expect(JSON.stringify(asked[0])).toContain('"status":"draft"');
 });
 

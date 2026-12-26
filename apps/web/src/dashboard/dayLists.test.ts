@@ -7,7 +7,7 @@ const person = (code: string, p: Partial<Person>): Person => ({
 });
 const branch = (code: string, b: Partial<BranchDay>): BranchDay => ({
   branchId: 1, code, name: code, staffTotal: 5, present: 5, late: 0, absent: 0, early: 0, missingOut: 0,
-  sourceStatus: 'received', closedReason: null, closedPunchStaff: 0, ...b,
+  sourceStatus: 'received', closedReason: null, closedPunchStaff: 0, off: 0, offPunched: 0, ...b,
 });
 
 describe('people lists', () => {
@@ -17,13 +17,15 @@ describe('people lists', () => {
     person('lateEarly', { status: 'late', lateMin: 5, earlyMin: 9 }),
     person('noOut', { lastOut: null, missingOut: true }),
     person('gone', { status: 'absent', firstIn: null, lastOut: null }),
+    person('free', { status: 'off', firstIn: null, lastOut: null }),
   ];
   it.each([
-    ['all', ['ok', 'late', 'lateEarly', 'noOut', 'gone']],
+    ['all', ['ok', 'late', 'lateEarly', 'noOut', 'gone', 'free']],
     ['present', ['ok', 'late', 'lateEarly', 'noOut']],
     ['on_time', ['ok', 'noOut']],
     ['late', ['late', 'lateEarly']],
     ['absent', ['gone']],
+    ['off', ['free']],
     ['early', ['lateEarly']],
     ['missingOut', ['noOut']],
   ] as const)('%s', (key, codes) => expect(filterPeople(people, key).map((p) => p.code)).toEqual(codes));

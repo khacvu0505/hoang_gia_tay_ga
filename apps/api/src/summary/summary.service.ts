@@ -3,8 +3,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
-  ATTENDANCE_COLUMNS,
-  attendanceSelect,
+  attendanceInsert,
   BRANCH_COLUMNS,
   branchSelect,
   TZ,
@@ -45,12 +44,15 @@ export function checkRange(from: string, to: string): void {
 export class SummaryService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** First and last local date that has punches. null when there are none. */
+  /** First and last local date that has punches or marks of a monthly grid. null when there are none. */
   async dataRange(): Promise<{ from: string; to: string } | null> {
     const [row] = await this.prisma.$queryRaw<{ from: string | null; to: string | null }[]>`
-      SELECT to_char(min((punch_at AT TIME ZONE ${TZ})::date), 'YYYY-MM-DD') AS "from",
-             to_char(max((punch_at AT TIME ZONE ${TZ})::date), 'YYYY-MM-DD') AS "to"
-      FROM core.punch`;
+      SELECT to_char(min(first), 'YYYY-MM-DD') AS "from", to_char(max(last), 'YYYY-MM-DD') AS "to"
+      FROM (
+        SELECT (min(punch_at) AT TIME ZONE ${TZ})::date AS first, (max(punch_at) AT TIME ZONE ${TZ})::date AS last FROM core.punch
+        UNION ALL
+        SELECT min(date), max(date) FROM core.day_mark
+      ) x`;
     return row?.from && row.to ? { from: row.from, to: row.to } : null;
   }
 
@@ -73,9 +75,7 @@ export class SummaryService {
         await lockFor(tx, 'mart.rebuild');
         await tx.$executeRaw`DELETE FROM mart.daily_attendance WHERE date BETWEEN ${from}::date AND ${to}::date`;
         await tx.$executeRaw`DELETE FROM mart.daily_branch WHERE date BETWEEN ${from}::date AND ${to}::date`;
-        const staffDays = await tx.$executeRaw(
-          Prisma.sql`INSERT INTO mart.daily_attendance (${ATTENDANCE_COLUMNS}) ${attendanceSelect(r)}`,
-        );
+        const staffDays = await tx.$executeRaw(attendanceInsert(r));
         const branchDays = await tx.$executeRaw(
           Prisma.sql`INSERT INTO mart.daily_branch (${BRANCH_COLUMNS}) ${branchSelect(r)}`,
         );

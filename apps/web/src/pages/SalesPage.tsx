@@ -21,7 +21,7 @@ import { monthView, weekdayIn } from '../sales/view';
 import { BranchSalesPage } from './BranchSalesPage';
 import { DAY_FORMATS } from '../text';
 
-/** All branches, or one of them (`#/sales?branch=CN10&month=2026-11`). What was loaded, chosen and scrolled to is still there on the way back. */
+/** All branches, or one of them (`#/sales?branch=CN10&month=2026-11`, or `&from=…&to=…`). What was loaded, chosen and scrolled to is still there on the way back. */
 export function SalesPage() {
   const sales = useSales();
   const [picked, setPicked] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function SalesPage() {
     scrolled.current = window.scrollY;
     go('sales', branchQuery(code));
   };
-  if (link && sales.branches) return <BranchSalesPage key={link.code} code={link.code} month={link.month} branches={sales.branches} brands={sales.brands} />;
+  if (link && sales.branches) return <BranchSalesPage key={link.code} code={link.code} span={link.span} branches={sales.branches} brands={sales.brands} />;
   return <AllBranches sales={sales} compare={compare} picked={picked} setPicked={setPicked} brand={brand} setBrand={setBrand} onOpen={open} scrollTo={scrolled.current} />;
 }
 

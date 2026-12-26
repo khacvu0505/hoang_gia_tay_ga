@@ -29,7 +29,7 @@ export type BillReading = {
 export type Reason =
   | 'page_total' // the page does not add up: no amount on it can be trusted
   | 'no_total' // no Tổng thu on the page and no hóa đơn: nothing proves the amount
-  | 'page_date' // no date, or not a day this photo can be about
+  | 'page_date' // no date, not a day this photo can be about, or an older day that only one reading says
   | 'page_twice' // the same lines as a page of another day
   | 'already' // this line is on a page sent before: left out
   | 'changed' // on a page sent before, with another amount
@@ -78,6 +78,8 @@ export type CheckedBill = { photoId: number; plate: string | null; phone: string
 
 /** Photos may come this many days after the day they are about. */
 const LATE_DAYS = 7;
+/** A sổ thu page can be sent later than that when both readings say the same day (user, 26/12). */
+const MAX_AGE_DAYS = 180;
 /** 500 million đồng: more for one entry cannot be. So a bigger number is not in thousands: the shop wrote full đồng ("1.700.000"). */
 const MAX_THOUSANDS = 500_000;
 /** In đồng. From here a person looks first: "180.000" written in full becomes 180 million. The level is a guess (user agreed, 24/12). */
@@ -113,6 +115,25 @@ export function dong(n: number | null): number | null {
   return n % 1000 === 0 && n <= MAX_THOUSANDS * 1000 ? n : null;
 }
 const sum = (list: (number | null)[]) => list.reduce<number>((t, n) => t + (n ?? 0), 0);
+
+/**
+ * Works added under the first sum of a hóa đơn ("3359, Nhớt Máy + 180, Nhớt Láp + 90, 3629") are read as notes: they stand beside "Ghi chú".
+ * They become items like the others, but only when that makes the items add up to the written total exactly (user, 26/12). Else nothing changes.
+ */
+export function withAdded(r: BillReading): BillReading {
+  const written = dong(r.written_total);
+  if (!r.notes || written === null) return r;
+  const added: BillReading['items'] = [];
+  const notes = r.notes
+    .replace(/([^+\n;,]*[^+\n;,\s])\s*\+\s*(\d+(?:\.\d{3})*)[ \t]*(?=[\n;,]|$)/g, (_, work: string, n: string) => (added.push({ work: work.trim(), amount: Number(n.replaceAll('.', '')) }), ''))
+    .split('\n')
+    .map((x) => x.replace(/^[\s;,]+|[\s;,]+$/g, ''))
+    .filter(Boolean)
+    .join('\n');
+  const items = [...r.items, ...added];
+  if (!added.length || items.some((i) => i.amount !== null && dong(i.amount) === null) || sum(items.map((i) => dong(i.amount))) !== written) return r;
+  return { ...r, items, notes: notes || null };
+}
 
 /** What the model was not sure of. */
 const unclearOf = (list: string[]) => ({ plate: list.some((u) => /plate/i.test(u)), phone: list.some((u) => /phone/i.test(u)), money: list.some((u) => /cash|transfer|amount|total/i.test(u)) });
@@ -165,6 +186,16 @@ function dateFits(date: string | null, uploadedAt: Date): boolean {
   const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
   const uploaded = Math.floor((uploadedAt.getTime() + 7 * 3_600_000) / DAY) * DAY;
   return day <= uploaded && uploaded - day <= LATE_DAYS * DAY;
+}
+
+/** Both readings of the page say the same day. */
+const readTwice = (p: Page) => p.first.date !== null && p.first.date === p.second?.date;
+/** Sent late, but a day it can be about: real, not to come, and less than half a year ago (a guess), because a misread year is about a year away. */
+function isPast(date: string | null, uploadedAt: Date): boolean {
+  const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date) return false;
+  const age = uploadedAt.getTime() + 7 * 3_600_000 - day.getTime();
+  return age >= 0 && age < MAX_AGE_DAYS * DAY;
 }
 
 /** A day was read on the hóa đơn, but the photo cannot be about it (2016, or a day still to come): probably misread. No day at all is not doubtful. */
@@ -317,23 +348,17 @@ export function check(pages: Page[], bills: Bill[], phonesOf: ReadonlyMap<string
     const sentBefore = book.some((q) => q !== p && dayOfPage.get(q) === day && isRepeat({ ...p.first, date: day }, p.lines, { first: { ...q.first, date: day }, entries: q.entries }));
     if (!sentBefore) dayOfPage.set(p, day);
   }
-  for (const p of book) if (!p.page.typed && !p.page.dated && !dateFits(dayOfPage.get(p)!, p.page.uploadedAt)) p.why.splice(p.why.includes('page_total') ? 1 : 0, 0, 'page_date');
+  for (const p of book) if (!p.page.typed && !p.page.dated && !dateFits(dayOfPage.get(p)!, p.page.uploadedAt) && !(readTwice(p.page) && isPast(p.first.date, p.page.uploadedAt))) p.why.splice(p.why.includes('page_total') ? 1 : 0, 0, 'page_date');
 
   /**
-   * The same plate and money, and no other phone or model: the day of the sổ thu goes first and the hóa đơn takes it (user, 25/12). Not when more hóa đơn
-   * agree on one other day than there are for the page (it counts as one itself): then the page is probably the misread one, and a person looks.
+   * The same visit by plate and money: the day of the sổ thu goes first and the hóa đơn takes it (user, 25/12 and 26/12), also when its hóa đơn agree on another day.
+   * Only when the two readings of the page do not say the same day, those hóa đơn are believed enough to ask a person.
    */
   const takesDay = (p: (typeof book)[number], l: Line, paper: Paper): boolean => {
     const day = dayOfPage.get(p)!;
-    const m = merged.get(l)!;
-    if (day === null || paper.date === null || paper.date === day || paper.typedDate || p.why.includes('page_date')) return false;
-    // Often neither can be read on the hóa đơn: that says nothing against it. Another phone is in `differ`.
-    const [mine, theirs] = [model(l.bike), model(paper.bike)];
-    const samePhone = phoneOf(l.phone) !== null && l.phone === paper.phone;
-    const otherBike = mine !== null && theirs !== null && mine !== theirs && !oneOff(mine, theirs) && !samePhone;
-    if (!m.sure || m.differ.length || l.plate === null || l.plate !== paper.plate || otherBike) return false;
+    if (day === null || paper.date === null || paper.date === day || paper.typedDate || p.why.includes('page_date') || !merged.get(l)!.sure) return false;
     const says = (d: string) => p.lines.filter((x) => billOf.get(x)?.date === d).length;
-    return p.page.typed || p.page.dated || says(paper.date) <= says(day) + 1;
+    return p.page.typed || p.page.dated || readTwice(p.page) || says(paper.date) <= says(day) + 1;
   };
 
   const lines = book.flatMap((p) =>

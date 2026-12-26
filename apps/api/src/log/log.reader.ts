@@ -81,9 +81,10 @@ export class LogReader {
       GROUP BY code ORDER BY max(at) DESC LIMIT 200`;
   }
 
+  /** Logins were written until 26/12/2026: those old lines are left out. Failed ones have another text and stay. */
   async actions({ who, day }: Filter, before?: number) {
     const rows = await this.prisma.logEntry.findMany({
-      where: { kind: 'action', who, at: day ? spanOf(day) : undefined, id: before ? { lt: before } : undefined },
+      where: { kind: 'action', NOT: { text: 'đăng nhập' }, who, at: day ? spanOf(day) : undefined, id: before ? { lt: before } : undefined },
       select: { id: true, at: true, who: true, text: true, status: true, detail: true },
       orderBy: { id: 'desc' },
       take: PAGE + 1,

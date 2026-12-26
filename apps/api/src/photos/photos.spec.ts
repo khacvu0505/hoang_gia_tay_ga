@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { Drive, DriveError, type DriveFile } from './drive.js';
+import { Drive, DriveError, type DriveFile, NotSharedError } from './drive.js';
 import { folderKey, parseFolder, PhotosService } from './photos.service.js';
 import { PhotosTimer } from './photos.timer.js';
 import { awayNow, history, type Problem, type ScanRow } from './scans.js';
@@ -299,6 +299,23 @@ describe('Drive', () => {
     await expect(new Drive().folders('folder')).resolves.toEqual([]);
     vi.stubEnv('GOOGLE_DRIVE_KEY', '{"client_email": cut off');
     await expect(new Drive().folders('folder')).rejects.toThrow('Không đọc được file khóa');
+  });
+  it('a Google Sheet comes as .xlsx, an Excel file as it is', async () => {
+    const urls = google(Response.json({ name: 'Bảng công', mimeType: 'application/vnd.google-apps.spreadsheet' }), new Response('abc'), Response.json({ name: 'T10.xlsx', mimeType: 'application/octet-stream', size: '3' }), new Response('def'));
+    expect(await new Drive().sheet('abc', 1_048_576)).toEqual({ name: 'Bảng công.xlsx', bytes: Buffer.from('abc') });
+    expect(urls[1]).toContain('/files/abc/export?mimeType=application%2Fvnd.openxml');
+    expect((await new Drive().sheet('abc', 1_048_576)).name).toBe('T10.xlsx');
+    expect(urls[3]).toContain('alt=media');
+  });
+  it('a sheet that cannot be read: not shared, another kind of file, too big, download switched off', async () => {
+    const read = (...answers: Response[]) => (google(...answers), new Drive().sheet('abc', 1_048_576));
+    const online = () => Response.json({ name: 'x', mimeType: 'application/vnd.google-apps.spreadsheet' });
+    await expect(read(new Response('{}', { status: 404 }))).rejects.toBeInstanceOf(NotSharedError);
+    await expect(read(Response.json({ name: 'anh.jpg', mimeType: 'image/jpeg' }))).rejects.toThrow('không phải bảng tính');
+    await expect(read(Response.json({ name: 'a.xlsx', mimeType: 'x', size: '1048577' }))).rejects.toThrow('lớn hơn 1 MB');
+    await expect(read(online(), new Response('exportSizeLimitExceeded', { status: 403 }))).rejects.toThrow('lớn hơn 1 MB');
+    await expect(read(online(), new Response('cannotExportFile', { status: 403 }))).rejects.toThrow('không cho tải');
+    await expect(read(online(), new Response(Buffer.alloc(1_048_577)))).rejects.toThrow('lớn hơn 1 MB');
   });
   it('refuses an id that could change the query, and a missing key', async () => {
     const urls = google();

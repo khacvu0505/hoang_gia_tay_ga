@@ -1,5 +1,5 @@
 // Every rule that decides Confirm or Draft. Made-up plates and phones.
-import { billDate, type Bill, type BillReading, check, dong, type Page, pageBefore, type PageReading } from './check.js';
+import { billDate, type Bill, type BillReading, check, dong, type Page, pageBefore, type PageReading, withAdded } from './check.js';
 
 const DAY = '2026-12-22';
 const SENT = new Date('2026-12-22T22:00:00+07:00');
@@ -18,6 +18,14 @@ const bill = (row: number, o: Partial<BillReading> = {}, photoId = 100 + row): B
 });
 const big = (row: number, o: Partial<L> = {}) => line(row, { is_bill: true, service: 'Bill', ...o });
 const why = (r: ReturnType<typeof check>) => r.lines.map((l) => l.reasons);
+
+it('works added under the first sum of a hóa đơn are items, only when the written total proves it', () => {
+  const r = bill(1, { items: [{ work: 'Dây curoa', amount: 3359 }], written_total: 3629, notes: 'Máy kêu + Láp gào\nNhớt Máy + 180\nNhớt Láp + 90' }).reading;
+  const added = [...r.items, { work: 'Nhớt Máy', amount: 180 }, { work: 'Nhớt Láp', amount: 90 }];
+  expect(withAdded(r)).toEqual({ ...r, items: added, notes: 'Máy kêu + Láp gào' });
+  expect(withAdded({ ...r, notes: 'Nhớt Máy +180, Nhớt Láp +90' })).toEqual({ ...r, items: added, notes: null });
+  for (const o of [{ written_total: 3359 }, { written_total: 3630 }, { written_total: null }, { notes: null }, { notes: 'Tặng Bảo Dưỡng 270' }]) expect(withAdded({ ...r, ...o })).toEqual({ ...r, ...o });
+});
 
 describe('a page', () => {
   it('that adds up, read twice the same: all Confirm, in đồng', () => {
@@ -44,8 +52,11 @@ describe('a page', () => {
     expect(why(check([sent(page([line(1), big(2)], { written_income_total: null }))], [bill(2)]))).toEqual([['no_total'], []]);
   });
   it('with a day that cannot be right', () => {
-    for (const date of [null, 'x', '2026-02-31', '2026-12-23', '2026-12-14', '2025-12-22']) expect(why(check([sent(page([line(1)], { date }))], []))).toEqual([['page_date']]);
-    for (const date of [DAY, '2026-12-15']) expect(why(check([sent(page([line(1)], { date }))], []))).toEqual([[]]);
+    for (const date of [null, 'x', '2026-02-31', '2026-12-23', '2026-06-01', '2025-12-22']) expect(why(check([sent(page([line(1)], { date }))], []))).toEqual([['page_date']]);
+    for (const date of [DAY, '2026-12-15', '2026-12-14', '2026-11-01']) expect(why(check([sent(page([line(1)], { date }))], []))).toEqual([[]]);
+    // Sent late: both readings must say so.
+    const late = page([line(1)], { date: '2026-12-14' });
+    for (const second of [null, page([line(1)], { date: '2026-12-11' })]) expect(why(check([sent(late, second)], []))[0]).toContain('page_date');
   });
   it('sent after midnight still counts for the day on the paper', () => {
     expect(why(check([sent(page([line(1)]), undefined, 1, new Date('2026-12-23T06:00:00+07:00'))], []))).toEqual([[]]);
@@ -203,7 +214,7 @@ describe('a page with no total and no day, as many branches write it', () => {
     expect(why(check([second, saved], [paper(1), paper(2)]))).toEqual([[], [], ['already'], ['already']]);
   });
   it('a day a person chose is not doubted again, also an old one', () => {
-    const p = plain([1], { date: '2026-11-01' });
+    const p = plain([1], { date: '2026-05-01' });
     expect(why(check([sent(p)], [paper(1, { date: null })]))).toEqual([['page_date', 'no_phone']]);
     expect(why(check([{ ...sent(p), dated: true }], [paper(1, { date: null })]))).toEqual([[]]);
   });
@@ -320,7 +331,7 @@ describe('a Bill line and its hóa đơn', () => {
     const other = day({ ...bill(1, { date: null, plate: '10009' }), unsureDate: true });
     expect(other.bills[0].reasons).toEqual(['bill_plate', 'bill_date_unsure']);
   });
-  it('another day, but the same plate and money and nothing against it: takes the day of the sổ thu', () => {
+  it('another day, but the same plate and money: takes the day of the sổ thu', () => {
     const other = { date: '2026-12-21' };
     const of = (bills: Bill[], o: Partial<Page> = {}) => {
       const r = check([{ ...sent(page([line(1), line(2), line(3), line(4)])), ...o }], bills);
@@ -330,13 +341,14 @@ describe('a Bill line and its hóa đơn', () => {
     expect(of([bill(1, other)])).toEqual([moved]);
     expect(of([bill(1, { ...other, phone: null, bike: 'VISION' })])).toEqual([moved]);
     expect(of([bill(1, { ...other, phone: null })])).toEqual([moved]); // neither phone nor model could be read (25/12)
-    expect(of([bill(1, { ...other, phone: null, bike: 'SH 150' })])).toEqual([asked]);
-    expect(of([bill(1, { ...other, phone: '0900000099' })])[0][0]).toBe('bill_phone,bill_date');
+    expect(of([bill(1, { ...other, phone: null, bike: 'SH 150' })])).toEqual([moved]);
+    expect(of([bill(1, { ...other, phone: '0900000099' })])[0][0]).toBe('bill_phone'); // the phone is still asked about
     expect(of([{ ...bill(1, other), typedDate: true }])).toEqual([asked]); // a person chose it
     expect(of([bill(1, other), bill(2, other), bill(3)])).toEqual([moved, moved, moved]);
-    // More hóa đơn say one other day: perhaps the day of the page was misread. Unless a person chose that.
-    expect(of([bill(1, other), bill(2, other)])).toEqual([asked, asked]);
-    expect(of([bill(1, other), bill(2, other)], { dated: true })).toEqual([moved, moved]);
+    expect(of([bill(1, other), bill(2, other)])).toEqual([moved, moved]);
+    // The page was not read twice the same, and more hóa đơn say one other day: perhaps the page was misread. Unless a person chose its day.
+    expect(of([bill(1, other), bill(2, other)], { second: null })).toEqual([asked, asked]);
+    expect(of([bill(1, other), bill(2, other)], { second: null, dated: true })).toEqual([moved, moved]);
     // Other money: still a person.
     expect(of([bill(1, { ...other, items: [], written_total: 90 })])[0][0]).toBe('bill_amount,bill_date');
   });

@@ -3,12 +3,12 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { LogService } from '../log/log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnDay } from '../reports/schedule.js';
-import { type BillReading, doubtful } from './check.js';
+import { type BillReading, doubtful, type PageReading } from './check.js';
 import { Drive, DriveError } from './drive.js';
 import { LedgerService, WINDOW_DAYS } from './ledger.service.js';
 import type { PhotoKind } from '../generated/prisma/client.js';
 import { pictureOf } from './picture.js';
-import { costUsd, MODEL, Reader, ReaderAgain, ReaderBusy, ReaderStop, SORT_MODEL, sortedKind } from './reader.js';
+import { costUsd, MODEL, onlyGuessed, Reader, ReaderAgain, ReaderBusy, ReaderStop, SORT_MODEL, sortedKind } from './reader.js';
 
 const AT_ONCE = 4;
 /** After this many failures a photo waits for a person. */
@@ -141,9 +141,9 @@ export class ReadingService {
     return rows.map(({ reads, page, bill, file, ...p }) => ({ ...p, ...progress(p.kind, reads, again.has(p.id)), ...(page?.byHand && { missing: 0, gaveUp: false }), saved: Boolean(page ?? bill), onDrive: !file }));
   }
 
-  /** Photos a person was asked about, looked at again with today's rule and the answer that is there already: no new call, and nobody has to click. */
+  /** Photos a person was asked about, looked at again with today's rule and the answer that is there already: no new call, and nobody has to click. Not those read as a sổ thu and found empty. */
   private async sortAgain(): Promise<void> {
-    const reads = await this.prisma.photoRead.findMany({ where: { kind: null, error: null, photo: { skipped: false, kind: null } }, orderBy: { id: 'asc' }, select: { photoId: true, payload: true } });
+    const reads = await this.prisma.photoRead.findMany({ where: { kind: null, error: null, photo: { skipped: false, kind: null, reads: { none: { kind: 'so_thu' } } } }, orderBy: { id: 'asc' }, select: { photoId: true, payload: true } });
     for (const r of reads) {
       const kind = sortedKind(r.payload as object | null);
       if (kind) await this.prisma.photo.updateMany({ where: { id: r.photoId, kind: null, skipped: false }, data: { kind } });
@@ -219,7 +219,7 @@ export class ReadingService {
   }
 
   /** One call: which paper is it, or what is written on it. The answer is kept either way, because it is paid for. */
-  private async lookAt(p: { id: number; kind: PhotoKind | null; driveId: string | null; mimeType: string }): Promise<void> {
+  private async lookAt(p: { id: number; good: number; kind: PhotoKind | null; driveId: string | null; mimeType: string }): Promise<void> {
     const image = await pictureOf(this.prisma, this.drive, p);
     const r = !image
       ? { payload: null, error: 'Ảnh không còn trên Drive.', tokensIn: 0, tokensOut: 0 }
@@ -230,5 +230,10 @@ export class ReadingService {
     const kind = p.kind ? null : sortedKind(r.payload);
     // Only if nobody has said it in the meantime.
     if (kind) await this.prisma.photo.updateMany({ where: { id: p.id, kind: null, skipped: false }, data: { kind } });
+    // A guess, and no line on it: perhaps not a sổ thu at all, so a person says. Only at the first reading: what a person said after that stays.
+    if (p.kind === 'so_thu' && p.good === 0 && r.payload && !(r.payload as PageReading).lines.length) {
+      const sort = await this.prisma.photoRead.findFirst({ where: { photoId: p.id, kind: null, error: null }, orderBy: { id: 'desc' }, select: { payload: true } });
+      if (onlyGuessed((sort?.payload ?? null) as object | null)) await this.prisma.photo.updateMany({ where: { id: p.id, kind: 'so_thu', skipped: false, page: null }, data: { kind: null } });
+    }
   }
 }

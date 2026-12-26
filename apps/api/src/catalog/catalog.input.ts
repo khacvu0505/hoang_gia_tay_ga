@@ -6,9 +6,11 @@ export type BranchInput = { code: string; name: string };
 /** Dates: YYYY-MM-DD; null = no limit. */
 export type StaffCreate = { code: string; name: string; branchId: number; startDate: string | null; endDate: string | null };
 /** moveDate only matters when branchId changes: first day at the new branch; null = the old branch was a mistake, fix every day. */
-export type StaffUpdate = Omit<StaffCreate, 'code'> & { moveDate: string | null };
+export type StaffUpdate = Omit<StaffCreate, 'code'> & { moveDate: string | null; /** Only for a person who has a temporary code. */ code?: string };
 export type AliasInput = { kind: CodeKind; code: string; targetId: number };
 
+/** Given by the app to someone the bảng công has no code for. The only codes that can be changed. */
+export const TEMP_CODE = /^TAM\d+$/;
 const MAX_CODE = 30;
 const MAX_NAME = 120;
 /** Before any real day: "from the beginning" for a rebuild. */
@@ -22,14 +24,14 @@ function obj(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
-function code(v: unknown): string {
+export function code(v: unknown): string {
   const s = typeof v === 'string' ? v.trim().normalize('NFC') : '';
   if (!s) throw new BadRequestException('Chưa nhập mã.');
   if (s.length > MAX_CODE || /\s/.test(s)) throw new BadRequestException(`Mã không có dấu cách và dài tối đa ${MAX_CODE} ký tự.`);
   return s;
 }
 
-function name(v: unknown): string {
+export function name(v: unknown): string {
   const s = typeof v === 'string' ? v.trim().normalize('NFC') : '';
   if (!s) throw new BadRequestException('Chưa nhập tên.');
   if (s.length > MAX_NAME) throw new BadRequestException(`Tên dài tối đa ${MAX_NAME} ký tự.`);
@@ -70,7 +72,7 @@ export function parseStaffCreate(body: unknown): StaffCreate {
 
 export function parseStaffUpdate(body: unknown): StaffUpdate {
   const b = obj(body);
-  return { name: name(b.name), branchId: id(b.branchId, 'chi nhánh'), moveDate: date(b.moveDate, 'Ngày chuyển'), ...workDays(b) };
+  return { name: name(b.name), branchId: id(b.branchId, 'chi nhánh'), moveDate: date(b.moveDate, 'Ngày chuyển'), ...workDays(b), ...(b.code !== undefined && { code: code(b.code) }) };
 }
 
 export function parseAlias(body: unknown): AliasInput {

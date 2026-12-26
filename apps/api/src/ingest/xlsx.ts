@@ -64,7 +64,7 @@ function headerNames(row: string[]): { name: string; index: number }[] {
 }
 
 /** Excel dates have no time zone: the reader returns the clock time on screen as if it were UTC, so UTC is read back. */
-function cellText(v: CellValue | null): string {
+export function cellText(v: CellValue | null): string {
   if (v === null) return '';
   if (v instanceof Date) {
     if (Number.isNaN(v.getTime())) return '';

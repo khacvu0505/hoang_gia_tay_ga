@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Alert, App, Button, DatePicker, Form, Input, Modal, Radio, Select, Space, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { cancelMove, createStaff, fmt, nextText, rebuildError, retryText, updateStaff, type Branch, type Staff } from './catalog';
+import { cancelMove, createStaff, fmt, isTempCode, nextText, rebuildError, retryText, updateStaff, type Branch, type Staff } from './catalog';
 import { OtherCodes } from './OtherCodes';
 import { foldSearch, DAY_FORMATS } from '../text';
 
@@ -30,7 +30,7 @@ export function StaffModal({ target, branches, today, onClose, onSaved }: { targ
     setSaving(true);
     try {
       const res = old
-        ? { ...(await updateStaff(old.id, { ...body, moveDate: moving && v.move === 'date' ? out(v.moveDate) : null })), retry: undefined }
+        ? { ...(await updateStaff(old.id, { ...body, moveDate: moving && v.move === 'date' ? out(v.moveDate) : null, ...(isTempCode(old.code) && { code: v.code }) })), retry: undefined }
         : await createStaff({ ...body, code: v.code });
       const failed = rebuildError(res.rebuilt, res.retry?.summary);
       if (failed) message.warning(`Đã lưu, nhưng chưa tính lại được số liệu: ${failed}`, 8);
@@ -76,13 +76,13 @@ export function StaffModal({ target, branches, today, onClose, onSaved }: { targ
         requiredMark={false}
         initialValues={
           old
-            ? { name: old.name, branchId: old.branch.id, startDate: day(old.startDate), endDate: day(old.endDate), move: 'date' } // no moveDate: a day filled in by itself gets saved without a look
+            ? { code: old.code, name: old.name, branchId: old.branch.id, startDate: day(old.startDate), endDate: day(old.endDate), move: 'date' } // no moveDate: a day filled in by itself gets saved without a look
             : { code: target.code, branchId: target.branchId, startDate: day(target.startDate ?? today) }
         }
       >
-        {!old && (
-          <Form.Item name="code" label="Mã nhân viên" extra="Đúng như mã trên máy chấm công. Lưu xong không đổi được." rules={[{ required: true, whitespace: true, message: 'Nhập mã nhân viên' }]}>
-            <Input maxLength={30} placeholder="Ví dụ: NV180" disabled={target.code !== undefined} />
+        {(!old || isTempCode(old.code)) && (
+          <Form.Item name="code" label="Mã nhân viên" extra={old ? 'Đây là mã tạm. Khi có mã thật thì nhập vào đây, đổi được một lần.' : 'Đúng như mã trên máy chấm công. Lưu xong không đổi được.'} rules={[{ required: true, whitespace: true, message: 'Nhập mã nhân viên' }]}>
+            <Input maxLength={30} placeholder="Ví dụ: NV180" disabled={!old && target.code !== undefined} />
           </Form.Item>
         )}
         <Form.Item name="name" label="Họ tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ tên' }]}>

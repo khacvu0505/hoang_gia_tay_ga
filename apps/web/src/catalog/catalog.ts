@@ -33,7 +33,7 @@ export type StaffBody = { name: string; branchId: number; startDate: string | nu
 export const loadStaff = () => api<Staff[]>('/catalog/staff');
 export const loadBranches = () => api<Branch[]>('/catalog/branches');
 export const createStaff = (json: StaffBody & { code: string }) => api<{ id: number; retry: Retry; rebuilt: Rebuilt }>('/catalog/staff', { method: 'POST', json });
-export const updateStaff = (id: number, json: StaffBody & { moveDate: string | null }) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}`, { method: 'PUT', json });
+export const updateStaff = (id: number, json: StaffBody & { moveDate: string | null; code?: string }) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}`, { method: 'PUT', json });
 export const deleteStaff = (id: number) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}`, { method: 'DELETE' });
 /** Huỷ lịch chuyển: only before its day. */
 export const cancelMove = (id: number) => api<{ rebuilt: Rebuilt }>(`/catalog/staff/${id}/move`, { method: 'DELETE' });
@@ -42,6 +42,9 @@ export const renameBranch = (id: number, name: string) => api(`/catalog/branches
 export const deleteBranch = (id: number) => api(`/catalog/branches/${id}`, { method: 'DELETE' });
 export const addOtherCode = (json: { kind: CodeKind; code: string; targetId: number }) => api<{ id: number; retry: Retry }>('/catalog/aliases', { method: 'POST', json });
 export const deleteOtherCode = (id: number) => api(`/catalog/aliases/${id}`, { method: 'DELETE' });
+
+/** Given by the app to someone without a code; the only codes that can be changed. */
+export const isTempCode = (code: string) => /^TAM\d+$/.test(code);
 
 export const fmt = (d: string) => d.split('-').reverse().join('/');
 

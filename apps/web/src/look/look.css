@@ -181,6 +181,11 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
 .hg-it { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; box-sizing: border-box; padding: 0 11px; border-radius: 9px; color: var(--ink2); font-size: 15px; white-space: nowrap; transition: background .15s, color .15s; }
 .hg-it:hover { background: var(--up2); color: var(--ink); } .hg-it.on { background: var(--up2); color: var(--ink); font-weight: 600; } .hg-it.on > svg:first-child { color: var(--acc); }
 .hg-it > span { overflow: hidden; text-overflow: ellipsis; }
+/* Trợ lý AI in the menu: the one place besides the chosen item and the main button that is orange (user, 26/12). */
+.hg-it.hg-ask-it { background: color-mix(in srgb, var(--acc) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--acc) 50%, transparent); color: var(--ink); }
+.hg-it.hg-ask-it { min-height: 58px; margin: 8px 0 4px; border-radius: 12px; } .hg-it.hg-ask-it:hover { background: color-mix(in srgb, var(--acc) 18%, var(--card)); } .hg-ask-it > svg { color: var(--acc); }
+.hg-ask-it b, .hg-ask-it small { display: block; line-height: 1.35; } .hg-ask-it b { font-weight: 600; } .hg-ask-it small { font-size: 12.5px; color: var(--ink2); }
+.folded .hg-it.hg-ask-it { min-height: 44px; }
 .hg-count { margin-left: auto; min-width: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; font: 600 13px/22px var(--num); text-align: center; color: var(--ink); background: var(--dim); }
 .hg-set { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 .hg-fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s var(--ease), visibility 0s .28s; }
@@ -236,7 +241,7 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
 .ant-card { border-radius: 14px; } .ant-card-head-wrapper { flex-wrap: wrap; gap: 4px 12px; } .ant-card-head-title { white-space: normal !important; min-width: max-content; } .ant-card-extra { white-space: normal; } .ant-modal .ant-modal-container { border-radius: 16px; }
 
 @media (max-width: 1240px) {
-  .hg-app { grid-template-columns: 228px minmax(0, 1fr); } .hg-side-menu nav { padding: 0 10px 12px; } .hg-it { gap: 10px; padding: 0 9px; } .hg-fold .hg-it { padding: 0 6px 0 38px; } .hg-logo { padding-left: 20px; } .hg-me { padding: 10px; } .hg-in { padding: 20px 20px 48px; } .hg-sample { padding: 7px 20px; }
+  .hg-app { grid-template-columns: 228px minmax(0, 1fr); } .hg-side-menu nav { padding: 0 10px 12px; } .hg-it { gap: 10px; padding: 0 9px; } .hg-ask-it small { font-size: 12px; } .hg-fold .hg-it { padding: 0 6px 0 38px; } .hg-logo { padding-left: 20px; } .hg-me { padding: 10px; } .hg-in { padding: 20px 20px 48px; } .hg-sample { padding: 7px 20px; }
   .hg-top { gap: 0 28px; } .hg-say { font-size: 16px; } .hg-big { font-size: 48px; } .hg-need .hg-n { font-size: 27px; } .hg-panel { padding: 18px 20px 10px; }
   .hg-cards { grid-template-columns: 1fr 1fr; } .hg-cards .hg-day { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); }
   .hg-nm i.br { display: none; } .hg-nm i:not(.hg-dot) { margin-left: 8px; } .hg-t th, .hg-t td { padding: 0 7px; } .hg-t td.go { width: 24px; padding: 0 8px 0 0; } .hg-duo { gap: 14px 20px; } .hg-tabs button { padding: 7px 8px; }

@@ -18,6 +18,7 @@ export type MorningInput = {
     staffTotal: number;
     present: number;
     late: (Person & { firstIn: string | null; lateMin: number })[]; // most minutes first
+    off: number; // on a day off: not in staffTotal, not absent
     absent: Person[]; // no punch so far; people of a shop that has not sent are not in here
     notSent: string[]; // shops
   } | null;
@@ -40,7 +41,7 @@ function write({ today, morning, attendance: a, sales, link }: MorningInput, nam
   const blocks = [`[Hoàng Gia] ${morning ? 'Sáng' : 'Ngày'} ${dm(today)}`];
   if (!a) blocks[0] += '\nChưa có chấm công hôm nay.';
   else {
-    blocks[0] += `\nCó mặt ${a.present}/${a.staffTotal} · Trễ ${a.late.length} · Vắng ${a.absent.length}`;
+    blocks[0] += `\nCó mặt ${a.present}/${a.staffTotal} · Trễ ${a.late.length} · Vắng ${a.absent.length}${a.off ? ` · Nghỉ ${a.off}` : ''}`;
     if (a.late.length) blocks.push(list(`ĐI TRỄ (${a.late.length})`, a.late, names, (p) => `${who(p)}: vào ${p.firstIn}, trễ ${p.lateMin} phút`, 'người'));
     if (a.absent.length) blocks.push(list(`VẮNG, CHƯA CHẤM CÔNG (${a.absent.length})`, a.absent, names, who, 'người'));
     if (a.notSent.length) blocks.push(list(`CHI NHÁNH CHƯA GỬI CHẤM CÔNG (${a.notSent.length})`, a.notSent, MAX_STORES, address, 'chi nhánh'));

@@ -11,16 +11,12 @@ describe('trendPoints', () => {
   it('day view: one point per day', () => {
     expect(trendPoints(days, 'day')[0]).toEqual({ label: '07/12', date: days[0].date, late: 12, absent: 3, days: 1 });
   });
-  it('week view: average per day with data, short week marked, totals kept for the tooltip', () => {
+  it('week view: the days added up, whole numbers, a short week says so', () => {
     const w = trendPoints(days, 'week');
     expect(w).toEqual([
-      { label: 'Tuần 07/12', late: 12, absent: 3, days: 7, lateTotal: 84, absentTotal: 21 },
-      { label: 'Tuần 14/12 (3 ngày)', late: 15, absent: 2, days: 3, lateTotal: 45, absentTotal: 6 },
+      { label: 'Tuần 07/12', late: 84, absent: 21, days: 7 },
+      { label: 'Tuần 14/12 (3 ngày)', late: 45, absent: 6, days: 3 },
     ]);
-  });
-  it('a short week no longer looks like a drop (total 45 < 84, but per day 15 > 12)', () => {
-    const [a, b] = trendPoints(days, 'week');
-    expect(b.late).toBeGreaterThan(a.late);
   });
 });
 

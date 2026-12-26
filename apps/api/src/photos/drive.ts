@@ -4,10 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 
 const FOLDER = 'application/vnd.google-apps.folder';
+const SHEET = 'application/vnd.google-apps.spreadsheet';
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export type DriveFile = { id: string; name: string; mimeType: string; createdTime: string; sha256Checksum?: string };
 
 /** A reason in plain words, safe to show on screen. */
 export class DriveError extends Error {}
+/** Google says the same for "not shared" and "does not exist". */
+export class NotSharedError extends DriveError {}
 
 @Injectable()
 export class Drive {
@@ -49,6 +53,40 @@ export class Drive {
     }
   }
 
+  /** A Google Sheet as .xlsx, or an .xlsx / .csv file as it is. */
+  async sheet(id: string, maxBytes: number): Promise<{ name: string; bytes: Buffer }> {
+    if (!/^[\w-]+$/.test(id)) throw new DriveError('Mã file Drive không đúng.');
+    const headers = { authorization: `Bearer ${await this.login()}` };
+    const url = `https://www.googleapis.com/drive/v3/files/${id}`;
+    const tooBig = new DriveError(`File lớn hơn ${Math.floor(maxBytes / 1024 / 1024)} MB.`);
+    const about = await this.ask(`${url}?fields=name,mimeType,size&supportsAllDrives=true`, { headers });
+    if (about.status === 404) throw new NotSharedError('Phần mềm chưa được xem file này.');
+    if (!about.ok) throw this.failed(about.status);
+    const { name, mimeType, size } = (await about.json()) as { name: string; mimeType: string; size?: string };
+    const online = mimeType === SHEET;
+    if (!online && mimeType !== XLSX && !/\.(xlsx|csv)$/i.test(name)) throw new DriveError('File này không phải bảng tính. Chỉ nhận Google Sheets, Excel (.xlsx) hoặc CSV.');
+    if (Number(size ?? 0) > maxBytes && !online) throw tooBig;
+    const res = await this.ask(online ? `${url}/export?mimeType=${encodeURIComponent(XLSX)}` : `${url}?alt=media&supportsAllDrives=true`, { headers });
+    if (res.status === 403) {
+      if ((await res.text()).includes('exportSizeLimitExceeded')) throw tooBig;
+      throw new DriveError('Người chia sẻ không cho tải file này. Hãy nhờ họ cho phép người xem tải xuống.');
+    }
+    if (!res.ok) throw this.failed(res.status);
+    let bytes: Buffer;
+    try {
+      bytes = Buffer.from(await res.arrayBuffer());
+    } catch {
+      throw new DriveError('Tải file từ Google Drive bị ngắt giữa chừng. Hãy thử lại.');
+    }
+    if (bytes.length > maxBytes) throw tooBig;
+    return { name: online ? `${name}.xlsx` : name, bytes };
+  }
+
+  private failed(status: number): DriveError {
+    if (status === 401) this.token = null;
+    return new DriveError(`Google Drive báo lỗi ${status}.`);
+  }
+
   private async list(parentId: string, filter: string): Promise<DriveFile[]> {
     // The id goes into the query text, so nothing but id characters may pass.
     if (!/^[\w-]+$/.test(parentId)) throw new DriveError('Mã thư mục Drive không đúng.');
@@ -75,8 +113,7 @@ export class Drive {
     const res = await this.ask(url, { headers: { authorization } });
     if (res.ok) return (await res.json()) as Record<string, unknown>;
     if (res.status === 404) throw new DriveError('Link chưa được chia sẻ. Hãy chia sẻ thư mục cho email của phần mềm, quyền Người xem.');
-    if (res.status === 401) this.token = null;
-    throw new DriveError(`Google Drive báo lỗi ${res.status}.`);
+    throw this.failed(res.status);
   }
 
   private async login(now = Date.now()): Promise<string> {

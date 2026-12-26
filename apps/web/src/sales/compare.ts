@@ -55,10 +55,10 @@ export function compareLines(periods: Period[], keep?: Set<string>): CompareLine
 }
 
 /** The difference in words: "tháng này ít hơn 100,4 tr". */
-export function gapWords(now: number, before: number): string {
+export function gapWords(now: number, before: number, words = { these: 'tháng này', both: 'hai tháng' }): string {
   const gap = now - before;
-  if (Math.abs(gap) < 50_000) return 'hai tháng bằng nhau'; // less than 0,1 tr
-  return `tháng này ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} ${money(Math.abs(gap))}`;
+  if (Math.abs(gap) < 50_000) return `${words.both} bằng nhau`; // less than 0,1 tr
+  return `${words.these} ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} ${money(Math.abs(gap))}`;
 }
 
 /** The columns of one period, for the same branches as the totals. */

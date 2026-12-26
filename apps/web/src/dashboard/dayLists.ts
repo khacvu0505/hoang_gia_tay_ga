@@ -19,10 +19,11 @@ export type Person = {
 
 export const PEOPLE_FILTERS = [
   { key: 'all', label: 'Tất cả', test: () => true },
-  { key: 'present', label: 'Có mặt', test: (p: Person) => p.status !== 'absent' },
+  { key: 'present', label: 'Có mặt', test: (p: Person) => p.status === 'on_time' || p.status === 'late' },
   { key: 'on_time', label: 'Đúng giờ', test: (p: Person) => p.status === 'on_time' },
   { key: 'late', label: 'Trễ', test: (p: Person) => p.status === 'late' },
   { key: 'absent', label: 'Vắng', test: (p: Person) => p.status === 'absent' },
+  { key: 'off', label: 'Nghỉ', test: (p: Person) => p.status === 'off' },
   { key: 'early', label: 'Về sớm', test: (p: Person) => p.earlyMin > 0 },
   { key: 'missingOut', label: 'Thiếu giờ ra', test: (p: Person) => p.missingOut },
 ] as const;
@@ -48,9 +49,9 @@ export function problemsFirst(branches: BranchDay[]): BranchDay[] {
   );
 }
 
-export type AttendanceLink = { date?: string; list?: PeopleFilter; branchId?: number };
+export type AttendanceLink = { date?: string; list?: PeopleFilter; branchId?: number; /** YYYY-MM: the report of that month. */ month?: string };
 
-/** `#/attendance?date=2026-12-21`, `?list=absent` or `?branch=3`. Anything not understood is left out. */
+/** `#/attendance?date=2026-12-21`, `?list=absent`, `?branch=3` or `?month=2026-10`. Anything not understood is left out. */
 export function readAttendanceLink(hash: string): AttendanceLink {
   const q = new URLSearchParams(hash.split('?')[1] ?? '');
   const out: AttendanceLink = {};
@@ -60,6 +61,8 @@ export function readAttendanceLink(hash: string): AttendanceLink {
   if (isFilter(list)) out.list = list;
   const branch = Number(q.get('branch'));
   if (Number.isInteger(branch) && branch > 0) out.branchId = branch;
+  const month = q.get('month');
+  if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) out.month = month;
   return out;
 }
 
