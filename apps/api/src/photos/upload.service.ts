@@ -5,7 +5,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pictureType } from './picture.js';
 import { progress, ReadingService } from './reading.service.js';
-import { isSame } from './review.service.js';
+import { isSame, UNSURE } from './review.service.js';
 
 const LIST_DAYS = 7;
 export type UploadState = 'waiting' | 'page' | 'bill' | 'unsure' | 'failed';
@@ -55,11 +55,11 @@ export class PhotoUploadService {
     return { id: p.id, added: true };
   }
 
-  /** The last days, newest first: the photos uploaded by hand, and those from Drive that nothing came of yet. */
+  /** The last days, newest first: the photos uploaded by hand, and those from Drive that nothing came of yet. Those a person has to sort stay until that is done. */
   async list(now = Date.now()) {
     const since = { gte: new Date(now - LIST_DAYS * 86_400_000) };
     const rows = await this.prisma.photo.findMany({
-      where: { skipped: false, OR: [{ file: { uploadedAt: since } }, { uploadedAt: since, page: null, bill: null }] },
+      where: { skipped: false, OR: [{ file: { uploadedAt: since } }, { uploadedAt: since, page: null, bill: null }, UNSURE] },
       orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
       take: 200,
       select: { id: true, kind: true, filename: true, uploadedAt: true, branch: { select: { code: true, name: true } }, page: { select: { id: true, date: true, lines: { select: { status: true, reasons: true } } } }, bill: { select: { serial: true } }, reads: { select: { kind: true, error: true }, orderBy: { id: 'asc' } } },

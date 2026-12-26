@@ -40,7 +40,8 @@ function fakeDb() {
     photoFile: { findUnique: async ({ where }: Row) => t.photo.find((p) => p.id === where.photoId)?.file ?? null },
     photoRead: {
       create: async ({ data }: Row) => add('read', data),
-      findMany: async ({ where: w }: Row) => t.read.filter((r) => r.kind === w.kind && r.error === null).map((r): Row => ({ ...r, photo: t.photo.find((p) => p.id === r.photoId)! })).filter((r) => !r.photo.skipped && r.photo.kind === w.photo.kind && !t.bill.some((b) => b.photoId === r.photoId)),
+      findFirst: async ({ where: w }: Row) => t.read.findLast((r) => r.photoId === w.photoId && r.kind === w.kind && r.error === null) ?? null,
+      findMany: async ({ where: w }: Row) => t.read.filter((r) => r.kind === w.kind && r.error === null && !(w.photo.reads && t.read.some((x) => x.photoId === r.photoId && x.kind === w.photo.reads.none.kind))).map((r): Row => ({ ...r, photo: t.photo.find((p) => p.id === r.photoId)! })).filter((r) => !r.photo.skipped && r.photo.kind === w.photo.kind && !t.bill.some((b) => b.photoId === r.photoId)),
       groupBy: async () => [{ model: MODEL, _sum: { tokensIn: t.read.reduce((s, r) => s + r.tokensIn, 0), tokensOut: t.read.reduce((s, r) => s + r.tokensOut, 0) } }],
     },
     ledgerPage: { findMany: async () => t.page.filter((p) => !p.byHand && t.line.some((l) => l.pageId === p.id && l.status === 'draft')), create: async ({ data }: Row) => add('page', data), update: update('page') },
@@ -228,6 +229,34 @@ describe('reading', () => {
     Object.assign(t.page[0], { writtenIncome: null });
     await ledger.process(1, new Set());
     expect([t.line[0].cash, t.line[0].status, t.page[0].writtenIncome]).toEqual([1_800_000, 'confirmed', 1_800_000]);
+  });
+
+  it('works added under the first sum: new and saved hóa đơn get them as items, not where a person corrected the prices', async () => {
+    const b = { ...BILL, items: [{ work: 'Bộ nồi', amount: 1130 }], notes: 'Lốp gào\nNhớt Máy + 180\nNhớt Láp + 90' };
+    const all = [{ no: 1, work: 'Bộ nồi', amount: 1_130_000 }, { no: 2, work: 'Nhớt Máy', amount: 180_000 }, { no: 3, work: 'Nhớt Láp', amount: 90_000 }];
+    const fresh = setup({ p: ok(PAGE), b: ok(b) });
+    fresh.photo('so_thu', 'p');
+    fresh.photo('hoa_don', 'b');
+    await fresh.service.start();
+    expect([lines(fresh.t)[1], fresh.t.bill[0].items.create, fresh.t.bill[0].notes]).toEqual([[2, 'confirmed', ''], all, 'Lốp gào']);
+    for (const typed of [false, true]) {
+      const { service, ledger, t, photo } = setup({ p: ok(PAGE), b: ok(b) });
+      photo('hoa_don', 'b');
+      await service.start();
+      // As saved before this rule; the person put the added works into the first price.
+      Object.assign(t.bill[0], { notes: b.notes, items: [{ ...all[0], ...(typed && { amount: 1_400_000 }) }], ...(typed && { reviewed: 'edit', edits: { 'amount 1': 1 } }) });
+      photo('so_thu', 'p');
+      await service.start();
+      if (typed) expect([lines(t)[1], t.bill[0].items.length, t.bill[0].notes]).toEqual([[2, 'draft', 'bill_edited'], 1, b.notes]);
+      else {
+        expect([lines(t)[1], t.bill[0].items, t.bill[0].notes]).toEqual([[2, 'confirmed', ''], { create: all.slice(1) }, 'Lốp gào']);
+        // Saved: not added twice, and a price corrected later counts with the rest.
+        Object.assign(t.bill[0], { items: all.map((i) => (i.no === 3 ? { ...i, amount: 100_000 } : i)), status: 'draft', reviewed: 'edit', edits: { 'amount 3': 1 } });
+        Object.assign(t.line[1], { status: 'draft' });
+        await ledger.process(1, new Set());
+        expect([t.bill[0].items.length, lines(t)[1]]).toEqual([3, [2, 'draft', 'bill_amount,bill_total']]);
+      }
+    }
   });
 
   it('lines that wait are looked at again at every scan, without a new photo or a new reading; what a person settled is not', async () => {
@@ -515,7 +544,7 @@ describe('reading', () => {
   });
 
   it('not surely one of the two papers: not read, a person is asked, and then it is read as they said', async () => {
-    const { service, t, photo, asked } = setup({ 'sort:p': sorted('hoa_don', false, false), 'sort:cat': sorted('other', false, false), p: ok(PAGE) });
+    const { service, t, photo, asked } = setup({ 'sort:p': sorted('hoa_don', false, false), 'sort:cat': sorted('other', false, true), p: ok(PAGE) });
     photo(null, 'p');
     photo(null, 'cat');
     for (let i = 0; i < 3; i++) await service.start();
@@ -528,11 +557,25 @@ describe('reading', () => {
     expect(await service.status()).toMatchObject({ photos: 1, read: 1, unsure: [] });
   });
 
+  it('not a hóa đơn = sổ thu; but with no line on it a person is asked, once, and what they say stays', async () => {
+    const empty = ok({ ...PAGE, date: null, lines: [], written_cash_total: null, written_transfer_total: null, written_income_total: null });
+    const { service, t, photo, asked } = setup({ 'sort:p': sorted('other', false, false), 'sort:cat': sorted('other', false, false), p: ok(PAGE), cat: empty });
+    photo(null, 'p');
+    const cat = photo(null, 'cat');
+    for (let i = 0; i < 3; i++) await service.start();
+    expect([t.photo.map((p) => p.kind), t.page.map((p) => p.photoId), t.line.length]).toEqual([['so_thu', null], [t.photo[0].id], 2]);
+    expect(await service.status()).toMatchObject({ read: 1, unsure: [{ id: cat.id }] });
+    const calls = asked.length;
+    cat.kind = 'so_thu';
+    await service.start();
+    expect([cat.kind, t.page.length, asked.length]).toEqual(['so_thu', 2, calls]); // read twice already: nothing is paid again
+  });
+
   it('a photo asked about under an older rule is sorted by the answer it has, without asking again or a click', async () => {
     const { service, t, photo, asked } = setup({ p: ok(PAGE) });
     const { id } = photo(null, 'p');
     const left = photo(null, 'cat');
-    for (const [photoId, answer] of [[id, sorted('so_thu', false, false)], [left.id, sorted('other', false, false)]] as const) t.read.push({ id: 900 + photoId, photoId, kind: null, ...answer });
+    for (const [photoId, answer] of [[id, sorted('so_thu', false, false)], [left.id, sorted('other', false, true)]] as const) t.read.push({ id: 900 + photoId, photoId, kind: null, ...answer });
     await service.start();
     expect([t.photo[0].kind, t.photo[1].kind, asked, t.line.length]).toEqual(['so_thu', null, ['p', 'p'], 2]);
   });
@@ -566,7 +609,8 @@ describe('reading', () => {
   it('the type is only believed when the printed words agree', () => {
     const kind = (...a: Parameters<typeof sorted>) => sortedKind(sorted(...a).payload);
     expect([kind('so_thu', true, false), kind('so_thu', false, false), kind('hoa_don', false, true)]).toEqual(['so_thu', 'so_thu', 'hoa_don']); // the second: a title written by hand
-    expect([kind('so_thu', false, true), kind('so_thu', true, true), kind('hoa_don', false, false), kind('hoa_don', true, true), kind('other', true, false), sortedKind(null), sortedKind({})]).toEqual(Array(7).fill(null));
+    expect([kind('other', false, false), kind('other', true, false), kind('hoa_don', true, false)]).toEqual(Array(3).fill('so_thu')); // no table of a hóa đơn, or the title is there
+    expect([kind('so_thu', false, true), kind('so_thu', true, true), kind('hoa_don', false, false), kind('hoa_don', true, true), kind('other', false, true), sortedKind(null), sortedKind({})]).toEqual(Array(7).fill(null));
   });
 
   it('only real days are saved', () => {

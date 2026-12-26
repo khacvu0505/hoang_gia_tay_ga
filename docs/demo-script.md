@@ -254,7 +254,7 @@ Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, 
 | Làm | Kỳ vọng thấy | Nói |
 | --- | --- | --- |
 | Mở **Kinh doanh**, tìm dòng **CN01** | Cạnh tên ghi **chưa có sổ** và ngày | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
-| Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét tất cả chi nhánh** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
+| Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét tất cả chi nhánh** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi ở Duyệt sổ thu." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
 | **Duyệt sổ thu** → trang CN01 | Dòng 4 nằm **trên cùng**: **Khác số tiền trên hóa đơn (950.000)**; 7 dòng kia **✓ Đã tính** | "Sổ ghi 850, hóa đơn ghi 950, lệch 100 nghìn. App không đoán, nó dừng lại hỏi." |
 | Bấm dòng 4 → xem hai ảnh → sửa thành **950.000** (gõ 950 cũng được) → duyệt | Dòng thành **✓ Đã tính**; bảng cộng ghi **"Khác tổng ghi trong sổ"**, lệch 100.000 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
 | (Nếu ngày, biển số hoặc món đọc sai, thiếu) dòng có hóa đơn → **Sửa hóa đơn** → gõ lại theo ảnh, ngày thì bấm **Dùng ngày của trang sổ** → **Lưu hóa đơn** | Ngày, biển số, tên món, giá và tổng đổi ngay | "Chữ viết tay khó đọc thì người duyệt gõ lại. Sửa giá hóa đơn không tự cộng tiền, vẫn phải có người duyệt dòng sổ thu." |
@@ -280,6 +280,7 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 | Cột **Còn thiếu**, **Cần mỗi ngày** | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu và mỗi ngày cần thu bao nhiêu**." |
 | Bấm dòng **CN10** (chi nhánh chậm nhất) → trang của chi nhánh | "Đang thu trung bình bao nhiêu, muốn kịp thì mỗi ngày cần bao nhiêu (đọc số trên màn hình)." Bấm **Chép lời nhắn cho chi nhánh** rồi dán vào Zalo. |
 | Vẫn ở trang CN10: ▲/▼ so với **tháng trước** và **cùng tháng năm trước** (đều là **số mẫu**); bấm **Theo tháng**, rồi bấm một tháng cũ | "Mỗi chi nhánh một trang, xem lại được tháng cũ, so với năm ngoái." Tháng trước 12/2026 không có hóa đơn mẫu, đừng mở phần Hóa đơn ở đó. |
+| Bấm ô **Từ ngày – Đến ngày** → **7 ngày gần nhất** | Doanh thu 7 ngày, so với 7 ngày trước đó | "Muốn xem lại ngày nào, tuần nào thì chọn đúng ngày đó." |
 | Quay lại tháng 12, bấm một ngày → **Hóa đơn** của ngày đó → bấm một hóa đơn; bấm **Xuất Excel** | "Hóa đơn chỉ để đối chiếu, không cộng vào doanh thu. Cần gửi kế toán thì bấm một nút là có file." |
 | Quay lại Tổng quan → "Cần chú ý" dòng **Chậm KPI** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy. Bấm Xem mở thẳng chi nhánh đó." |
 | **Thiết lập → Chỉ tiêu KPI**: một bảng, mỗi chi nhánh một số | "Đây là số mẫu, anh/chị cho số thật thì gõ vào đây." |

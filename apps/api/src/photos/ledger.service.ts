@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { LedgerLine, Prisma } from '../generated/prisma/client.js';
 import { lockFor } from '../prisma/lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { billDate, type BillReading, check, dong, oneOff, type PageReading, type Reason, type Who } from './check.js';
+import { billDate, type BillReading, check, dong, oneOff, type PageReading, type Reason, type Who, withAdded } from './check.js';
 
 /** Older photos are settled: they are not compared again when new ones arrive. */
 export const WINDOW_DAYS = 14;
@@ -32,13 +32,15 @@ const digits = (s: string | null) => s?.replace(/\D/g, '') || null;
 
 /** What a person corrected on a hóa đơn (prices, day, plate) wins over what was read. */
 function withEdits(reads: BillReading[], uploadedAt: Date, bill: { date: Date | null; plate: string | null; items: { no: number; amount: number | null }[]; reviews: { action: string; changes: unknown }[] } | null): { reading: BillReading; edited: boolean; typed: ReadonlySet<string>; unsureDate: boolean; wrongDate: string | null; plates: (string | null)[] } {
-  const [r] = reads;
+  const raw = reads[0];
   const day = billDate(reads.map((x) => x.date), uploadedAt);
   const plates = reads.slice(1).map((x) => x.plate);
-  if (!bill) return { reading: { ...r, date: day.date }, edited: false, typed: new Set(), unsureDate: day.unsure, wrongDate: day.wrong, plates };
+  if (!bill) return { reading: { ...withAdded(raw), date: day.date }, edited: false, typed: new Set(), unsureDate: day.unsure, wrongDate: day.wrong, plates };
   const { items: saved } = bill;
   // The log tells: what is saved can also have been corrected by the software, and that is worked out again each time.
   const typed = new Set(bill.reviews.filter((x) => x.action === BILL_EDITED).flatMap((x) => Object.keys((x.changes as object | null) ?? {})));
+  // A person who corrected the prices before the added works were understood has perhaps put them in already.
+  const r = saved.length <= raw.items.length && [...typed].some((k) => k.startsWith('amount ')) ? raw : withAdded(raw);
   const date = typed.has('date') ? ymd(bill.date) : day.date;
   const plate = typed.has('plate') ? bill.plate : r.plate;
   let edited = typed.has('date') || typed.has('plate');
@@ -202,8 +204,12 @@ export class LedgerService {
           if (b.bill) {
             const billId = b.bill.id;
             const writtenTotal = b.bill.writtenTotal ?? dong(b.reading.written_total);
-            await tx.repairBill.update({ where: { id: billId }, data: { ...state, ...saved, writtenTotal } });
-            const prices: Fields = {};
+            const raw = b.reads[0].payload as BillReading;
+            const added = b.reading.items.map((i, n) => ({ no: n + 1, work: i.work, amount: dong(i.amount) })).slice(raw.items.length).filter((i) => !b.bill!.items.some((x) => x.no === i.no));
+            // The words that became items leave the notes, unless a person has changed those.
+            const notes = added.length && b.bill.notes === raw.notes ? { notes: b.reading.notes } : {};
+            await tx.repairBill.update({ where: { id: billId }, data: { ...state, ...saved, writtenTotal, ...notes, ...(added.length && { items: { create: added } }) } });
+            const prices: Fields = Object.fromEntries(added.map((i) => [`amount ${i.no}`, i.amount]));
             for (const { no, amount: had } of b.bill.items) {
               const amount = dong(b.reading.items[no - 1]?.amount ?? null);
               if (had !== null || amount === null || b.typed.has(`amount ${no}`)) continue;

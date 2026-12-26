@@ -45,14 +45,19 @@ const SORT_PROMPT =
   'This photo should show one paper of a Vietnamese motorbike shop. It may be rotated. so_thu = the daily income book: a wide table, one row per customer, with the printed title "SỔ THU". hoa_don = a repair bill for one customer, with a printed table headed "TÊN HÀNG & QUY CÁCH" and "THÀNH TIỀN". other = anything else, or not readable. printed_so_thu = the printed title "SỔ THU" is really visible. printed_item_table = the printed heading "TÊN HÀNG & QUY CÁCH" is really visible. Do not guess.';
 
 /**
- * The type, only when the printed words do not say otherwise. null = a person has to say: a hóa đơn taken for a sổ thu would add money twice.
- * A hóa đơn is always a printed form. A sổ thu can be a plain notebook with its title written by hand (CN01, 24/12), so its printed title is not asked for.
+ * A photo with the title "SỔ THU", or without the printed table of a hóa đơn, is a sổ thu (user, 26/12): a hóa đơn is always a printed form,
+ * a sổ thu can be a plain notebook, and the AI often calls that "other". null = the answers contradict each other, a person has to say on Duyệt sổ thu.
  */
 export function sortedKind(payload: object | null): PhotoKind | null {
   const p = (payload ?? {}) as { type?: unknown; printed_so_thu?: unknown; printed_item_table?: unknown };
-  if (p.type === 'so_thu' && p.printed_item_table === false) return 'so_thu';
+  if (p.printed_item_table === false && (p.type === 'so_thu' || p.type === 'other' || p.printed_so_thu === true)) return 'so_thu';
   if (p.type === 'hoa_don' && p.printed_item_table === true && p.printed_so_thu === false) return 'hoa_don';
   return null;
+}
+/** A sổ thu only because it is not a hóa đơn: it can also be a photo of something else. */
+export function onlyGuessed(payload: object | null): boolean {
+  const p = (payload ?? {}) as { type?: unknown; printed_so_thu?: unknown };
+  return p.type === 'other' && p.printed_so_thu !== true && sortedKind(payload) === 'so_thu';
 }
 
 /** Nothing can be read until someone acts (wrong key, no credit): stop the whole run and do not blame the photo. */
