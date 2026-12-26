@@ -4,17 +4,14 @@ import { Alert, App, Button, Drawer, Grid, Input, Space, Table, Tag, Typography 
 import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
-import { type PhotoKind, setPhotoKind } from '../ledger/ledger';
-import { BillPhoto } from '../ledger/Photo';
 import { ledgerChanged } from '../todo';
 import { ScanHistory, useScan } from './ScanHistory';
 import { type Scan, scanResult, scanTime } from './scans';
 
 type Branch = { id: number; code: string; name: string; folderId: string | null; photos: number; lastAt: string | null };
-type Unsure = { id: number; branch: string; filename: string; uploadedAt: string };
 type Reading =
   | { on: false }
-  | { on: true; running: boolean; problem: string | null; photos: number; read: number; failed: number; unsure: Unsure[]; confirmed: number; draft: number; spentUsd: number; limitUsd: number };
+  | { on: true; running: boolean; problem: string | null; photos: number; read: number; failed: number; unsure: unknown[]; confirmed: number; draft: number; spentUsd: number; limitUsd: number };
 type Overview = { reading: Reading; configured: boolean; account: string | null; problem: string | null; scans: Scan[]; branches: Branch[] };
 
 const at = (d: string) => dayjs(d).format('HH:mm DD/MM/YYYY');
@@ -92,7 +89,7 @@ const count = (n: number) => n.toLocaleString('vi-VN');
 function readingText(r: Reading): string {
   if (!r.on) return 'Chưa đọc nội dung ảnh.';
   if (r.running) return `Đang đọc ảnh: ${count(r.read)}/${count(r.photos)}.`;
-  const ask = r.unsure.length ? ` ${count(r.unsure.length)} ảnh chưa rõ loại.` : '';
+  const ask = r.unsure.length ? ` ${count(r.unsure.length)} ảnh chưa rõ loại, chờ ở Duyệt sổ thu.` : '';
   return `Đã đọc ${count(r.read)}/${count(r.photos)} ảnh: ${count(r.confirmed)} dòng khớp, ${count(r.draft)} dòng chờ duyệt.${ask}`;
 }
 
@@ -107,6 +104,7 @@ function ReadingStatus({ r }: { r: Extract<Reading, { on: true }> }) {
         <>
           {r.problem && <div>{r.problem}</div>}
           {r.failed > 0 && <div>{count(r.failed)} ảnh không đọc được, cần chụp lại rõ hơn và gửi ảnh JPG.</div>}
+          {r.unsure.length > 0 && <a onClick={() => go('ledger')}>Chọn loại cho {count(r.unsure.length)} ảnh ở Duyệt sổ thu ›</a>}
           <div>
             Tiền đọc ảnh tháng này: khoảng {usd(r.spentUsd)} / {usd(r.limitUsd)} USD.
           </div>
@@ -138,7 +136,6 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
       </div>
       {data.problem && <Alert type="error" showIcon title={data.problem} />}
       {data.reading.on && <ReadingStatus r={data.reading} />}
-      {data.reading.on && data.reading.unsure.length > 0 && <UnsurePhotos photos={data.reading.unsure} reload={reload} />}
       <ScanHistory scans={data.scans} ready={data.branches.some((b) => b.folderId)} reload={reload} />
       <Table<Branch>
         size="small"
@@ -155,57 +152,6 @@ function Folders({ data, reload }: { data: Overview; reload: () => Promise<void>
         ]}
       />
     </Space>
-  );
-}
-
-/** Photos the software would only be guessing at. One answer each, and it reads on. */
-function UnsurePhotos({ photos, reload }: { photos: Unsure[]; reload: () => Promise<void> }) {
-  const { message } = App.useApp();
-  const [busy, setBusy] = useState<number | null>(null);
-
-  async function say(id: number, kind: PhotoKind | 'skip') {
-    setBusy(id);
-    try {
-      await setPhotoKind(id, kind);
-      message.success(kind === 'skip' ? 'Đã bỏ qua ảnh.' : 'Đã lưu, đang đọc ảnh.');
-      await reload();
-    } catch (e) {
-      message.error((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <Alert
-      type="warning"
-      title={`${count(photos.length)} ảnh chưa rõ loại, bạn chọn giúp`}
-      description={
-        <Space orientation="vertical" size={12} style={{ width: '100%', maxHeight: 420, overflowY: 'auto' }}>
-          {photos.map((p) => (
-            <div key={p.id} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div style={{ width: 180 }}>
-                <BillPhoto photoId={p.id} />
-              </div>
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <b>{p.branch}</b> · gửi lúc {at(p.uploadedAt)}
-                <Space wrap style={{ display: 'flex', marginTop: 8 }}>
-                  <Button disabled={busy !== null} onClick={() => void say(p.id, 'so_thu')}>
-                    Sổ thu
-                  </Button>
-                  <Button disabled={busy !== null} onClick={() => void say(p.id, 'hoa_don')}>
-                    Hóa đơn
-                  </Button>
-                  <Button type="text" disabled={busy !== null} onClick={() => void say(p.id, 'skip')}>
-                    Bỏ qua
-                  </Button>
-                </Space>
-              </div>
-            </div>
-          ))}
-        </Space>
-      }
-    />
   );
 }
 

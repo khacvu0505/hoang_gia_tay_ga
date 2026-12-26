@@ -1,26 +1,28 @@
-// One branch in Kinh doanh: a month against the one before and against last year, day by day, month by month, and its hóa đơn.
+// One branch in Kinh doanh: a month, or the days a person chose, against the one before and against last year, day by day, month by month, and its hóa đơn.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftOutlined, DownloadOutlined } from '@ant-design/icons';
 import { Alert, App, Button, DatePicker, Empty, Select, Table } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
+import { rangePresets } from '../dashboard/datePresets';
 import { mayOpen, useMe } from '../auth/auth';
 import { MonthWave } from '../charts/MonthWave';
 import { PairBars } from '../charts/PairBars';
 import { BrandDot, Change, Loading, Page, PageHead, Seg, TickBar } from '../look/Look';
 import { still } from '../look/motion';
-import { type BranchMonthData, branchQuery, type DayLine, dayLines, loadAllBills, loadMonth, loadMonths, monthLines, type MonthLine, monthName, type MonthsData, useLoad, visitsOf } from '../sales/branch';
+import { type BranchMonthData, branchQuery, columnsOf, type DayLine, dayLines, loadAllBills, loadMonths, loadSpan, monthLines, type MonthLine, monthName, type MonthsData, type Span, spanName, useLoad, visitsOf } from '../sales/branch';
 import { BranchBills } from '../sales/BranchBills';
 import { GROUPS } from '../sales/BranchTable';
 import { compareLines, gapWords, PERIOD_NAME, range, useCompare } from '../sales/compare';
 import { targetFor, useKpiStore } from '../sales/kpiTargets';
 import { Money } from '../sales/MonthPanel';
 import { branchMonth, type BranchMonth, money, paceOn, pct1, SALES_FIRST_MONTH, type SalesBranch, vndExact } from '../sales/sales';
+import { DAY_FORMATS } from '../text';
 import { dm, monthView, weekday, WEEKDAY_SHORT } from '../sales/view';
 
-export function BranchSalesPage({ code, month, branches, brands }: { code: string; month: string | null; branches: SalesBranch[]; brands: string[] }) {
+export function BranchSalesPage({ code, span, branches, brands }: { code: string; span: Span | null; branches: SalesBranch[]; brands: string[] }) {
   const branch = branches.find((b) => b.code === code);
-  const { data, err } = useLoad(`${code}|${month ?? ''}`, () => loadMonth(code, month));
+  const { data, err } = useLoad(`${code}|${span ?? ''}`, () => loadSpan(code, span));
   const months = useLoad(code, () => loadMonths(code));
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' }); // braces: newer Chrome returns a promise here
@@ -35,14 +37,15 @@ export function BranchSalesPage({ code, month, branches, brands }: { code: strin
     return (
       <Page>
         <PageHead above={back} title={branch?.name.split(' · ').at(-1) ?? 'Chi nhánh'} />
-        <Alert type="error" showIcon title={branch ? `Không tải được: ${err}` : `Không có chi nhánh ${code}.`} action={branch && month ? <Button onClick={() => go('sales', branchQuery(code))}>Xem tháng mới nhất</Button> : undefined} />
+        <Alert type="error" showIcon title={branch ? `Không tải được: ${err}` : `Không có chi nhánh ${code}.`} action={branch && span ? <Button onClick={() => go('sales', branchQuery(code))}>Xem tháng mới nhất</Button> : undefined} />
       </Page>
     );
   }
   if (!data) return <Loading />;
-  const open = (c: string, m: string | null) => go('sales', branchQuery(c, m));
+  const open = (c: string, s: Span | null) => go('sales', branchQuery(c, s));
   const all = months.data?.all ?? [];
   const newest = data.lastDate?.slice(0, 7);
+  const first = all.length ? `${all[0]}-01` : null; // null: the months are not there yet
 
   return (
     <Page>
@@ -55,36 +58,49 @@ export function BranchSalesPage({ code, month, branches, brands }: { code: strin
               showSearch={{ optionFilterProp: 'label' }}
               aria-label="Đổi chi nhánh"
               value={code}
-              onChange={(c) => open(c, month)}
+              onChange={(c) => open(c, span)}
               options={branches.map((b) => ({ value: b.code, label: `${b.code} ${b.name.split(' · ').at(-1)}` }))}
               style={{ width: 230, height: 44 }}
             />
-            {data.month && (
+            {data.to && (
               <DatePicker
                 picker="month"
                 aria-label="Chọn tháng"
                 allowClear={false}
                 format="[Tháng] MM/YYYY"
-                value={dayjs(`${data.month}-01`)}
+                placeholder="Chọn tháng"
+                value={data.month ? dayjs(`${data.month}-01`) : null}
                 disabledDate={(d: Dayjs) => d.format('YYYY-MM') > newest! || (all.length > 0 && d.format('YYYY-MM') < all[0])}
                 onChange={(d) => d && open(code, d.format('YYYY-MM'))}
                 style={{ height: 44 }}
               />
             )}
-            {data.month && data.month !== newest && (
+            {data.to && (
+              <DatePicker.RangePicker
+                aria-label="Chọn ngày muốn xem"
+                format={DAY_FORMATS}
+                placeholder={['Từ ngày', 'Đến ngày']}
+                value={data.month ? null : [dayjs(data.from), dayjs(data.to)]}
+                presets={rangePresets({ firstDate: first ?? `${newest}-01`, lastDate: data.lastDate! }).filter((p) => !['Tháng này', 'Tháng trước', 'Toàn bộ'].includes(p.label))}
+                disabledDate={(d: Dayjs, { from }) => d.isAfter(data.lastDate, 'day') || (first !== null && d.isBefore(first, 'day')) || (!!from && Math.abs(d.diff(from, 'day')) >= 366)}
+                onChange={(v) => open(code, v?.[0] && v[1] ? [v[0].format('YYYY-MM-DD'), v[1].format('YYYY-MM-DD')] : null)}
+                style={{ height: 44, maxWidth: 260 }}
+              />
+            )}
+            {data.to && data.month !== newest && (
               <Button onClick={() => open(code, null)} style={{ height: 44 }}>
                 Về tháng {monthName(newest!)}
               </Button>
             )}
-            {data.month && <ExcelButton branch={branch} data={data} months={months.data} />}
+            {data.to && <ExcelButton branch={branch} data={data} months={months.data} />}
           </>
         }
       >
         <BrandDot brand={branch.brand} brands={brands} />
         {branch.brand}, {code}. Tính từ sổ thu đã duyệt.{data.days.some((d) => d.sample) && <b> Có số liệu mẫu.</b>}
       </PageHead>
-      {data.month && data.to ? (
-        <Body key={`${code}${data.month}`} branch={branch} data={data as Shown} months={months} onMonth={(m) => open(code, m)} />
+      {data.to ? (
+        <Body key={`${code}${data.month ?? `${data.from}${data.to}`}`} branch={branch} data={data as Shown} months={months} onMonth={(m) => open(code, m)} />
       ) : (
         <section className="hg-panel" style={{ padding: 32 }}>
           <Empty description="Chưa có sổ thu nào được duyệt." />
@@ -94,7 +110,8 @@ export function BranchSalesPage({ code, month, branches, brands }: { code: strin
   );
 }
 
-type Shown = BranchMonthData & { month: string; to: string; lastDate: string };
+type Shown = BranchMonthData & { from: string; to: string; lastDate: string };
+type ShownMonth = Shown & { month: string };
 type Months = { data: MonthsData | null; err: string | null };
 
 function Body({ branch, data, months, onMonth }: { branch: SalesBranch; data: Shown; months: Months; onMonth: (m: string) => void }) {
@@ -102,6 +119,7 @@ function Body({ branch, data, months, onMonth }: { branch: SalesBranch; data: Sh
   const [day, setDay] = useState(data.to); // the newest day until another one is clicked
   const [whole, setWhole] = useState(true);
   const bills = useRef<HTMLHeadingElement>(null);
+  const month = data.month === null ? null : (data as ShownMonth);
   const toBills = (d: string) => {
     setDay(d);
     setWhole(false);
@@ -110,7 +128,7 @@ function Body({ branch, data, months, onMonth }: { branch: SalesBranch; data: Sh
   };
   return (
     <>
-      <MonthTop branch={branch} data={data} />
+      {month ? <MonthTop branch={branch} data={month} /> : <RangeTop data={data} />}
       <section className="hg-card">
         <Seg
           label="Xem theo"
@@ -121,14 +139,14 @@ function Body({ branch, data, months, onMonth }: { branch: SalesBranch; data: Sh
             { value: 'months', label: 'Theo tháng' },
           ]}
         />
-        <div style={{ marginTop: 16 }}>{tab === 'days' ? <Days branch={branch} data={data} onDay={toBills} /> : <MonthsTab months={months} month={data.month} onMonth={onMonth} />}</div>
+        <div style={{ marginTop: 16 }}>{tab === 'days' ? month ? <Days branch={branch} data={month} onDay={toBills} /> : <RangeDays branch={branch} data={data} onDay={toBills} /> : <MonthsTab months={months} month={data.month} onMonth={onMonth} />}</div>
       </section>
-      <BranchBills code={branch.code} month={data.month} picked={day} whole={whole} onWhole={setWhole} head={bills} />
+      <BranchBills code={branch.code} span={data.month ?? [data.from, data.to]} picked={day} whole={whole} onWhole={setWhole} head={bills} />
     </>
   );
 }
 
-function MonthTop({ branch, data }: { branch: SalesBranch; data: Shown }) {
+function MonthTop({ branch, data }: { branch: SalesBranch; data: ShownMonth }) {
   const me = useMe();
   const { to, month, days } = data;
   const store = useKpiStore();
@@ -190,6 +208,55 @@ function MonthTop({ branch, data }: { branch: SalesBranch; data: Shown }) {
   );
 }
 
+const MOST_DAYS_NAMED = 10;
+/** The days a person chose. No KPI here: that is for a whole month. */
+function RangeTop({ data }: { data: Shown }) {
+  const lines = dayLines(data, data.to, data.from);
+  const there = lines.filter((l) => l.revenue !== null);
+  const missing = lines.filter((l) => l.state === 'no-book').reverse();
+  const revenue = there.reduce((a, l) => a + l.revenue!, 0);
+  const waiting = lines.reduce((a, l) => a + l.waiting, 0);
+  const visits = visitsOf(data.days);
+  const [before, lastYear] = compareLines(data.compare);
+  const one = lines.length === 1;
+  const words = one ? { these: 'ngày này', both: 'hai ngày' } : { these: 'kỳ này', both: 'hai kỳ' };
+  return (
+    <section className="hg-panel" style={{ paddingBottom: 20 }}>
+      <div className="hg-top">
+        <div>
+          <p className="hg-lb">Doanh thu {spanName([data.from, data.to])}</p>
+          <div className="hg-n hg-big" title={there.length ? vndExact(revenue) : undefined}>
+            {there.length ? <Money v={revenue} /> : '–'}
+          </div>
+          <Against line={before} name={one ? 'ngày trước đó' : `${lines.length} ngày trước đó`} words={words} />
+          <Against line={lastYear} name={one ? 'cùng ngày năm trước' : 'cùng kỳ năm trước'} words={words} />
+        </div>
+        <div>
+          <p className="hg-say">
+            {there.length === 0 && 'Chưa có doanh thu được duyệt. '}
+            {there.length > 0 && !one && (
+              <>
+                {there.length} ngày có doanh thu, trung bình mỗi ngày <b>{money(revenue / there.length)}</b>.{' '}
+              </>
+            )}
+            {there.length > 0 && visits !== null && (
+              <>
+                Có <b>{visits.toLocaleString('vi-VN')}</b> lượt khách.{' '}
+              </>
+            )}
+            {waiting > 0 && (
+              <>
+                Còn <b>{vndExact(waiting)}</b> chờ duyệt, chưa tính vào đây.{' '}
+              </>
+            )}
+            {missing.length > 0 && (one ? 'Ngày này chưa có sổ thu.' : `Chưa có sổ thu ${missing.length} ngày${missing.length <= MOST_DAYS_NAMED ? `: ${missing.map((l) => dm(l.date)).join(', ')}` : ''}.`)}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Kpi({ b, left, need, average, to }: { b: BranchMonth; left: number; need: number | null; average: number; to: string }) {
   if (b.remaining === 0) return <b>Đã đạt KPI tháng.</b>;
   if (need === null) {
@@ -207,10 +274,10 @@ function Kpi({ b, left, need, average, to }: { b: BranchMonth; left: number; nee
   );
 }
 
-function Against({ line, name }: { line: ReturnType<typeof compareLines>[number] | undefined; name: string }) {
+function Against({ line, name, words = { these: 'tháng này', both: 'hai tháng' } }: { line: ReturnType<typeof compareLines>[number] | undefined; name: string; words?: { these: string; both: string } }) {
   if (!line || line.now === null || line.before === null) return <p className="hg-lb hg-mb" style={{ minHeight: 0 }}>Chưa đủ sổ thu để so với {name}.</p>;
   return (
-    <div className="hg-lb hg-mb" title="Chỉ tính những ngày có sổ thu ở cả hai tháng.">
+    <div className="hg-lb hg-mb" title={`Chỉ tính những ngày có sổ thu ở cả ${words.both}.`}>
       <p>
         <b className="hg-n">
           <Change share={line.change} />
@@ -218,11 +285,11 @@ function Against({ line, name }: { line: ReturnType<typeof compareLines>[number]
         so với {name}
       </p>
       <p>
-        {line.datesBefore} thu <b title={vndExact(line.before)}>{money(line.before)}</b>, {gapWords(line.now, line.before)}
+        {line.datesBefore} thu <b title={vndExact(line.before)}>{money(line.before)}</b>, {gapWords(line.now, line.before, words)}
       </p>
       {line.matched < line.days && (
         <p>
-          So trên {line.matched}/{line.days} ngày có sổ ở cả hai tháng
+          So trên {line.matched}/{line.days} ngày có sổ ở cả {words.both}
         </p>
       )}
     </div>
@@ -238,9 +305,8 @@ const Fold = ({ all, open, onOpen, name }: { all: number; open: boolean; onOpen:
     </Button>
   );
 
-function Days({ branch, data, onDay }: { branch: SalesBranch; data: Shown; onDay: (d: string) => void }) {
+function Days({ branch, data, onDay }: { branch: SalesBranch; data: ShownMonth; onDay: (d: string) => void }) {
   const { to } = data;
-  const [open, setOpen] = useState(false);
   const month = dayjs(to).month() + 1;
   const lines = dayLines(data, to);
   const byDay = [...lines].reverse();
@@ -275,38 +341,90 @@ function Days({ branch, data, onDay }: { branch: SalesBranch; data: Shown; onDay
           label={`Doanh thu từng ngày của ${branch.name} trong tháng ${month}. Dùng phím mũi tên để xem từng ngày.`}
         />
       )}
-      <div>
-        <p className="hg-lb" style={{ margin: '0 0 8px' }}>
-          Bấm vào ngày để xem hóa đơn của ngày đó.
-        </p>
-        <Table<DayLine>
-          size="small"
-          rowKey="date"
-          dataSource={open ? lines : lines.slice(0, ROWS)}
-          pagination={false}
-          onRow={(l) => ({ onClick: () => onDay(l.date), style: { cursor: 'pointer' } })}
-          columns={[
-            {
-              title: 'Ngày',
-              key: 'date',
-              render: (_, l) => (
-                <button type="button" className="hg-b hg-name" style={{ whiteSpace: 'nowrap' }}>
-                  {WEEKDAY_SHORT[dayjs(l.date).day()]} {dm(l.date)}
-                </button>
-              ),
-            },
-            { title: 'Doanh thu', key: 'now', align: 'right', render: (_, l) => (l.revenue === null ? <span className="hg-lb">{l.state === 'waits' ? 'Chờ duyệt' : 'Chưa có sổ thu'}</span> : vndExact(l.revenue)) },
-            { title: 'Lượt khách', key: 'visits', align: 'right', responsive: ['md'], render: (_, l) => l.visits ?? '–' },
-            ...(lines.some((l) => l.waiting > 0) ? [{ title: 'Đang chờ duyệt', key: 'waiting', align: 'right' as const, responsive: ['md' as const], render: (_: unknown, l: DayLine) => (l.waiting ? vndExact(l.waiting) : '–') }] : []),
-          ]}
-        />
-        <Fold all={lines.length} open={open} onOpen={setOpen} name="ngày" />
-      </div>
+      <DayTable lines={lines} onDay={onDay} />
     </div>
   );
 }
 
-function MonthsTab({ months, month, onMonth }: { months: Months; month: string; onMonth: (m: string) => void }) {
+/** Chosen days next to as many days before them, in at most 12 columns. */
+function RangeDays({ branch, data, onDay }: { branch: SalesBranch; data: Shown; onDay: (d: string) => void }) {
+  const lines = dayLines(data, data.to, data.from);
+  const columns = columnsOf(lines);
+  const year = data.to.slice(0, 4);
+  const back = (d: string) => dayjs(d).subtract(lines.length, 'day').format('YYYY-MM-DD');
+  const tip = (i: number): ReactNode => {
+    const c = columns[i];
+    return (
+      <>
+        <div className="r">
+          <b>{range(c.from, c.to, year)}</b>
+          <Change share={c.before === null ? null : c.now / c.before - 1} />
+        </div>
+        <div className="r">
+          <b>{c.total === null ? 'chưa có doanh thu' : money(c.now)}</b>
+          <span>{c.before === null ? 'chưa đủ số liệu kỳ trước' : `${range(back(c.from), back(c.to), year)} thu ${money(c.before)}`}</span>
+        </div>
+      </>
+    );
+  };
+  return (
+    <div className="hg-split">
+      {columns.length > 1 && lines.some((l) => l.revenue !== null) && (
+        <div>
+          <div className="hg-lg" style={{ margin: '0 0 4px' }}>
+            <span>
+              <i className="hg-sq" />
+              Ngày đã chọn
+            </span>
+            {columns.some((c) => c.before !== null) && (
+              <span>
+                <i className="hg-sq o" />
+                {lines.length} ngày trước đó
+              </span>
+            )}
+          </div>
+          <PairBars pairs={columns.map((c) => ({ now: c.now, before: c.before ?? 0 }))} name={(i, w) => (w < 34 && i % 2 ? '' : dm(columns[i].from))} tip={tip} label={`Doanh thu của ${branch.name} ${spanName([data.from, data.to])}. Dùng phím mũi tên để xem từng cột.`} />
+        </div>
+      )}
+      <DayTable lines={lines} onDay={onDay} />
+    </div>
+  );
+}
+
+function DayTable({ lines, onDay }: { lines: DayLine[]; onDay: (d: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <p className="hg-lb" style={{ margin: '0 0 8px' }}>
+        Bấm vào ngày để xem hóa đơn của ngày đó.
+      </p>
+      <Table<DayLine>
+        size="small"
+        rowKey="date"
+        dataSource={open ? lines : lines.slice(0, ROWS)}
+        pagination={false}
+        onRow={(l) => ({ onClick: () => onDay(l.date), style: { cursor: 'pointer' } })}
+        columns={[
+          {
+            title: 'Ngày',
+            key: 'date',
+            render: (_, l) => (
+              <button type="button" className="hg-b hg-name" style={{ whiteSpace: 'nowrap' }}>
+                {WEEKDAY_SHORT[dayjs(l.date).day()]} {dm(l.date)}
+              </button>
+            ),
+          },
+          { title: 'Doanh thu', key: 'now', align: 'right', render: (_, l) => (l.revenue === null ? <span className="hg-lb">{l.state === 'waits' ? 'Chờ duyệt' : 'Chưa có sổ thu'}</span> : vndExact(l.revenue)) },
+          { title: 'Lượt khách', key: 'visits', align: 'right', responsive: ['md'], render: (_, l) => l.visits ?? '–' },
+          ...(lines.some((l) => l.waiting > 0) ? [{ title: 'Đang chờ duyệt', key: 'waiting', align: 'right' as const, responsive: ['md' as const], render: (_: unknown, l: DayLine) => (l.waiting ? vndExact(l.waiting) : '–') }] : []),
+        ]}
+      />
+      <Fold all={lines.length} open={open} onOpen={setOpen} name="ngày" />
+    </div>
+  );
+}
+
+function MonthsTab({ months, month, onMonth }: { months: Months; month: string | null; onMonth: (m: string) => void }) {
   const [open, setOpen] = useState(false);
   if (months.err) return <Alert type="error" showIcon title={`Không tải được các tháng: ${months.err}`} />;
   if (!months.data) return <Loading />;
@@ -379,15 +497,16 @@ function MonthsTab({ months, month, onMonth }: { months: Months; month: string; 
   );
 }
 
-/** Everything of the month shown, in one file: days, months, hóa đơn and their items. */
+/** Everything of the month or the days shown, in one file: days, months, hóa đơn and their items. */
 function ExcelButton({ branch, data, months }: { branch: SalesBranch; data: BranchMonthData; months: MonthsData | null }) {
   const { message } = App.useApp();
   const [busy, setBusy] = useState(false);
+  const span: Span = data.month ?? [data.from!, data.to!];
   const save = async () => {
     setBusy(true);
     try {
-      const [{ toXlsx, download }, { branchSheets }, bills] = await Promise.all([import('../sales/xlsx'), import('../sales/branchFile'), loadAllBills(branch.code, data.month!)]);
-      download(`${branch.code}-${data.month}.xlsx`, toXlsx(branchSheets(branch, data, months!.months, bills)));
+      const [{ toXlsx, download }, { branchSheets }, bills] = await Promise.all([import('../sales/xlsx'), import('../sales/branchFile'), loadAllBills(branch.code, span)]);
+      download(`${branch.code}-${typeof span === 'string' ? span : span.join('_')}.xlsx`, toXlsx(branchSheets(branch, data, months!.months, bills)));
       message.success('Đã tải file Excel.');
     } catch (e) {
       message.error(`Chưa xuất được: ${(e as Error).message}`);

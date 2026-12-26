@@ -11,6 +11,7 @@ import { autoShown, autoText, confirmLines, dong, elsewhereText, hasTotals, inOr
 import { BillView, LineEditor } from '../ledger/LineEditor';
 import { PagePhoto, PhotoLink } from '../ledger/Photo';
 import { PhotoTrouble } from '../ledger/PhotoTrouble';
+import { UnsurePhotos } from '../ledger/UnsurePhotos';
 import { UploadPhotos } from '../ledger/UploadPhotos';
 import { loadUploads, type Uploaded } from '../ledger/uploads';
 import { addressOf, foldSearch, DAY_FORMATS } from '../text';
@@ -112,7 +113,8 @@ function List({ only }: { only: string | null }) {
   const pages = inOrder(data?.pages ?? []).filter(mine);
   const bills = data?.bills.filter(mine) ?? [];
   const removed = data?.removedBills.filter(mine) ?? [];
-  const photos = unread.filter(mine);
+  const photos = unread.filter((p) => p.state === 'failed').filter(mine);
+  const unsure = unread.filter((p) => p.state === 'unsure').filter(mine);
   const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <>{r.branch.code} <span className="hg-addr">{addressOf(r.branch.name)}</span></> };
   const billColumns: TableColumnsType<LooseBill> = [
     { title: 'Số', key: 'no', render: (_, b) => b.serial ?? '?' },
@@ -171,6 +173,7 @@ function List({ only }: { only: string | null }) {
           options={[{ value: '', label: 'Tất cả chi nhánh' }, ...branches.map((b) => ({ value: b.code, label: `${b.code} ${addressOf(b.name)}` }))]}
         />
       )}
+      {unsure.length > 0 && <UnsurePhotos photos={unsure} reload={load} />}
       <Card size="small" title="Trang sổ thu" extra={<Typography.Text type="secondary">bấm để mở</Typography.Text>}>
         <Table<PageRow>
           size="small"

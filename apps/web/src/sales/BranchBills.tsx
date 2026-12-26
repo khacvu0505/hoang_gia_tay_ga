@@ -1,4 +1,4 @@
-// The hóa đơn of one branch, for a month or one day. Only to look at: they are corrected on Duyệt sổ thu.
+// The hóa đơn of one branch, for a month, chosen days or one day. Only to look at: they are corrected on Duyệt sổ thu.
 import { useEffect, useState, type RefObject } from 'react';
 import { Alert, Button, Input, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
@@ -6,12 +6,12 @@ import { go } from '../App';
 import { phoneText } from '../customers/customers';
 import { BillView } from '../ledger/LineEditor';
 import { Seg } from '../look/Look';
-import { BILL_STATE, BILLS_A_PAGE, type BranchBill, loadBills, monthName, useLoad } from './branch';
+import { BILL_STATE, BILLS_A_PAGE, type BranchBill, loadBills, type Span, spanName, useLoad } from './branch';
 import { vndExact } from './sales';
 import { dm } from './view';
 
-/** `picked`: the day last clicked in the table, else the newest one. Always one click away from the whole month (`whole`), and back. */
-export function BranchBills({ code, month, picked, whole, onWhole, head }: { code: string; month: string; picked: string; whole: boolean; onWhole: (whole: boolean) => void; head: RefObject<HTMLHeadingElement | null> }) {
+/** `picked`: the day last clicked in the table, else the newest one. Always one click away from the whole month or all chosen days (`whole`), and back. */
+export function BranchBills({ code, span, picked, whole, onWhole, head }: { code: string; span: Span; picked: string; whole: boolean; onWhole: (whole: boolean) => void; head: RefObject<HTMLHeadingElement | null> }) {
   const day = whole ? null : picked;
   const [text, setText] = useState('');
   const [asked, setAsked] = useState({ q: '', page: 1 });
@@ -20,8 +20,9 @@ export function BranchBills({ code, month, picked, whole, onWhole, head }: { cod
     return () => clearTimeout(t);
   }, [text]);
   useEffect(() => setAsked((a) => (a.page === 1 ? a : { ...a, page: 1 })), [day]);
-  const { data, err, loading } = useLoad(`${code}|${day ?? month}|${asked.q}|${asked.page}`, () => loadBills(code, day ? { date: day } : { month }, asked.q, asked.page));
-  const when = day ? `ngày ${dm(day)}` : `tháng ${monthName(month)}`;
+  const { data, err, loading } = useLoad(`${code}|${day ?? span}|${asked.q}|${asked.page}`, () => loadBills(code, day ? [day, day] : span, asked.q, asked.page));
+  const when = day ? `ngày ${dm(day)}` : spanName(span);
+  const oneDay = typeof span !== 'string' && span[0] === span[1];
   return (
     <section>
       <div className="hg-head" style={{ marginBottom: 12 }}>
@@ -33,15 +34,15 @@ export function BranchBills({ code, month, picked, whole, onWhole, head }: { cod
           <p className="hg-lb">Chỉ để đối chiếu, không cộng vào doanh thu. Bấm vào hóa đơn để xem từng món và ảnh.</p>
         </div>
         <div className="hg-acts">
-          <Seg
+          {!oneDay && <Seg
             label="Xem hóa đơn của"
             value={whole ? 'month' : 'day'}
             onChange={(v) => onWhole(v === 'month')}
             options={[
               { value: 'day', label: `Ngày ${dm(picked)}` },
-              { value: 'month', label: 'Cả tháng' },
+              { value: 'month', label: typeof span === 'string' ? 'Cả tháng' : 'Tất cả ngày đã chọn' },
             ]}
-          />
+          />}
           <Input.Search allowClear aria-label="Tìm hóa đơn" placeholder="Số hóa đơn, biển số, điện thoại" style={{ width: 340, maxWidth: '100%' }} value={text} onChange={(e) => setText(e.target.value)} />
         </div>
       </div>
