@@ -2,12 +2,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Input, Modal, Spin, theme, Typography, type InputRef } from 'antd';
 import { api } from '../api';
-import { fold } from '../text';
+import { addressOf, fold } from '../text';
 
 export type SearchPick =
   | { kind: 'page'; key: string }
   | { kind: 'staff'; id: number }
-  | { kind: 'branch'; id: number };
+  | { kind: 'branch'; id: number } // its people in Chấm công
+  | { kind: 'sales'; code: string }; // its page in Kinh doanh
 
 type Result = { staff: { id: number; code: string; name: string; branchCode: string }[]; branches: { id: number; code: string; name: string }[] };
 type Item = { id: string; group: string; title: string; hint: string; pick: SearchPick };
@@ -83,13 +84,13 @@ export function SearchPalette({
         hint: `${s.branchCode} · xem lịch sử`,
         pick: { kind: 'staff', id: s.id } as SearchPick,
       })),
-      ...res.branches.map((b) => ({
-        id: `b-${b.id}`,
-        group: 'Chi nhánh',
-        title: `${b.code} – ${b.name}`,
-        hint: 'xem chấm công từng người',
-        pick: { kind: 'branch', id: b.id } as SearchPick,
-      })),
+      ...res.branches.flatMap((b) => {
+        const line = { group: 'Chi nhánh', title: `${b.code} – ${addressOf(b.name)}` };
+        return [
+          { ...line, id: `k-${b.id}`, hint: 'Xem kinh doanh', pick: { kind: 'sales', code: b.code } as SearchPick },
+          { ...line, id: `b-${b.id}`, hint: 'Xem chấm công', pick: { kind: 'branch', id: b.id } as SearchPick },
+        ];
+      }),
       ...pageItems,
     ];
   }, [q, res, pages]);

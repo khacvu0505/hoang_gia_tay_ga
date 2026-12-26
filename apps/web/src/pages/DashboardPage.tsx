@@ -195,7 +195,7 @@ export function DashboardPage() {
             vắng <b>{vn(p.absent)}</b>
           </span>
         </div>
-        {p.date ? p.date !== date && window.innerWidth >= 768 && <div className="r">bấm để xem ngày này</div> : <div className="r">tổng {p.lateTotal} lượt trễ, {p.absentTotal} lượt vắng</div>}
+        {p.date && p.date !== date && window.innerWidth >= 768 && <div className="r">bấm để xem ngày này</div>}
       </>
     );
   };
@@ -249,7 +249,7 @@ export function DashboardPage() {
           <div className="hg-head" style={{ alignItems: 'flex-start' }}>
             <div>
               <h2 className="hg-h">Trễ và vắng</h2>
-              <p className="hg-lb">{shownGrain === 'day' ? 'Số người mỗi ngày. Bấm vào một ngày để xem cả trang của ngày đó.' : 'Trung bình số người mỗi ngày trong tuần.'}</p>
+              <p className="hg-lb">{shownGrain === 'day' ? 'Số người mỗi ngày. Bấm vào một ngày để xem cả trang của ngày đó.' : 'Tổng số lượt trễ, lượt vắng của cả tuần.'}</p>
             </div>
             <div className="hg-acts">
               <DatePicker.RangePicker

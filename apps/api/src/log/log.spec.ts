@@ -153,14 +153,14 @@ describe('actions', () => {
     for (const secret of [password, 'Nguyễn', '0901234567']) expect(all).not.toContain(secret);
     expect(rows.map((r) => r.text)).toEqual(['đặt lại mật khẩu của cn01', 'đổi tên khách 090****567']);
   });
-  it('login: a wrong try is seen, but not what was typed when that is no account', async () => {
+  it('login: a normal one is not written; a wrong try is seen, but not what was typed when that is no account', async () => {
     const login = (login: string, password: string) => request(app.getHttpServer()).post('/auth/login').send({ login, password });
     await login('chu', 'sai').expect(401);
     await login('mat-khau-that', 'chu').expect(401);
     await login('chu', 'mat-khau-chu').expect(200);
-    await written(3);
+    await written(2);
     // They are saved after the answer, so the order may differ.
-    expect(new Set(rows.map((r) => `${String(r.who)} ${String(r.status)} ${String(r.text)}`))).toEqual(new Set(['chu 200 đăng nhập', 'chu 401 đăng nhập không được', 'null 401 đăng nhập không được (tên không có trong hệ thống)']));
+    expect(new Set(rows.map((r) => `${String(r.who)} ${String(r.status)} ${String(r.text)}`))).toEqual(new Set(['chu 401 đăng nhập không được', 'null 401 đăng nhập không được (tên không có trong hệ thống)']));
     expect(JSON.stringify(rows)).not.toContain('mat-khau');
   });
   it('when the log cannot be written, the work goes on', async () => {
