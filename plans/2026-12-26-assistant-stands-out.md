@@ -1,6 +1,6 @@
 # Trợ lý AI: easier to notice
 
-Status: **built 26/12, not committed: only the menu item.** Look chosen by the user (mẫu B, from mock-ups). The card on Tổng quan was built, seen by the user in the app and **taken out again the same day (user, 26/12)**: do not bring it back without asking.
+Status: **built 26/12, committed (`d5cb9fe`): only the menu item.** Look chosen by the user (mẫu B, from mock-ups). The card on Tổng quan was built, seen by the user in the app and **taken out again the same day (user, 26/12)**: do not bring it back without asking.
 
 ## Why
 

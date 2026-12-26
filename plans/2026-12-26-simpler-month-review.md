@@ -1,6 +1,6 @@
 # Bảng công tháng: a shorter review screen
 
-Status: **approved and built 26/12, in the app, not committed. A real save with it worked 26/12: 12 people, 279 days, no difference with the client's file.**
+Status: **approved and built 26/12, in the app, committed (`d5cb9fe`). A real save with it worked 26/12: 12 people, 279 days, no difference with the client's file.**
 
 ## Why
 

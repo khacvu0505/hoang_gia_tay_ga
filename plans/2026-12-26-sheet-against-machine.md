@@ -1,6 +1,6 @@
 # Sheet and machine say different things: show it, let a person choose, remember it
 
-Status: **approved (26/12), built 26/12, not committed.** Migration run by the user on the three local DBs. Step 7 done by the user in `hoanggia_test`: 3 questions as planned, one of each choice, every day compared, 0 differences; the same sheet again asks nothing. This is Flow A (a sheet is uploaded while punches are there). Flow B (punches come after the sheet) is a later step, see the end.
+Status: **approved (26/12), built 26/12, committed (`d5cb9fe`).** Migration run by the user on the three local DBs. Step 7 done by the user in `hoanggia_test`: 3 questions as planned, one of each choice, every day compared, 0 differences; the same sheet again asks nothing. This is Flow A (a sheet is uploaded while punches are there). Flow B (punches come after the sheet) is a later step, see the end.
 Builds on `2026-12-25-month-grid-upload.md` (table `core.day_mark`).
 
 ## Why
@@ -84,5 +84,7 @@ Agreed with the approval: "Theo máy" on a day without a punch = Vắng; "Theo s
 - User, 26/12: a line under each day, "→ Sẽ tính: …", says what the day will count for with the choice made.
 
 ## Not now: Flow B
+
+(User, 26/12: the automatic flow starts only after the client's information about the machine is there.)
 
 Punches that come after the sheet: the day keeps the rules of today and goes into a list "Cần xem lại" on Nhập chấm công, with the same three choices. Uses the same columns. To be built when the client's machine is really connected.
