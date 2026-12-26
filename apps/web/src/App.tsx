@@ -147,6 +147,7 @@ export function App() {
   const onPick = (p: SearchPick) => {
     if (p.kind === 'page') go(p.key as PageKey);
     else if (p.kind === 'staff') setStaffId(p.id);
+    else if (p.kind === 'sales') go('sales', `branch=${encodeURIComponent(p.code)}`);
     else go('attendance', `branch=${p.id}`);
   };
 

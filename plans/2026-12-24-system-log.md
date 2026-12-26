@@ -31,6 +31,7 @@ Every unexpected error gets a short code (`HG-7K2F`), made from the error itself
 - Not kept: page views and normal reads (noise), and expected refusals such as "chưa có số tiền".
 - **Never:** passwords, keys, cookies, request bodies, search text. Phones and plates are masked (`090****001`), also inside error texts.
 - Old and new values only for rules, staff, branches, closures, accounts, folders and message settings, from a list of allowed fields (`actions.ts`). For sổ thu: branch and day only; the values are in `core.review_log`.
+- Normal logins are not written any more (user, 26/12); failed ones are.
 - A failed login keeps the typed name only when it is a real account: people type passwords in the wrong box.
 - At most 60 problems a minute; a clock that keeps failing is one row in 10 minutes.
 - 90 days, then deleted by the daily timer.

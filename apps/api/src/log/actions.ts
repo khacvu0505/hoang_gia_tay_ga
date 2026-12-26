@@ -81,7 +81,6 @@ const off = (row: Row | null) => (row ? `${row['Chi nhánh']}, ${row['Từ ngày
 const inOut = (v: unknown) => (v === 'in' ? 'Vào' : 'Ra');
 
 export const ACTIONS: Record<string, Action> = {
-  'POST /auth/login': { say: 'đăng nhập' },
   'POST /auth/password': { say: 'đổi mật khẩu của mình' },
   'POST /users': { row: user, say: (c) => `tạo tài khoản ${login(c.row)}` },
   'PUT /users/:id': { row: user, say: (c) => `sửa tài khoản ${login(c.row)}` },
@@ -152,8 +151,8 @@ export const ACTIONS: Record<string, Action> = {
   'POST /reports/test': { say: 'gửi thử thông báo Zalo' },
 };
 
-/** Requests that are not a GET but change nothing a person decided, or are listed elsewhere (what machines send: "Nhật ký nhận dữ liệu"). */
-export const NOT_LOGGED = ['POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
+/** Requests that are not a GET but change nothing a person decided (a login too; a failed one is still written, see log.http.ts), or are listed elsewhere (what machines send: "Nhật ký nhận dữ liệu"). */
+export const NOT_LOGGED = ['POST /auth/login', 'POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
 export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];

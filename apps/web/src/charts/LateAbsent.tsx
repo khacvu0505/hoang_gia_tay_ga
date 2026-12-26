@@ -32,13 +32,14 @@ export function LateAbsent({ points, grain, selected, onPick, tip }: { points: T
   const draw = () => {
     const B = h - FOOT;
     const y = (v: number) => B - ((B - top) * v) / t.top[0]!;
-    const step = most > 40 ? 20 : most > 20 ? 10 : most > 12 ? 5 : most > 5 ? 2 : 1;
+    const step = most > 200 ? 100 : most > 100 ? 50 : most > 40 ? 20 : most > 20 ? 10 : most > 12 ? 5 : most > 5 ? 2 : 1;
     const late = t.late.map((v, i) => [x(i), y(v!)] as [number, number]);
     const absent = t.absent.map((v, i) => [x(i), y(v!)] as [number, number]);
     const every = Math.ceil((grain === 'week' ? 96 : phone ? 22 : 46) / slot);
     const name = (p: TrendPoint) => (grain === 'day' && phone && n <= 31 ? String(Number(p.label.slice(0, 2))) : p.label);
     const bw = Math.min(grain === 'week' ? 44 : 14, slot * 0.26);
     const s = pick.shown;
+    const numbers = grain === 'week' && slot > 90; // on the columns; the box would only say them again, and lie over them
     const end = n - 1;
     const near = Math.abs(late[end][1] - absent[end][1]) < 16;
     const lateUp = late[end][1] <= absent[end][1] ? -1 : 1;
@@ -76,7 +77,7 @@ export function LateAbsent({ points, grain, selected, onPick, tip }: { points: T
                   return (
                     <g key={k}>
                       <rect className="gw" style={{ '--i': i } as CSSProperties} x={left} y={y(v)} width={bw} height={Math.max(0, B - y(v))} rx="2" fill={k === 'late' ? 'var(--col)' : 'var(--ink)'} />
-                      {grain === 'week' && slot > 90 && (
+                      {numbers && (
                         <text className="hot late" x={left + bw / 2} y={y(v) - 8} textAnchor="middle">
                           {vn(p[k])}
                         </text>
@@ -111,9 +112,11 @@ export function LateAbsent({ points, grain, selected, onPick, tip }: { points: T
             </>
           )}
         </svg>
-        <RailBox x={x(s)} y={B} width={W} line={!phone}>
-          {tip(s)}
-        </RailBox>
+        {!numbers && (
+          <RailBox x={x(s)} y={B} width={W} line={!phone}>
+            {tip(s)}
+          </RailBox>
+        )}
       </>
     );
   };
