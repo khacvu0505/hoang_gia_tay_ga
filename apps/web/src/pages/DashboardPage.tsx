@@ -6,6 +6,7 @@ import { api } from '../api';
 import { go } from '../App';
 import { LateAbsent } from '../charts/LateAbsent';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
+import { useAttendanceVersion } from '../attendance';
 import { companyClosedReason, loadClosures, type Closure } from '../closures/closures';
 import { brandQuery, buildAttention, D, loadAttendanceDay, type BranchDay, type DayRow, type Meta, type TopLate } from '../dashboard/attendanceDay';
 import { BranchDayTable } from '../dashboard/BranchDayTable';
@@ -19,7 +20,9 @@ import { BrandFilter, Loading, Page, PageHead, Seg } from '../look/Look';
 import { still } from '../look/motion';
 import { brandOf } from '../sales/sales';
 import { dm, weekday, weekdayIn } from '../sales/view';
-import { StaffLink } from '../search/staffLink';
+import { monthToOpen } from '../search/day';
+import { StaffLink, StaffMonthCtx } from '../search/staffLink';
+import { StaffSearch } from '../search/StaffSearch';
 import { DAY_FORMATS } from '../text';
 
 const fmt = (d: string) => dayjs(d).format('DD/MM/YYYY');
@@ -50,6 +53,7 @@ export function DashboardPage() {
   const table = useRef<HTMLHeadingElement>(null);
 
   // Drill-down: the people of one branch (a table row) or of all shown branches (a number). null = drawer shut.
+  const version = useAttendanceVersion(); // a day was changed in somebody's list
   const [drawer, setDrawer] = useState<BranchDay | 'company' | null>(null);
   const [peopleFilter, setPeopleFilter] = useState<PeopleFilter>('all');
 
@@ -84,7 +88,7 @@ export function DashboardPage() {
     return () => {
       stale = true; // a newer date was picked; ignore this answer
     };
-  }, [date, brand]);
+  }, [date, brand, version]);
 
   useEffect(() => {
     if (!range) return;
@@ -102,7 +106,7 @@ export function DashboardPage() {
     return () => {
       stale = true;
     };
-  }, [range, brand]);
+  }, [range, brand, version]);
 
   // Links: ?date= (after an upload), ?list= (cards on Tổng quan), ?branch= (search; waits until the branch list is in).
   useEffect(() => {
@@ -146,7 +150,7 @@ export function DashboardPage() {
     );
   }
 
-  const views = <Seg label="Xem" value={view} onChange={setView} options={[{ value: 'day', label: 'Ngày' }, { value: 'month', label: 'Tháng' }]} />;
+  const views = <Seg label="Xem" value={view} onChange={setView} options={[{ value: 'day', label: 'Từng ngày' }, { value: 'month', label: 'Bảng công tháng' }]} />;
   if (view === 'month' && meta) return <MonthReport key={month} meta={meta} first={month} views={views} />;
 
   const brands = [...new Set(branches.map((b) => brandOf(b.name)))];
@@ -173,6 +177,7 @@ export function DashboardPage() {
     table.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' });
     table.current?.focus({ preventScroll: true });
   };
+  const openMonth = meta && date ? monthToOpen(date, meta.lastDate) : ''; // a name opens the days around the day on the page
   const tip = (i: number) => {
     const p = points[i];
     return (
@@ -196,6 +201,7 @@ export function DashboardPage() {
   };
 
   return (
+    <StaffMonthCtx.Provider value={openMonth}>
     <Page ready={loaded !== null}>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       <PageHead
@@ -203,17 +209,18 @@ export function DashboardPage() {
         actions={
           <>
             {views}
-            {brands.length > 1 && <BrandFilter value={brand} onChange={setBrand} brands={brands} />}
             <DatePicker
               aria-label="Ngày xem"
+              prefix="Ngày"
               allowClear={false}
               value={date ? dayjs(date) : null}
               format={DAY_FORMATS}
               disabledDate={disabledDate}
               presets={meta ? dayPresets(meta) : undefined}
               onChange={(d) => d && setDate(d.format(D))}
-              style={{ height: 44 }}
+              style={{ height: 44, width: 190 }}
             />
+            {brands.length > 1 && <BrandFilter value={brand} onChange={setBrand} brands={brands} />}
           </>
         }
       >
@@ -225,6 +232,7 @@ export function DashboardPage() {
           </>
         )}
       </PageHead>
+      <StaffSearch month={openMonth} />
 
       {loaded === null || !date ? (
         !err && <Loading />
@@ -259,8 +267,8 @@ export function DashboardPage() {
                 value={shownGrain}
                 onChange={setGrain}
                 options={[
-                  { value: 'day', label: 'Ngày' },
-                  { value: 'week', label: 'Tuần', disabled: !weekOk, title: weekOk ? undefined : `Cần số liệu của ít nhất ${MIN_WEEKS} tuần` },
+                  { value: 'day', label: 'Theo ngày' },
+                  { value: 'week', label: 'Theo tuần', disabled: !weekOk, title: weekOk ? undefined : `Cần số liệu của ít nhất ${MIN_WEEKS} tuần` },
                 ]}
               />
             </div>
@@ -282,7 +290,7 @@ export function DashboardPage() {
             {top.map((t) => (
               <li key={t.staffId} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <StaffLink id={t.staffId}>{t.name}</StaffLink>
+                  <StaffLink id={t.staffId} month={meta && range ? monthToOpen(range[1], meta.lastDate) : ''}>{t.name}</StaffLink>
                   <div className="hg-lb">
                     {t.branchCode} {t.branchName.split(' · ').at(-1)}, tổng {t.lateMin} phút
                   </div>
@@ -394,6 +402,7 @@ export function DashboardPage() {
         />
       </Drawer>
     </Page>
+    </StaffMonthCtx.Provider>
   );
 }
 

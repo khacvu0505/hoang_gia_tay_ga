@@ -5,7 +5,7 @@ import { branchOn, staffOn } from '../catalog/branch-on.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkRange, localDate } from '../summary/summary.service.js';
-import { TZ } from '../summary/daily.sql.js';
+import { MARK_KIND, MARK_SAYS_BRANCH, TZ } from '../summary/daily.sql.js';
 import { type Helper, monthHelpersSql, monthPeopleSql, type MonthPerson, type MonthReport } from './month.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,8 +44,8 @@ export type DayRow = {
   avgLateMin: number | null;
 };
 
-/** `mark`: what the monthly grid says of that day, if there is one. */
-export type StaffDayRow = { date: string; status: string; mark: 'full' | 'half' | 'off' | null; /** Code of another branch, where the person helped that day. */ at: string | null; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
+/** `mark`: what the monthly grid says of that day, if there is one and nobody chose the punches instead. */
+export type StaffDayRow = { date: string; status: string; mark: 'full' | 'half' | 'off' | null; /** Code of another branch, where the person helped that day. */ at: string | null; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean; /** Own branch that day. */ home: string; /** Typed in the app, or "Theo máy" chosen. */ edited: boolean; /** Can be written down as Vắng: no punch, and the branch has sent its day. */ canBeAbsent: boolean };
 const MART = { attendance: Prisma.sql`mart.daily_attendance`, branch: Prisma.sql`mart.daily_branch`, mark: Prisma.sql`core.day_mark`, punch: Prisma.sql`core.punch`, name: Prisma.sql`core.branch` };
 /**
  * The days of one person, newest first. No punch while the branch has not sent its file = "no_data": nobody knows if they came.
@@ -54,12 +54,16 @@ const MART = { attendance: Prisma.sql`mart.daily_attendance`, branch: Prisma.sql
 export const staffDaysSql = (staffId: number, from: string, to: string, src = MART) => Prisma.sql`
   SELECT to_char(a.date, 'YYYY-MM-DD') AS date,
          CASE WHEN a.status::text = 'absent' AND d.source_status = 'missing' THEN 'no_data' ELSE a.status::text END AS status,
-         k.kind::text AS mark,
-         (SELECT n.code FROM ${src.name} n WHERE a.status::text IN ('on_time', 'late') AND n.id <> a.branch_id AND n.id = COALESCE(
+         ${MARK_KIND} AS mark,
+         (SELECT n.code FROM ${src.name} n WHERE a.status::text IN ('on_time', 'late') AND n.id <> a.branch_id AND n.id = COALESCE(CASE WHEN ${MARK_SAYS_BRANCH} THEN k.branch_id END,
            (SELECT p.branch_id FROM ${src.punch} p WHERE p.staff_id = a.staff_id AND p.punch_at >= (a.date::timestamp AT TIME ZONE ${TZ}) AND p.punch_at < ((a.date + 1)::timestamp AT TIME ZONE ${TZ}) ORDER BY p.punch_at LIMIT 1), k.branch_id)) AS at,
          to_char(a.first_in AT TIME ZONE ${TZ}, 'HH24:MI') AS "firstIn",
          to_char(a.last_out AT TIME ZONE ${TZ}, 'HH24:MI') AS "lastOut",
-         a.late_min AS "lateMin", a.early_min AS "earlyMin", a.missing_out AS "missingOut"
+         a.late_min AS "lateMin", a.early_min AS "earlyMin", a.missing_out AS "missingOut",
+         (SELECT n.code FROM ${src.name} n WHERE n.id = a.branch_id) AS home,
+         COALESCE(k.choice::text IN ('fixed', 'machine'), false) AS edited,
+         (d.source_status = 'received' AND NOT EXISTS (
+           SELECT 1 FROM ${src.punch} p WHERE p.staff_id = a.staff_id AND p.punch_at >= (a.date::timestamp AT TIME ZONE ${TZ}) AND p.punch_at < ((a.date + 1)::timestamp AT TIME ZONE ${TZ}))) IS TRUE AS "canBeAbsent"
   FROM ${src.attendance} a
   LEFT JOIN ${src.branch} d ON d.date = a.date AND d.branch_id = a.branch_id
   LEFT JOIN ${src.mark} k ON k.staff_id = a.staff_id AND k.date = a.date
@@ -233,7 +237,7 @@ export class DashboardService {
     return {
       staff: staff
         .filter((s) => hit(s.code, s.name))
-        .slice(0, 10)
+        .slice(0, 50) // the box on Chấm công shows them all; many people share a first name
         .map((s) => ({ id: s.id, code: s.code, name: s.name, branchCode: branchOn(s, today).now.code })),
       branches: branches.filter((b) => hit(b.code, b.name)).slice(0, 5),
     };

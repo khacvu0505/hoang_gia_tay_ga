@@ -1,6 +1,6 @@
 // The report of one month: what each person's days add up to. Same facts as the day page (mart.*), one line per person.
 import { Prisma } from '../generated/prisma/client.js';
-import { TZ } from '../summary/daily.sql.js';
+import { MARK_KIND, MARK_SAYS_BRANCH, TZ } from '../summary/daily.sql.js';
 
 export type MonthPerson = {
   staffId: number;
@@ -30,12 +30,12 @@ export const MONTH_TABLES = {
 };
 type Tables = typeof MONTH_TABLES;
 
-/** One row per person and day. `worked`: where the person was: the first punch says it best, then the grid, else the own branch. */
+/** One row per person and day. `worked`: where the person was: what somebody chose, else the first punch says it best, then the grid, else the own branch. */
 const facts = (from: string, to: string, t: Tables) => Prisma.sql`
   facts AS (
-    SELECT a.staff_id, a.date, a.branch_id AS home, a.status::text AS status, k.kind::text AS mark, COALESCE(d.source_status, 'missing') AS sent,
-           CASE WHEN a.status::text NOT IN ('on_time', 'late') THEN 0 WHEN k.kind::text = 'half' THEN 0.5 ELSE 1 END AS work,
-           COALESCE(p.branch_id, k.branch_id, a.branch_id) AS worked
+    SELECT a.staff_id, a.date, a.branch_id AS home, a.status::text AS status, ${MARK_KIND} AS mark, COALESCE(d.source_status, 'missing') AS sent,
+           CASE WHEN a.status::text NOT IN ('on_time', 'late') THEN 0 WHEN ${MARK_KIND} = 'half' THEN 0.5 ELSE 1 END AS work,
+           COALESCE(CASE WHEN ${MARK_SAYS_BRANCH} THEN k.branch_id END, p.branch_id, k.branch_id, a.branch_id) AS worked
     FROM ${t.attendance} a
     LEFT JOIN ${t.day} d ON d.date = a.date AND d.branch_id = a.branch_id
     LEFT JOIN ${t.mark} k ON k.staff_id = a.staff_id AND k.date = a.date

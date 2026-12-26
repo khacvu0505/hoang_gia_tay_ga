@@ -76,7 +76,7 @@ export function SearchPalette({
       .filter((p) => !needle || fold(p.label).includes(needle))
       .map((p) => ({ id: `p-${p.key}`, group: 'Trang', title: p.label, hint: 'Mở trang', pick: { kind: 'page', key: p.key } as SearchPick }));
     return [
-      ...res.staff.map((s) => ({
+      ...res.staff.slice(0, 10).map((s) => ({
         id: `s-${s.id}`,
         group: 'Nhân viên',
         title: `${s.code} – ${s.name}`,

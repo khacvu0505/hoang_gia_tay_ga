@@ -1,6 +1,7 @@
 // What the Kế toán answered on the review of a bảng công tháng, sent together with the file. No database here.
 import { BadRequestException } from '@nestjs/common';
 import { code, name } from '../catalog/catalog.input.js';
+import type { Choice } from './month.choices.js';
 
 export type MonthAnswers = {
   sheet?: string;
@@ -19,9 +20,12 @@ export type MonthAnswers = {
   ends: Set<number>;
   /** Yes, take the place of what is already saved for this month. */
   replace: boolean;
+  /** "staff id|YYYY-MM-DD" → what to do with a day the punches or the saved month say differently. A new person: minus the Excel row. */
+  choices: Map<string, Choice>;
 };
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DAY_RE = /^-?[1-9]\d*\|\d{4}-\d{2}-\d{2}$/;
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 const bad = () => new BadRequestException('answers are not valid.');
 
@@ -62,6 +66,18 @@ export function parseAnswers(text: string | undefined): MonthAnswers {
       return [Number(k), { name: name(p.name), code: p.code ? code(p.code) : null }];
     }));
   };
+  const choices = (v: unknown): MonthAnswers['choices'] => {
+    if (v === undefined) return new Map();
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) throw bad();
+    return new Map(Object.entries(v).map(([k, x]: [string, unknown]): [string, Choice] => {
+      if (!DAY_RE.test(k)) throw bad();
+      if (x === 'sheet' || x === 'machine' || x === 'old') return [k, x];
+      if (typeof x !== 'object' || x === null) throw bad();
+      const { kind, branchId } = x as Record<string, unknown>;
+      if ((kind !== 'full' && kind !== 'half' && kind !== 'off') || !isId(branchId)) throw bad();
+      return [k, { kind, branchId }];
+    }));
+  };
   if (b.sheet !== undefined && typeof b.sheet !== 'string') throw bad();
   return {
     sheet: b.sheet || undefined,
@@ -73,5 +89,6 @@ export function parseAnswers(text: string | undefined): MonthAnswers {
     starts: rows(b.starts),
     ends: rows(b.ends),
     replace: b.replace === true,
+    choices: choices(b.choices),
   };
 }

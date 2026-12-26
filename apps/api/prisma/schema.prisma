@@ -168,6 +168,7 @@ model Branch {
 
   marks     DayMark[] @relation("MarkBranch")
   gridMarks DayMark[] @relation("MarkGridBranch")
+  fileMarks DayMark[] @relation("MarkFileBranch")
 
   photoFolder PhotoFolder?
 
@@ -376,20 +377,35 @@ enum DayMarkKind {
   @@schema("core")
 }
 
+/// Who decides a day when the sheet and something else differ. Empty = nobody was asked: the rules of daily.sql.ts.
+enum DayChoice {
+  sheet /// the sheet, also against punches
+  machine /// the punches: as if the sheet said nothing
+  fixed /// typed or kept in the app: `kind` and `branch_id` are not what the sheet says, see `file_kind`
+
+  @@schema("core")
+}
+
 // One cell of the monthly grid. Punches say when someone came, this says what the day counts for; both are kept.
 // See plans/2026-12-25-month-grid-upload.md
 model DayMark {
-  staffId      Int         @map("staff_id")
-  date         DateTime    @db.Date
+  staffId      Int          @map("staff_id")
+  date         DateTime     @db.Date
   kind         DayMarkKind
-  branchId     Int         @map("branch_id") // where the person worked that day
-  gridBranchId Int         @map("grid_branch_id") // the branch whose grid the row is in: only that branch has sent its day
-  lateAt       String?     @map("late_at") // "HH:MM", local time, when the grid has an hour instead of 1
-  fileId       Int?        @map("file_id")
+  branchId     Int          @map("branch_id") // where the person worked that day
+  gridBranchId Int          @map("grid_branch_id") // the branch whose grid the row is in: only that branch has sent its day
+  lateAt       String?      @map("late_at") // "HH:MM", local time, when the grid has an hour instead of 1
+  fileId       Int?         @map("file_id")
+  choice       DayChoice?
+  // Only with choice = fixed: what the sheet said. Empty = its cell was empty. A sheet sent again is compared with this.
+  fileKind     DayMarkKind? @map("file_kind")
+  fileBranchId Int?         @map("file_branch_id")
+  fileLateAt   String?      @map("file_late_at")
 
   staff      Staff       @relation(fields: [staffId], references: [id])
   branch     Branch      @relation("MarkBranch", fields: [branchId], references: [id])
   gridBranch Branch      @relation("MarkGridBranch", fields: [gridBranchId], references: [id])
+  fileBranch Branch?     @relation("MarkFileBranch", fields: [fileBranchId], references: [id], onDelete: Restrict)
   file       UploadFile? @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
   @@id([staffId, date])

@@ -32,6 +32,22 @@ const user: Look<Row> = async (db, { id }) => {
   const u = await db.appUser.findUnique({ where: { id }, select: { login: true, name: true, role: true, lockedAt: true } });
   return u && { 'Tên đăng nhập': u.login, Tên: u.name, 'Vai trò': u.role === 'owner' ? 'Chủ công ty' : 'Kế toán', Khóa: u.lockedAt ? 'có' : 'không' };
 };
+/** What one day of one person counts for. */
+const KIND = { full: 'cả ngày', half: 'nửa ngày', off: 'nghỉ' } as const;
+const STATUS = { on_time: 'đi làm', late: 'đi trễ', absent: 'vắng', off: 'nghỉ' } as const;
+const staffDay: Look<Row> = async (db, { id, p }) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date) || Number.isNaN(Date.parse(p.date))) return null;
+  const date = new Date(`${p.date}T00:00:00Z`);
+  const s = await db.staff.findUnique({ where: { id }, select: { code: true, name: true } });
+  if (!s) return null;
+  const a = await db.dailyAttendance.findFirst({ where: { staffId: id, date }, select: { status: true, firstIn: true } });
+  const k = await db.dayMark.findFirst({ where: { staffId: id, date }, select: { kind: true, choice: true, branch: { select: { code: true } } } });
+  const typed = k && k.choice !== 'machine';
+  return {
+    Mã: s.code, Tên: s.name, 'Trạng thái': a && STATUS[a.status], Công: typed ? KIND[k.kind] : null, 'Làm ở': typed && k.kind !== 'off' ? k.branch.code : null,
+    'Giờ vào': a?.firstIn ? a.firstIn.toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) : null,
+  };
+};
 const closure: Look<Row> = async (db, { id }) => {
   const c = await db.branchClosure.findUnique({ where: { id }, select: { dateFrom: true, dateTo: true, reason: true, branch: { select: { code: true } } } });
   return c && { 'Chi nhánh': c.branch?.code ?? 'tất cả', 'Từ ngày': day(c.dateFrom), 'Đến ngày': day(c.dateTo), 'Lý do': c.reason };
@@ -95,8 +111,10 @@ export const ACTIONS: Record<string, Action> = {
   'DELETE /closures/:id': { row: closure, say: (c) => `xóa lịch nghỉ ${off(c.row)}` },
   'POST /summary/rebuild': { say: (c) => `tính lại chấm công ${vn(c.result.from)} đến ${vn(c.result.to)}` },
 
+  'PUT /staff/:id/days/:date': { row: staffDay, say: (c) => `sửa chấm công ${named(c.row)} ngày ${vn(c.p.date)}` },
+  'DELETE /staff/:id/days/:date': { row: staffDay, say: (c) => `bỏ sửa chấm công ${named(c.row)} ngày ${vn(c.p.date)}` },
   'POST /uploads': { say: (c) => `nhập file chấm công, ${str(c.result.inserted) || 0} lượt chấm` },
-  'POST /uploads/month': { say: (c) => `nhập bảng công tháng ${str(c.result.month).split('-').reverse().join('/')}, ${str(c.result.people) || 0} người` },
+  'POST /uploads/month': { say: (c) => `nhập bảng công tháng ${str(c.result.month).split('-').reverse().join('/')}, ${str(c.result.people) || 0} người${Number(c.result.byMachine) ? `, ${str(c.result.byMachine)} ngày theo máy` : ''}${Number(c.result.byHand) ? `, ${str(c.result.byHand)} ngày sửa trong app` : ''}` },
   'POST /errors/words': { say: (c) => `nhớ chữ "${str(c.body.word)}" là ${inOut(c.body.type)}` },
   'DELETE /errors/words/:word': { say: (c) => `bỏ chữ "${str(c.p.word)}" đã nhớ` },
   'POST /errors/ignore': { say: (c) => `bỏ qua ${str(c.result.ignored) || 0} dòng chấm công` },
@@ -135,10 +153,10 @@ export const ACTIONS: Record<string, Action> = {
 };
 
 /** Requests that are not a GET but change nothing a person decided, or are listed elsewhere (what machines send: "Nhật ký nhận dữ liệu"). */
-export const NOT_LOGGED = ['POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
+export const NOT_LOGGED = ['POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
-export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/month', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
+export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
 
 export function changesOf(was: Row | null, now: Row | null): Change[] {
   return Object.keys({ ...was, ...now })

@@ -9,7 +9,7 @@ type Staff = [id: number, branchId: number, start?: string | null, end?: string 
 type Move = [staffId: number, fromBranchId: number, date: string];
 type Punch = [staffId: number, branchId: number, at: string, type: 'in' | 'out'];
 type Rule = [branchId: number | null, lateAfter: string, graceMin: number, earlyBefore: string, validFrom: string, validTo: string | null];
-type Mark = [staffId: number, date: string, kind: 'full' | 'half' | 'off', gridBranchId: number, lateAt?: string, workedAt?: number];
+type Mark = [staffId: number, date: string, kind: 'full' | 'half' | 'off', gridBranchId: number, lateAt?: string, workedAt?: number, choice?: 'sheet' | 'machine' | 'fixed', byHand?: boolean];
 type Closure = [branchId: number | null, from: string, to: string, reason: string];
 
 const values = (rows: Prisma.Sql[], cols: string, empty: string) =>
@@ -44,9 +44,9 @@ function sources(staff: Staff[], branches: number[], punches: Punch[], rules: Ru
       'SELECT NULL::int AS branch_id, NULL::date AS date_from, NULL::date AS date_to, NULL::text AS reason WHERE false',
     ),
     mark: values(
-      marks.map(([s, d, k, g, l, w]) => Prisma.sql`(${s}::int, ${d}::date, ${k}::text, ${g}::int, ${w ?? g}::int, ${l ?? null}::text)`),
-      'staff_id, date, kind, grid_branch_id, branch_id, late_at',
-      'SELECT 0 AS staff_id, NULL::date AS date, NULL::text AS kind, 0 AS grid_branch_id, 0 AS branch_id, NULL::text AS late_at WHERE false',
+      marks.map(([s, d, k, g, l, w, c, h]) => Prisma.sql`(${s}::int, ${d}::date, ${k}::text, ${g}::int, ${w ?? g}::int, ${l ?? null}::text, ${c ?? null}::text, ${h ?? false}::boolean)`),
+      'staff_id, date, kind, grid_branch_id, branch_id, late_at, choice, by_hand',
+      'SELECT 0 AS staff_id, NULL::date AS date, NULL::text AS kind, 0 AS grid_branch_id, 0 AS branch_id, NULL::text AS late_at, NULL::text AS choice, false AS by_hand WHERE false',
     ),
   };
 }
@@ -285,6 +285,54 @@ describe.skipIf(!prisma)('monthly grid (read-only, hand-checked)', () => {
     expect(rows.find((x) => day(x.date) === '2026-10-02' && x.branch_id === 20)).toMatchObject({ source_status: 'missing', present: 1, absent: 1, staff_total: 2 }); // shown: 1 known, 1 unknown
     const one = await readOnly<Att>(attendanceSelect(R, moved));
     expect(one.filter((x) => x.staff_id === 7).map((x) => [day(x.date), x.branch_id, x.status])).toEqual([['2026-10-01', 10, 'on_time'], ['2026-10-02', 20, 'on_time']]);
+  });
+
+  // One day, one person at a time: 1 has punches 07:45-17:00 at branch 10, 2 has none (the branch has a punch of 1), 3 has nothing: absent.
+  it.each([
+    ['off with punches, nobody chose', 1, 'off', undefined, undefined, { status: 'late', late_min: 15 }, { off: 0, off_punched: 1 }],
+    ['off with punches, sheet: a day off, no hours', 1, 'off', 'sheet', undefined, { status: 'off', first_in: null, late_min: 0, early_min: 0, missing_out: false }, { off: 1, off_punched: 0 }],
+    ['off with punches, typed: a day off', 1, 'off', 'fixed', undefined, { status: 'off', first_in: null }, { off: 1, off_punched: 0 }],
+    ['off with punches, machine: came, nothing to look at any more', 1, 'off', 'machine', undefined, { status: 'late', late_min: 15, early_min: 30 }, { off: 0, off_punched: 0 }],
+    ['full without punches, sheet: came', 2, 'full', 'sheet', undefined, { status: 'on_time', first_in: null }, { absent: 1 }],
+    ['full without punches, machine: absent', 2, 'full', 'machine', undefined, { status: 'absent', first_in: null }, { absent: 2 }],
+    ['an hour in the sheet, machine: absent, the hour is not used', 2, 'full', 'machine', '07:45', { status: 'absent', first_in: null, late_min: 0 }, { absent: 2 }],
+    ['half with punches, machine: a normal day, so late counts', 1, 'half', 'machine', undefined, { status: 'late', late_min: 15 }, {}],
+    ['half with punches, typed: never late', 1, 'half', 'fixed', undefined, { status: 'on_time', late_min: 0 }, {}],
+    ['full with punches, sheet: the hour is still the one of the punches', 1, 'full', 'sheet', '07:35', { status: 'late', late_min: 15 }, {}],
+  ] as const)('chosen: %s', async (_name, id, kind, choice, hour, want, branch) => {
+    const on = '2026-10-02';
+    const p: Punch[] = [[1, 10, `${on} 07:45:00+07`, 'in'], [1, 10, `${on} 17:00:00+07`, 'out']];
+    const src = sources([[1, 10], [2, 10], [3, 10]], [10], id === 1 ? p : p.slice(0, 1), RULE, [], [], [[id, on, kind, 10, hour, undefined, choice]]);
+    expect((await readOnly<Att>(attendanceSelect(R, src))).find((x) => x.staff_id === id)).toMatchObject(want);
+    expect((await readOnly<Br>(branchSelect(R, src)))[0]).toMatchObject(branch);
+  });
+
+  it('typed: the hour beats the punch, and a missing "out" is settled; without an hour the punch says it', async () => {
+    const on = '2026-10-02';
+    const p: Punch[] = [[1, 10, `${on} 07:45:00+07`, 'in']];
+    const day1 = async (m: Mark[]) => (await readOnly<Att>(attendanceSelect(R, sources([[1, 10]], [10], p, RULE, [], [], m))))[0];
+    expect(await day1([])).toMatchObject({ status: 'late', late_min: 15, missing_out: true });
+    expect(await day1([[1, on, 'full', 10, '07:20', 10, 'fixed', true]])).toMatchObject({ status: 'on_time', late_min: 0, missing_out: false });
+    expect(await day1([[1, on, 'full', 10, '08:00', 10, 'fixed', true]])).toMatchObject({ status: 'late', late_min: 30 });
+    expect(await day1([[1, on, 'full', 10, undefined, 10, 'fixed', true]])).toMatchObject({ status: 'late', late_min: 15 });
+  });
+
+  it('typed: one day by hand is not the grid of the branch; the others there stay as they were', async () => {
+    const on = '2026-10-02';
+    const src = (m: Mark[]) => sources([[1, 10], [2, 10], [9, 30]], [10, 30], [[9, 30, `${on} 07:00:00+07`, 'in']], RULE, [], [], m);
+    const typed = src([[1, on, 'full', 10, undefined, 10, 'fixed', true]]);
+    expect((await readOnly<Att>(attendanceSelect(R, typed))).filter((x) => x.branch_id === 10).map((x) => [x.staff_id, x.status])).toEqual([[1, 'on_time'], [2, 'absent']]);
+    expect((await readOnly<Br>(branchSelect(R, typed))).find((x) => x.branch_id === 10)).toMatchObject({ source_status: 'missing' });
+  });
+
+  it('chosen: absent also when only the grid came, and the branch of the sheet decides on a closed day', async () => {
+    const on = '2026-10-02';
+    const alone = sources([[1, 10], [2, 10]], [10], [], RULE, [], [], [[1, on, 'full', 10, undefined, undefined, 'machine'], [2, on, 'full', 10]]);
+    expect((await readOnly<Att>(attendanceSelect(R, alone))).map((x) => [x.staff_id, x.status])).toEqual([[1, 'absent'], [2, 'on_time']]);
+    // own branch 10 closed; the punch is at 10, the sheet says helped at 30, which was open
+    const p: Punch[] = [[1, 10, `${on} 07:10:00+07`, 'in']];
+    const at = async (choice?: 'sheet' | 'machine') => (await readOnly<Att>(attendanceSelect(R, sources([[1, 10]], [10, 30], p, RULE, [[10, on, on, 'Sửa']], [], [[1, on, 'full', 10, undefined, 30, choice]])))).length;
+    expect([await at(), await at('sheet'), await at('machine')]).toEqual([0, 1, 0]);
   });
 
   it('own branch closed: helping at an open branch still counts, by punch or by grid; anything else that day does not', async () => {

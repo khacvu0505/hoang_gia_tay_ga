@@ -23,7 +23,7 @@ const T = {
     `(1,${D(1)},1,'on_time')`, `(1,${D(2)},1,'late')`, `(1,${D(3)},1,'on_time')`, `(1,${D(4)},1,'on_time')`, `(1,${D(5)},1,'late')`, `(1,${D(6)},1,'on_time')`, `(1,${D(7)},1,'off')`, `(1,${D(8)},1,'absent')`,
     `(2,${D(1)},1,'on_time')`, `(2,${D(2)},4,'on_time')`, `(2,${D(3)},4,'absent')`, `(3,${D(1)},10,'on_time')`),
   day: table('date, branch_id, source_status', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `(${D(n)},1,'received')`), `(${D(1)},10,'received')`, `(${D(3)},4,'missing')`),
-  mark: table('staff_id, date, kind, branch_id', `(1,${D(6)},'half',10)`, `(1,${D(7)},'off',1)`, `(1,${D(4)},'full',1)`),
+  mark: table('staff_id, date, kind, branch_id, choice', `(1,${D(6)},'half',10,NULL)`, `(1,${D(7)},'off',1,NULL)`, `(1,${D(4)},'full',1,NULL)`),
   // 23:30 on the 3rd in Vietnam is still the 3rd
   punch: table('staff_id, branch_id, punch_at', "(1,1,timestamptz '2026-10-03 23:30+07')", "(1,10,timestamptz '2026-10-04 07:20+07')", "(1,1,timestamptz '2026-10-04 17:40+07')", "(1,10,timestamptz '2026-10-05 07:50+07')"),
 };
@@ -42,6 +42,13 @@ describe.skipIf(!prisma)('month report (read-only, hand-checked)', () => {
     expect(all.find((p) => p.staffId === 2)).toMatchObject({ branches: 'CN01, CN04', work: 2, away: 0, awayAt: [], absent: 0, noData: 1 });
     const one = await run<MonthPerson>(monthPeopleSql(...R, 4, T));
     expect(one).toMatchObject([{ staffId: 2, branches: 'CN04', work: 1 }]);
+  });
+
+  it('a day somebody chose: the sheet names the branch, the punches count a whole day', async () => {
+    // 4: punched at CN10, "Theo sheet" says CN01. 5: half in the sheet, "Theo máy" → a whole day at CN10
+    const mark = table('staff_id, date, kind, branch_id, choice', `(1,${D(4)},'full',1,'sheet')`, `(1,${D(5)},'half',1,'machine')`, `(1,${D(6)},'half',10,'fixed')`);
+    const [a] = await run<MonthPerson>(monthPeopleSql(...R, 1, { ...T, mark }));
+    expect(a).toMatchObject({ staffId: 1, work: 5.5, away: 1.5, awayAt: [{ code: 'CN10', days: 1.5 }], half: 1 });
   });
 
   it('who came to help', async () => {

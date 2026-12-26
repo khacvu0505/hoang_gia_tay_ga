@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Post, UploadedFil
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
+import { fileName } from '../file-name.js';
 import { ReadingService } from './reading.service.js';
 import { PhotoUploadService } from './upload.service.js';
 
@@ -28,8 +29,7 @@ export class PhotoUploadController {
     if (!file) throw new BadRequestException('Chưa có ảnh nào.');
     const branchId = Number(branch);
     if (!Number.isInteger(branchId) || branchId < 1) throw new BadRequestException('Hãy chọn chi nhánh.');
-    // Browsers send the name as UTF-8; multer reads it as latin1.
-    const done = await this.uploads.add(branchId, Buffer.from(file.originalname, 'latin1').toString('utf8').slice(0, 200), file.buffer, me.id);
+    const done = await this.uploads.add(branchId, fileName(file).slice(0, 200), file.buffer, me.id);
     void this.reading.start();
     return done;
   }

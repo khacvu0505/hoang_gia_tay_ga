@@ -4,14 +4,16 @@ import { Alert, App, Button, DatePicker, Empty, Select, Table } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
+import { useAttendanceVersion } from '../attendance';
 import { Loading, Page, PageHead } from '../look/Look';
 import { StaffLink } from '../search/staffLink';
+import { StaffSearch } from '../search/StaffSearch';
 import { addressOf, fold, foldSearch } from '../text';
 import type { Meta } from './attendanceDay';
 import { awayText, dayRanges, monthLabel, monthSheets, vnNumber, type MonthData, type MonthPerson } from './month';
 
 type Branch = { id: number; code: string; name: string };
-type Props = { meta: NonNullable<Meta>; first?: string; /** Ngày | Tháng */ views: ReactNode };
+type Props = { meta: NonNullable<Meta>; first?: string; /** Từng ngày | Bảng công tháng */ views: ReactNode };
 const count = (n: number) => (n ? vnNumber(n) : '');
 
 export function MonthReport({ meta, first, views }: Props) {
@@ -23,6 +25,7 @@ export function MonthReport({ meta, first, views }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const version = useAttendanceVersion(); // a day was changed in somebody's list
   useEffect(() => void api<Branch[]>('/branches').then(setBranches, () => undefined), []); // without it the whole company still shows
   useEffect(() => {
     let stale = false;
@@ -34,7 +37,7 @@ export function MonthReport({ meta, first, views }: Props) {
     return () => {
       stale = true;
     };
-  }, [month, branchId]);
+  }, [month, branchId, version]);
 
   const branch = branches.find((b) => b.id === branchId);
   async function excel() {
@@ -59,8 +62,8 @@ export function MonthReport({ meta, first, views }: Props) {
         actions={
           <>
             {views}
+            <DatePicker aria-label="Tháng xem" prefix="Tháng" picker="month" allowClear={false} format="MM/YYYY" value={dayjs(`${month}-01`)} disabledDate={outside} onChange={(d: Dayjs | null) => d && setMonth(d.format('YYYY-MM'))} style={{ height: 44, width: 170 }} />
             <Select aria-label="Chi nhánh" showSearch={foldSearch} value={branchId ?? 0} onChange={(v: number) => setBranchId(v || null)} style={{ width: 290, maxWidth: '100%', height: 44 }} options={[{ value: 0, label: 'Tất cả chi nhánh' }, ...branches.map((b) => ({ value: b.id, label: `${b.code} – ${addressOf(b.name)}` }))]} />
-            <DatePicker aria-label="Tháng xem" picker="month" allowClear={false} format="MM/YYYY" value={dayjs(`${month}-01`)} disabledDate={outside} onChange={(d: Dayjs | null) => d && setMonth(d.format('YYYY-MM'))} style={{ height: 44 }} />
             <Button icon={<DownloadOutlined />} loading={busy} disabled={!data?.people.length} onClick={() => void excel()} style={{ height: 44 }}>
               Xuất Excel
             </Button>
@@ -69,6 +72,7 @@ export function MonthReport({ meta, first, views }: Props) {
       >
         Tháng {monthLabel(month)}. Công: cả ngày là 1, nửa ngày là 0,5, đã gồm ngày làm ở chi nhánh khác.
       </PageHead>
+      <StaffSearch month={month} />
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       {!data && !err && <Loading />}
       {data && data.people.length === 0 && (
