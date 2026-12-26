@@ -9,7 +9,7 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 > **Bản kịch bản này đi theo code mới ở máy phát triển (từ 23/12, Cần xử lý nằm ngay trong trang Nhập chấm công).** Máy demo đã chốt riêng dùng
 > bản kịch bản **nằm trong máy đó**: các số 206 / 15 / 221 / 219 ở máy đó vẫn đúng cho máy đó.
 
-> **Link cho khách tự xem (từ 24/12):** https://hoang-gia-admin.up.railway.app, vào thẳng, dữ liệu mẫu. Kịch bản này vẫn chạy **trên máy**: link không quét ảnh Drive, không đọc ảnh, không gửi Zalo.
+> **Link cho khách tự xem (từ 24/12):** https://hoang-gia-admin.up.railway.app, phải đăng nhập. Từ 26/12 link chỉ có 5 trang sổ thu thật (CN01, CN02, CN06, CN21), không có doanh thu mẫu; chấm công vẫn là mẫu. Kịch bản này dùng số liệu mẫu nên chạy **trên máy**, sau `pnpm demo:reset` (lệnh này xóa dữ liệu thật trên máy).
 
 ---
 
