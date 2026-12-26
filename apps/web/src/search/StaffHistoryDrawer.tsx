@@ -1,19 +1,18 @@
 // One person's days: summary on top, one row per work day (newest first).
 import { useEffect, useState } from 'react';
-import { Alert, Descriptions, Drawer, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Descriptions, Drawer, Grid, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { api } from '../api';
+import { attendanceChanged } from '../attendance';
 import { nextText } from '../catalog/catalog';
 import { Loading } from '../look/Look';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
+import { newestFrom, type Day } from './day';
+import { DayForm } from './DayForm';
 
-/** no_data: the branch has not sent its file, so nobody knows if the person came. */
-type Day = { date: string; status: StatusKey | 'no_data'; /** What the bảng công says of the day. */ mark: 'full' | 'half' | 'off' | null; /** Another branch, where they helped that day. */ at?: string | null; firstIn: string | null; lastOut: string | null; lateMin: number; earlyMin: number; missingOut: boolean };
 type History = { staff: { id: number; code: string; name: string; branch: { code: string; name: string }; next: { date: string; branch: { code: string } } | null }; days: Day[] };
 type Meta = { firstDate: string; lastDate: string } | null;
-
-const DAYS = 14;
 
 /** Without an hour nobody can say "on time": the bảng công only says that the person came. */
 const dayLabel = (d: Day, s: StatusKey) =>
@@ -23,18 +22,22 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
   const [data, setData] = useState<History | null>(null);
   const [range, setRange] = useState<[string, string] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); // the day with the form open
+  const { message } = App.useApp();
+  const wide = Grid.useBreakpoint().md ?? true; // on a phone the minutes go under the status, so that "Sửa" fits
 
   useEffect(() => {
     if (staffId === null) return;
     let stale = false;
     setData(null);
     setErr(null);
+    setEditing(null);
     (async () => {
       const meta = await api<Meta>('/dashboard/meta');
       if (!meta) return { range: null, hist: null };
-      const from = dayjs(meta.lastDate).subtract(DAYS - 1, 'day');
+      const from = newestFrom(meta.lastDate);
       const end = month && dayjs(`${month}-01`).endOf('month').format('YYYY-MM-DD');
-      const r: [string, string] = month && end ? [`${month}-01`, end < meta.lastDate ? end : meta.lastDate] : [(from.isBefore(meta.firstDate) ? dayjs(meta.firstDate) : from).format('YYYY-MM-DD'), meta.lastDate];
+      const r: [string, string] = month && end ? [`${month}-01`, end < meta.lastDate ? end : meta.lastDate] : [from < meta.firstDate ? meta.firstDate : from, meta.lastDate];
       return { range: r, hist: await api<History>(`/staff/${staffId}/days?from=${r[0]}&to=${r[1]}`) };
     })()
       .then(({ range: r, hist }) => {
@@ -48,6 +51,17 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
       stale = true;
     };
   }, [staffId, month]);
+
+  async function saved(text: string) {
+    setEditing(null);
+    void message.success(text);
+    attendanceChanged();
+    try {
+      setData(await api<History>(`/staff/${staffId}/days?from=${range![0]}&to=${range![1]}`));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
 
   const days = data?.days ?? [];
   const late = days.filter((d) => d.status === 'late');
@@ -92,6 +106,12 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
             rowKey="date"
             dataSource={days}
             pagination={false}
+            expandable={{
+              showExpandColumn: false,
+              expandedRowKeys: editing ? [editing] : [],
+              // the table keeps a closed row on the page: without the check its form would come back as it was left
+              expandedRowRender: (d) => editing === d.date && <DayForm key={d.date} staffId={data.staff.id} day={d} onDone={(text) => void saved(text)} onCancel={() => setEditing(null)} />,
+            }}
             columns={[
               {
                 title: 'Ngày',
@@ -110,16 +130,20 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
                     <span style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: STATUS_COLOR[s] }} />
                     <span>
                       {dayLabel(d, s)}
+                      {!wide && d.lateMin > 0 && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{d.lateMin} phút</Typography.Text>}
+                      {!wide && d.earlyMin > 0 && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>về sớm {d.earlyMin} phút</Typography.Text>}
                       {d.at && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>làm ở {d.at}</Typography.Text>}
                       {d.mark === 'off' && s !== 'off' && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>bảng công ghi nghỉ</Typography.Text>}
+                      {d.edited && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>đã sửa</Typography.Text>}
                     </span>
                   </span>
                 ),
               },
               { title: 'Vào', dataIndex: 'firstIn', render: (v: string | null) => v ?? '—' },
               { title: 'Ra', key: 'out', render: (_: unknown, d: Day) => (d.missingOut ? <Tag color="warning">Thiếu</Tag> : (d.lastOut ?? '—')) },
-              { title: 'Trễ', dataIndex: 'lateMin', align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
-              { title: 'Về sớm', dataIndex: 'earlyMin', align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
+              { title: 'Trễ', dataIndex: 'lateMin', hidden: !wide, align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
+              { title: 'Về sớm', dataIndex: 'earlyMin', hidden: !wide, align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
+              { title: '', key: 'edit', align: 'right', render: (_: unknown, d: Day) => <Button aria-label={`Sửa ngày ${dayjs(d.date).format('DD/MM')}`} aria-expanded={editing === d.date} type="link" style={{ paddingInline: 8 }} onClick={() => setEditing(editing === d.date ? null : d.date)}>Sửa</Button> },
             ]}
           />
         </>

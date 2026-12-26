@@ -1,4 +1,4 @@
-// A bảng công tháng before it is saved: only the questions the app cannot answer, the grid as it was read, one button.
+// A bảng công tháng before it is saved: only what a person has to answer, one total, one button. Guesses, the optional ticks and the grid are folded.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Checkbox, Collapse, DatePicker, Input, Select, Space, Table, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -8,7 +8,7 @@ import { go } from '../App';
 import { useAskBeforeLeaving } from '../leave';
 import { addressOf, foldSearch } from '../text';
 import { MonthCompare } from './MonthCompare';
-import { askBranches, askPerson, branchIdOf, changeColor, clash, dateOffers, firstAnswers, guessBranches, isPlain, likely, listedAt, markKey, monthText, moveOffers, NEW, notInGrid, openQuestions, personOf, previewMonth, saveMonth, workText, type Answers, type MonthChange, type MonthPreview, type MonthResult, type MonthRow } from './month';
+import { askBranches, askPerson, branchIdOf, changeColor, clash, dateOffers, firstAnswers, isPlain, likely, listedAt, markKey, monthText, moveOffers, NEW, notInGrid, openQuestions, personOf, previewMonth, saveMonth, startAnswers, startChoices, totalOf, workText, type Answers, type Choice, type MonthChange, type MonthPreview, type MonthQuestion, type MonthResult, type MonthRow } from './month';
 
 const LEAVE_OUT = -1; // a Select cannot hold null as a choice
 const num = (n: number) => n.toLocaleString('vi-VN');
@@ -22,9 +22,11 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
   const [lists, setLists] = useState<{ staff: Staff[]; branches: Branch[] } | null>(null);
   const [a, setA] = useState<Answers>(() => firstAnswers(first));
   const [guessed, setGuessed] = useState<Record<string, number>>({});
+  const [more, setMore] = useState<number[]>([]); // rows with every choice open, not only the likely one
   const [touched, setTouched] = useState(false); // something was answered by hand: do not lose it
   const askLeave = useAskBeforeLeaving(touched, 'Bảng công này chưa lưu. Các câu đã trả lời sẽ mất.');
-  const [changes, setChanges] = useState<MonthChange[] | null>(null); // the month is already there: waits for a yes
+  const [diff, setDiff] = useState<{ exists: boolean; changes: MonthChange[]; questions: MonthQuestion[]; /** The days changed while they were being looked at. */ again: boolean } | null>(null); // waits for a choice and a yes
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const today = vnToday();
@@ -37,9 +39,10 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
 
   useEffect(() => {
     if (!lists) return;
-    const branches = guessBranches(p, lists.branches);
-    setGuessed(branches);
-    setA({ ...firstAnswers(p), branches });
+    const start = startAnswers(p, lists.staff, lists.branches);
+    setGuessed(start.guessed);
+    setA(start.answers);
+    setMore([]);
   }, [p, lists]);
 
   async function read(sheet?: string, month?: string) {
@@ -54,13 +57,17 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
     }
   }
 
-  async function save(replace: boolean) {
+  async function save(chosen?: Record<string, Choice>) {
     setBusy(true);
     setErr(null);
     try {
-      onSaved(await saveMonth(file, p, a, replace), p.sheet!);
+      onSaved(await saveMonth(file, p, a, chosen), p.sheet!);
     } catch (e) {
-      if (e instanceof ApiError && e.body.reason === 'month_exists') setChanges((e.body.changes ?? []) as MonthChange[]);
+      if (e instanceof ApiError && e.body.reason === 'month_differs') {
+        const questions = (e.body.questions ?? []) as MonthQuestion[];
+        setDiff({ exists: e.body.exists === true, changes: (e.body.changes ?? []) as MonthChange[], questions, again: chosen !== undefined });
+        setChoices((c) => startChoices(questions, c));
+      }
       else setErr((e as Error).message);
     } finally {
       setBusy(false);
@@ -94,10 +101,15 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
   const { staff, branches } = lists;
   const staffOptions = staff.map((s) => ({ value: s.id, label: `${s.code} – ${s.name} (${s.branch.code})` }));
   const branchOptions = branches.map((b) => ({ value: b.id, label: `${b.code} – ${addressOf(b.name)}` }));
-  if (changes)
+  if (diff)
     return (
-      <MonthCompare month={p.month} file={file.name} changes={changes} busy={busy} problem={problem} onYes={() => void save(true)} onBack={() => { setErr(null); setChanges(null); }}>
-        <GridTable p={p} a={a} staff={staff} changes={changes} />
+      <MonthCompare
+        month={p.month} file={file.name} {...diff} branches={branchOptions} choices={choices} busy={busy} problem={problem}
+        onChoose={(more) => { setTouched(true); setChoices((c) => ({ ...c, ...more })); }}
+        onYes={() => void save(choices)}
+        onBack={() => { setErr(null); setDiff(null); }}
+      >
+        <GridTable p={p} a={a} staff={staff} changes={diff.changes} />
       </MonthCompare>
     );
   const change = (f: (x: Answers) => Answers) => {
@@ -122,86 +134,104 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
   const codes = [...new Set(p.rows.map((r) => branchIdOf(p, a, r.branch)))].map((id) => branches.find((b) => b.id === id)?.code).filter((c) => c !== undefined).sort();
   const ahead = p.rows.some((r) => r.marks.some((m, i) => m !== '' && m !== 'NV' && dayOf(p.month!, i) > today));
 
+  // A guess is one line to look over; a text the app does not know stays a question.
+  const sure = marks.filter((t) => markKey(t.text) in guessed && a.branches[markKey(t.text)] != null);
+  const unsure = marks.filter((t) => !sure.includes(t));
+  const codeOf = (id: number | null | undefined) => branches.find((b) => b.id === id)?.code ?? '';
+  const branchLine = (t: (typeof marks)[number]) => {
+    const v = a.branches[markKey(t.text)];
+    return (
+      <Line key={t.text} open={v === undefined || (t.own && v === null)} what={<b>{t.text || '(để trống)'}</b>} about={t.cells ? `${num(t.cells)} ngày` : undefined}>
+        <Select showSearch={foldSearch} style={{ width: 340, maxWidth: '100%' }} placeholder="Chọn chi nhánh" value={v === null ? LEAVE_OUT : v} onChange={(x: number) => setBranch(t.text, x === LEAVE_OUT ? null : x)} options={t.own ? branchOptions : [...branchOptions, { value: LEAVE_OUT, label: 'Không phải chi nhánh, bỏ các ngày này' }]} />
+      </Line>
+    );
+  };
+  const personLine = (r: MonthRow) => {
+    const v = a.people[r.row];
+    const guess = r.staffId === null ? undefined : nameOf(r.staffId);
+    const at = codeOf(listedAt(p, a, r));
+    const maybe = v === undefined || v === NEW ? likely(p, a, r, staff, branches).filter((s) => s.id !== guess?.id) : [];
+    const chosen = v ? nameOf(v) : undefined;
+    const all = more.includes(r.row);
+    return (
+      <Line
+        key={r.row}
+        open={personOf(p, a, r) === undefined}
+        what={<b>{[r.code ?? 'Chưa có mã', r.name].filter(Boolean).join(' – ')}</b>}
+        about={(r.code ? [r.branch] : [r.branch, daysText(r, p.month!), r.note, `dòng ${r.row} trong Excel`]).filter(Boolean).join(' · ')}
+        warn={guess && v === undefined ? `Mã này đang là ${guess.name} ở ${at || 'chi nhánh khác'}. Có đúng người này không (ví dụ tới hỗ trợ)?` : maybe.length ? (v === NEW && a.newPeople[r.row].name.trim() ? 'Trong danh sách đã có người tên này. Nếu là cùng một người thì bấm chọn, đừng thêm mới.' : 'Có phải người đã được thêm trước đây không?') : chosen && isTempCode(chosen.code) && r.code ? `Mã tạm ${chosen.code} sẽ đổi thành ${r.code}.` : undefined}
+      >
+        {guess && v === undefined && <Button onClick={() => setPerson(r, guess.id)}>Đúng, là {guess.name}</Button>}
+        {maybe.map((s) => <Button key={s.id} onClick={() => setPerson(r, s.id)}>Là {s.name} ({s.code})</Button>)}
+        {v === undefined && <Button onClick={() => setPerson(r, NEW)}>Người mới</Button>}
+        {v === NEW && <Input aria-label={`Họ tên, dòng ${r.row}`} placeholder="Họ tên" maxLength={120} style={{ width: 240 }} value={a.newPeople[r.row].name} onChange={(e) => typeNew(r.row, { name: e.target.value })} />}
+        {v === NEW && (all || !r.code) && <Input aria-label={`Mã nhân viên, dòng ${r.row}`} placeholder="Mã (nếu có)" maxLength={30} style={{ width: 130 }} value={a.newPeople[r.row].code} onChange={(e) => typeNew(r.row, { code: e.target.value.replace(/\s/g, '') })} />}
+        {!all && chosen && <span style={{ alignSelf: 'center' }}>{chosen.code} – {chosen.name}</span>}
+        {!all && v === null && <span style={{ alignSelf: 'center' }}>Không nhập dòng này</span>}
+        {all ? (
+          <Select aria-label={`Người của dòng ${r.row}`} showSearch={foldSearch} style={{ width: 340, maxWidth: '100%' }} placeholder="Chọn người đã có trong danh sách" value={v === null ? LEAVE_OUT : v} onChange={(x: number) => setPerson(r, x === LEAVE_OUT ? null : x)} options={[{ value: NEW, label: 'Người mới' }, { value: LEAVE_OUT, label: 'Không nhập dòng này' }, ...staffOptions]} />
+        ) : (
+          <Button type="text" style={{ paddingInline: 4, opacity: 0.7 }} aria-label={`Chọn khác, dòng ${r.row}`} onClick={() => setMore((x) => [...x, r.row])}>{v === NEW ? 'Không phải người mới?' : v === undefined ? 'Người khác' : 'Đổi'}</Button>
+        )}
+      </Line>
+    );
+  };
+  const dates = offers.reduce((n, o) => n + (o.startDate ? 1 : 0) + (o.endDate ? 1 : 0), 0);
+  const total = totalOf(p, a, today);
+  const folded = [
+    (moves.length > 0 || dates > 0) && {
+      key: 'optional',
+      label: `Không bắt buộc: ${[moves.length > 0 && `${num(moves.length)} người có thể đã chuyển chi nhánh`, dates > 0 && `${num(dates)} ngày vào làm, nghỉ việc`].filter(Boolean).join(', ')}`,
+      children: (
+        <Space orientation="vertical" size={20}>
+          {moves.length > 0 && (
+            <Part title="Có ai chuyển hẳn sang chi nhánh khác không?" note="Chỉ đi hỗ trợ thì để trống: ngày công vẫn được tính, chi nhánh của người đó giữ nguyên.">
+              {moves.map((m) => (
+                <Checkbox key={m.row} checked={a.moves.includes(m.row)} onChange={(e) => tick('moves', m.row, e.target.checked)}>{m.name}: chuyển hẳn sang {codeOf(m.branchId)} từ {fmt(m.date)}</Checkbox>
+              ))}
+            </Part>
+          )}
+          {dates > 0 && (
+            <Part title="Ghi luôn ngày vào làm, ngày nghỉ việc?" note="Đánh dấu thì danh sách nhân sự được sửa theo bảng này.">
+              {offers.flatMap(({ row, person, startDate, endDate }) => [
+                startDate && <Checkbox key={`s${row.row}`} checked={a.starts.includes(row.row)} onChange={(e) => tick('starts', row.row, e.target.checked)}>{person.name}: vào làm từ {fmt(startDate)}</Checkbox>,
+                endDate && <Checkbox key={`e${row.row}`} checked={a.ends.includes(row.row)} onChange={(e) => tick('ends', row.row, e.target.checked)}>{person.name}: nghỉ việc, ngày làm cuối {fmt(endDate)}</Checkbox>,
+              ])}
+            </Part>
+          )}
+        </Space>
+      ),
+    },
+    others.length > 0 && left === 0 && {
+      key: 'others',
+      label: `${num(others.length)} người ở ${codes.join(', ')} không có tên trong bảng`,
+      children: <>{others.map((s) => `${s.code} – ${s.name}`).join(', ')}. Những ngày bảng này có mà họ không chấm công thì để trống, không tính là vắng.</>,
+    },
+    { key: 'grid', label: 'Xem bảng công đã đọc từ file', children: <GridTable p={p} a={a} staff={staff} /> },
+  ].filter((x) => x !== false);
+
   return (
-    <Shell title={`✓ Bảng công tháng ${monthText(p.month)}, ${p.rows.length} người${codes.length ? `, ${codes.join(' và ')}` : ''}`} file={file.name}>
-      {marks.length > 0 && (
-        <Part title="Trong bảng có ghi chi nhánh bằng chữ khác. Đó là chi nhánh nào?" note="Chỉ hỏi một lần, tháng sau hệ thống tự hiểu.">
-          {marks.map((t) => {
-            const v = a.branches[markKey(t.text)];
-            return (
-              <Line key={t.text} open={v === undefined || (t.own && v === null)} what={<b>{t.text || '(để trống)'}</b>} about={t.cells ? `${num(t.cells)} ngày` : undefined} warn={v && v === guessed[markKey(t.text)] ? 'App đoán theo địa chỉ, hãy xem lại.' : undefined}>
-                <Select showSearch={foldSearch} style={{ width: 340, maxWidth: '100%' }} placeholder="Chọn chi nhánh" value={v === null ? LEAVE_OUT : v} onChange={(x: number) => setBranch(t.text, x === LEAVE_OUT ? null : x)} options={t.own ? branchOptions : [...branchOptions, { value: LEAVE_OUT, label: 'Không phải chi nhánh, bỏ các ngày này' }]} />
-              </Line>
-            );
-          })}
-        </Part>
+    <Shell title={`✓ Bảng công tháng ${monthText(p.month)}${codes.length ? `, ${codes.join(' và ')}` : ''}`} total={`${num(total.people)} người · ${workText(total)} · ${num(total.off)} ngày nghỉ`} file={file.name}>
+      {unsure.length > 0 && (
+        <Part title="Trong bảng có ghi chi nhánh bằng chữ khác. Đó là chi nhánh nào?" note="Chỉ hỏi một lần, tháng sau hệ thống tự hiểu.">{unsure.map(branchLine)}</Part>
       )}
-
+      {sure.length > 0 && (
+        <Collapse ghost size="small" items={[{ key: 'sure', label: <>App đoán {num(sure.length)} chi nhánh: {sure.map((t) => `${t.text} = ${codeOf(a.branches[markKey(t.text)])}`).join(', ')}. <Typography.Text underline>Xem lại</Typography.Text></>, children: <Part title="Sai chỗ nào thì chọn lại chỗ đó.">{sure.map(branchLine)}</Part> }]} />
+      )}
       {people.length > 0 && (
-        <Part title="Các dòng này là của ai?" note="Người mới được thêm vào danh sách nhân sự khi bấm Lưu bảng công. Chưa có mã thì để trống, hệ thống cấp mã tạm.">
-          {people.map((r) => {
-            const v = a.people[r.row];
-            const guess = r.staffId === null ? undefined : nameOf(r.staffId);
-            const at = branches.find((b) => b.id === listedAt(p, a, r))?.code;
-            const done = personOf(p, a, r) !== undefined;
-            const maybe = v === undefined || v === NEW ? likely(p, a, r, staff, branches).filter((s) => s.id !== guess?.id) : [];
-            const chosen = v ? nameOf(v) : undefined;
-            return (
-              <Line
-                key={r.row}
-                open={!done}
-                what={<b>{[r.code ?? 'Chưa có mã', r.name].filter(Boolean).join(' – ')}</b>}
-                about={[`dòng ${r.row}`, r.branch, daysText(r, p.month!), r.note].filter(Boolean).join(' · ')}
-                warn={guess && v === undefined ? `Mã này đang là ${guess.name} ở ${at ?? 'chi nhánh khác'}. Có đúng người này không (ví dụ tới hỗ trợ)?` : maybe.length ? (v === NEW && a.newPeople[r.row].name.trim() ? 'Trong danh sách đã có người tên này. Nếu là cùng một người thì bấm chọn, đừng thêm mới.' : 'Có phải người đã được thêm trước đây không?') : chosen && isTempCode(chosen.code) && r.code ? `Mã tạm ${chosen.code} sẽ đổi thành ${r.code}.` : undefined}
-              >
-                {guess && v === undefined && <Button onClick={() => setPerson(r, guess.id)}>Đúng, là {guess.name}</Button>}
-                {maybe.map((s) => <Button key={s.id} onClick={() => setPerson(r, s.id)}>Là {s.name} ({s.code})</Button>)}
-                {v === undefined && <Button onClick={() => setPerson(r, NEW)}>Người mới</Button>}
-                <Select showSearch={foldSearch} style={{ width: 340, maxWidth: '100%' }} placeholder={guess ? 'Không, chọn người khác' : 'Chọn người đã có trong danh sách'} value={v === null ? LEAVE_OUT : v} onChange={(x: number) => setPerson(r, x === LEAVE_OUT ? null : x)} options={[{ value: NEW, label: 'Người mới' }, { value: LEAVE_OUT, label: 'Không nhập dòng này' }, ...staffOptions]} />
-                {v === NEW && (
-                  <>
-                    <Input aria-label={`Họ tên, dòng ${r.row}`} placeholder="Họ tên" maxLength={120} style={{ width: 220 }} value={a.newPeople[r.row].name} onChange={(e) => typeNew(r.row, { name: e.target.value })} />
-                    <Input aria-label={`Mã nhân viên, dòng ${r.row}`} placeholder="Mã (nếu có)" maxLength={30} style={{ width: 130 }} value={a.newPeople[r.row].code} onChange={(e) => typeNew(r.row, { code: e.target.value.replace(/\s/g, '') })} />
-                  </>
-                )}
-              </Line>
-            );
-          })}
-        </Part>
+        <Part title={people.every((r) => a.people[r.row] === NEW) ? `Nhập họ tên cho ${num(people.length)} người mới` : 'Các dòng này là của ai?'} note="Chưa có mã thì để trống, hệ thống cấp mã tạm.">{people.map(personLine)}</Part>
       )}
-
-      {moves.length > 0 && (
-        <Part title="Có ai chuyển hẳn sang chi nhánh khác không?" note="Chỉ đi hỗ trợ thì để trống: ngày công vẫn được tính, chi nhánh của người đó giữ nguyên.">
-          {moves.map((m) => (
-            <Checkbox key={m.row} checked={a.moves.includes(m.row)} onChange={(e) => tick('moves', m.row, e.target.checked)}>{m.name}: chuyển hẳn sang {branches.find((b) => b.id === m.branchId)?.code} từ {fmt(m.date)}</Checkbox>
-          ))}
-        </Part>
-      )}
-
-      {offers.length > 0 && (
-        <Part title="Ghi luôn ngày vào làm, ngày nghỉ việc?" note="Không bắt buộc. Đánh dấu thì danh sách nhân sự được sửa theo bảng này.">
-          {offers.flatMap(({ row, person, startDate, endDate }) => [
-            startDate && <Checkbox key={`s${row.row}`} checked={a.starts.includes(row.row)} onChange={(e) => tick('starts', row.row, e.target.checked)}>{person.name}: vào làm từ {fmt(startDate)}</Checkbox>,
-            endDate && <Checkbox key={`e${row.row}`} checked={a.ends.includes(row.row)} onChange={(e) => tick('ends', row.row, e.target.checked)}>{person.name}: nghỉ việc, ngày làm cuối {fmt(endDate)}</Checkbox>,
-          ])}
-        </Part>
-      )}
-
-      {others.length > 0 && left === 0 && (
-        <Collapse ghost size="small" items={[{ key: 'others', label: `${num(others.length)} người ở ${codes.join(', ')} không có tên trong bảng`, children: <>{others.map((s) => `${s.code} – ${s.name}`).join(', ')}. Những ngày bảng này có mà họ không chấm công thì để trống, không tính là vắng.</> }]} />
-      )}
-
-      <GridTable p={p} a={a} staff={staff} />
       {ahead && <Alert type="info" showIcon title={`Các ngày sau hôm nay (${fmt(today)}) chưa được lưu. Khi tới ngày, hãy gửi lại file.`} />}
       {twice && <Alert type="warning" showIcon title={`${nameOf(twice.staffId)?.name ?? 'Một người'} đang được chọn cho cả dòng ${twice.rows[0]} và dòng ${twice.rows[1]}, trùng ngày. Hãy chọn lại một dòng.`} />}
       {problem}
       <Space wrap>
-        <Button type="primary" size="large" loading={busy} disabled={left > 0 || twice !== null} onClick={() => void save(false)}>
+        <Button type="primary" size="large" loading={busy} disabled={left > 0 || twice !== null} onClick={() => void save()}>
           Lưu bảng công
         </Button>
         {back}
         {left > 0 && <Button type="link" size="large" onClick={toOpen}>Còn {left} câu chưa trả lời, bấm để xem</Button>}
       </Space>
+      <Collapse ghost size="small" items={folded} />
     </Shell>
   );
 }
@@ -221,13 +251,13 @@ function daysText(r: MonthRow, month: string): string {
   return days.length ? `có công từ ${short(days[0])} đến ${short(days.at(-1)!)}` : '';
 }
 
-function Shell({ title, file, children }: { title: string; file: string; children: ReactNode }) {
+function Shell({ title, total, file, children }: { title: string; total?: string; file: string; children: ReactNode }) {
   return (
     <Space orientation="vertical" size={20} style={{ width: '100%' }}>
       <div>
         <Typography.Text strong style={{ fontSize: 16 }}>{title}</Typography.Text>
-        <br />
-        <Typography.Text type="secondary">{file}</Typography.Text>
+        {total && <div>{total}</div>}
+        <div><Typography.Text type="secondary">{file}</Typography.Text></div>
       </div>
       {children}
     </Space>
@@ -308,7 +338,7 @@ export function MonthDone({ result, sheets, onSheet, onAgain, onDetail }: { resu
           ✓ Đã lưu bảng công tháng {monthText(result.month)}: {num(result.people)} người, {workText(result)}, {num(result.off)} ngày nghỉ
         </Typography.Title>
         <Typography.Text type="secondary">
-          {[result.added > 0 && `Đã thêm ${num(result.added)} nhân viên mới.`, result.moved > 0 && `${num(result.moved)} người chuyển chi nhánh.`, result.leftOut > 0 && `${num(result.leftOut)} dòng không nhập.`, 'Cần sửa thì sửa trong Excel rồi gửi lại file.'].filter(Boolean).join(' ')}
+          {[result.added > 0 && `Đã thêm ${num(result.added)} nhân viên mới.`, result.moved > 0 && `${num(result.moved)} người chuyển chi nhánh.`, result.leftOut > 0 && `${num(result.leftOut)} dòng không nhập.`, result.byMachine > 0 && `${num(result.byMachine)} ngày tính theo máy chấm công.`, result.byHand > 0 && `${num(result.byHand)} ngày theo số đã chọn trong app.`, 'Cần sửa thì sửa trong Excel rồi gửi lại file.'].filter(Boolean).join(' ')}
         </Typography.Text>
       </div>
       {!range && <Alert type="error" showIcon title="Đã lưu bảng công, nhưng số liệu chưa được cập nhật. Hãy báo kỹ thuật viên." description={'error' in result.summary ? result.summary.error : undefined} />}

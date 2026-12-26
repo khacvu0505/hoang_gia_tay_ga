@@ -16,8 +16,13 @@ export const TABLE_SOURCES: Sources = {
   punch: Prisma.sql`SELECT staff_id, branch_id, punch_at, type::text AS type FROM core.punch`,
   rule: Prisma.sql`SELECT branch_id, late_after, grace_min, early_before, valid_from, valid_to FROM core.rule`,
   closure: Prisma.sql`SELECT branch_id, date_from, date_to, reason FROM core.branch_closure`,
-  mark: Prisma.sql`SELECT staff_id, date, kind::text AS kind, grid_branch_id, branch_id, late_at FROM core.day_mark`,
+  mark: Prisma.sql`SELECT staff_id, date, kind::text AS kind, grid_branch_id, branch_id, late_at, choice::text AS choice, file_id IS NULL AS by_hand FROM core.day_mark`,
 };
+
+/** What a mark `k` says about its day. Somebody chose the punches ("Theo máy") → it says nothing. */
+export const MARK_KIND = Prisma.sql`CASE WHEN k.choice::text IS DISTINCT FROM 'machine' THEN k.kind::text END`;
+/** Somebody chose the sheet or typed the day → the mark `k` says at which branch it was, not the first punch. */
+export const MARK_SAYS_BRANCH = Prisma.sql`COALESCE(k.choice::text IN ('sheet', 'fixed') AND k.kind::text <> 'off', false)`;
 
 /**
  * Rules, per person per work day (all times local, Asia/Ho_Chi_Minh):
@@ -40,6 +45,11 @@ export const TABLE_SOURCES: Sources = {
  *   full / half without punches → came, no hour known, unless the grid wrote the hour (late_at).
  *   half → never late or early: the grid does not say which half.
  *   A branch that sent only its grid: someone who is not in it gets no row (not known), instead of absent.
+ * - Where the two differ somebody may have chosen (core.day_mark.choice); empty = the rules above.
+ *   sheet / fixed: the mark decides day off and branch, the punches only give the hour. off → "off", as if nobody punched.
+ *   fixed with an hour: that hour beats the punch. fixed: nobody has to look for the missing "out" any more.
+ *   machine: as if the mark said nothing. Without punches → absent.
+ * - A day that was only typed in the app (by_hand) is no grid: the branch has not sent its day, the others there stay unknown.
  * Staff with no rule for a day get no row.
  */
 function ctes(r: Range, src: Sources): Prisma.Sql {
@@ -68,7 +78,7 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
     WHERE punch_at >= (${r.from}::date::timestamp AT TIME ZONE ${TZ})
       AND punch_at <  ((${r.to}::date + 1)::timestamp AT TIME ZONE ${TZ})
   ),
-  grid_branch AS (SELECT DISTINCT grid_branch_id AS branch_id, date FROM mark_src),
+  grid_branch AS (SELECT DISTINCT grid_branch_id AS branch_id, date FROM mark_src WHERE NOT by_hand),
   days AS (
     SELECT d::date AS date
     FROM generate_series(${r.from}::date, ${r.to}::date, interval '1 day') AS d
@@ -80,22 +90,24 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
            COALESCE((
              SELECT m.from_branch_id FROM move_src m WHERE m.staff_id = s.id AND m.date > d.date ORDER BY m.date LIMIT 1
            ), s.branch_id) AS branch_id,
-           CASE WHEN p.staff_id IS NOT NULL THEN p.branch_id WHEN k.kind <> 'off' THEN k.branch_id END AS worked,
+           CASE WHEN p.staff_id IS NOT NULL AND NOT ${MARK_SAYS_BRANCH} THEN p.branch_id WHEN ${MARK_KIND} <> 'off' THEN k.branch_id END AS worked,
            p.staff_id IS NOT NULL AS has_punch,
-           k.kind AS mark,
-           COALESCE(p.first_in, (d.date + k.late_at::time) AT TIME ZONE ${TZ}) AS first_in,
+           k.staff_id IS NOT NULL AS in_grid,
+           ${MARK_KIND} AS mark,
+           COALESCE(CASE WHEN k.choice = 'fixed' AND k.kind = 'full' THEN (d.date + k.late_at::time) AT TIME ZONE ${TZ} END, p.first_in, CASE WHEN ${MARK_KIND} IS NOT NULL THEN (d.date + k.late_at::time) AT TIME ZONE ${TZ} END) AS first_in,
            p.last_out,
-           (p.first_in IS NOT NULL AND p.last_out IS NULL) AS missing_out
+           (p.first_in IS NOT NULL AND p.last_out IS NULL AND k.choice IS DISTINCT FROM 'fixed') AS missing_out
     FROM days d
     CROSS JOIN staff_src s
-    LEFT JOIN day_punch p ON p.staff_id = s.id AND p.date = d.date
     LEFT JOIN mark_src k ON k.staff_id = s.id AND k.date = d.date
+    LEFT JOIN day_punch p ON p.staff_id = s.id AND p.date = d.date
+      AND NOT COALESCE(k.choice IN ('sheet', 'fixed') AND k.kind = 'off', false)
     WHERE p.staff_id IS NOT NULL OR k.staff_id IS NOT NULL
        OR ((s.start_date IS NULL OR s.start_date <= d.date) AND (s.end_date IS NULL OR s.end_date >= d.date))
   ),
   base AS (
     SELECT s.date, s.staff_id, s.branch_id,
-           s.has_punch, s.mark, s.first_in, s.last_out, s.missing_out,
+           s.has_punch, s.in_grid, s.mark, s.first_in, s.last_out, s.missing_out,
            s.mark IS DISTINCT FROM 'half' AS timed,
            s.first_in AT TIME ZONE ${TZ} AS in_local,
            s.last_out AT TIME ZONE ${TZ} AS out_local,
@@ -115,7 +127,7 @@ function ctes(r: Range, src: Sources): Prisma.Sql {
       NOT EXISTS (SELECT 1 FROM closure_src c WHERE (c.branch_id = s.branch_id OR c.branch_id IS NULL) AND s.date BETWEEN c.date_from AND c.date_to)
       OR (s.worked <> s.branch_id AND NOT EXISTS (SELECT 1 FROM closure_src c WHERE (c.branch_id = s.worked OR c.branch_id IS NULL) AND s.date BETWEEN c.date_from AND c.date_to))
     )
-    AND (s.has_punch OR s.mark IS NOT NULL
+    AND (s.has_punch OR s.in_grid
       OR NOT EXISTS (SELECT 1 FROM grid_branch g WHERE g.branch_id = s.branch_id AND g.date = s.date)
       OR EXISTS (SELECT 1 FROM punch_branch g WHERE g.branch_id = s.branch_id AND g.date = s.date))
   ),

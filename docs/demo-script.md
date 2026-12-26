@@ -72,11 +72,12 @@ Bấm **Xem chấm công** trong khối Đi làm (hoặc **Chấm công** trên 
 | Trễ nhiều nhất (cạnh biểu đồ) và Cần chú ý | 5 người trễ nhiều nhất trong 14 ngày: NV019 **7 lần** (171 phút), NV050 7 lần (136 phút), NV151 7 lần (134 phút)…; Cần chú ý: **165 dòng** cần xử lý. Danh sách trễ ≥ 3 lần trong 7 ngày nằm ở trang Tổng quan |
 | Bấm chữ **6 vắng** | Mở danh sách đúng **6 người vắng**, kèm chi nhánh; bấm **Trễ (10)** ở hàng lọc để đổi danh sách. Ở trang Tổng quan cũng bấm được |
 | Bảng 22 chi nhánh | Ghi luôn **tên người** vắng, trễ (mấy phút), về sớm, thiếu giờ ra. Nhóm **Có người vắng**, **Có người trễ**, **Về sớm hoặc thiếu giờ ra**; nơi không có gì gộp vào dòng cuối **Đủ người, đúng giờ: 5 chi nhánh**, bấm **Xem** để mở. Nhiều trễ nhất **CN02, CN18, CN22** (mỗi nơi 2 người). Bấm tên → lịch sử người đó |
-| Bấm tên **NV019 Võ Hữu Châu** trong "Trễ nhiều nhất" | Mở lịch sử: 07/12 → 20/12 (14 ngày làm), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý") |
+| Bấm tên **NV019 Võ Hữu Châu** trong "Trễ nhiều nhất" | Mở lịch sử: 07/12 → 20/12 (14 ngày làm), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý"). Mỗi ngày có nút **Sửa** (chọn Cả ngày / Nửa ngày / Nghỉ / Vắng, giờ vào, **Lưu**); khi demo chỉ mở cho xem rồi bấm **Hủy**, vì lưu là đổi số |
+| Ô **Tìm nhân viên để xem, sửa công** → gõ `chau` | Hiện 10 người tên Châu (gõ không dấu, chữ hoa đều được), có mã và chi nhánh; chọn một người → lịch sử người đó |
 | Bấm dòng **CN03** | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
 | **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Số, câu tóm tắt, bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Bấm dòng **CN03** → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng; bấm vào một ngày trên đó cũng mở ngày ấy." |
-| **Trễ và vắng** | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng). Bấm **Tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
-| Bấm **Tháng** ở đầu trang | Mỗi người một dòng: công, số công ở chi nhánh khác, nghỉ, nửa ngày, trễ, vắng. Số liệu mẫu bắt đầu từ 07/12 nên có dòng báo **ngày chưa có dữ liệu**, không tính là vắng. Dữ liệu mẫu không có ai đi hỗ trợ nên cột **Ở chi nhánh khác** trống. Bấm **Xuất Excel** để tải bảng; bấm **Ngày** để quay lại |
+| **Trễ và vắng** | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng). Bấm **Theo tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **trung bình mỗi ngày** (tuần thiếu ngày không bị trông như giảm); rê chuột thấy "tuần trước …". Khoảng chỉ 1 tuần thì nút Tuần mờ. |
+| Bấm **Bảng công tháng** ở đầu trang | Mỗi người một dòng: công, số công ở chi nhánh khác, nghỉ, nửa ngày, trễ, vắng. Số liệu mẫu bắt đầu từ 07/12 nên có dòng báo **ngày chưa có dữ liệu**, không tính là vắng. Dữ liệu mẫu không có ai đi hỗ trợ nên cột **Ở chi nhánh khác** trống. Bấm **Xuất Excel** để tải bảng; bấm **Ngày** để quay lại |
 
 > Nói: "Mỗi sáng anh/chị sẽ nhận qua Zalo tên người đi trễ, người vắng của sáng đó; bấm link sẽ mở trang Tổng quan."
 
@@ -190,7 +191,7 @@ Chỉ có khi máy demo đã chạy `pnpm --filter api db:migrate`, có `OPENAI_
 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
-| Bấm **Trợ lý AI** (dưới Tìm kiếm) → **Tóm tắt tình hình hôm nay** | Vài giây sau có vài dòng: doanh thu ngày mới nhất, chấm công ngày mới nhất. Số phải **giống trang Kinh doanh và Chấm công**; bấm **Xem Kinh doanh ›** để đối chiếu |
+| Bấm **Trợ lý AI** (nút cam dưới Tìm kiếm) → **Tóm tắt tình hình hôm nay** | Vài giây sau có vài dòng: doanh thu ngày mới nhất, chấm công ngày mới nhất. Số phải **giống trang Kinh doanh và Chấm công**; bấm **Xem Kinh doanh ›** để đối chiếu |
 | Bấm nút nhỏ **Trễ, vắng** phía trên ô gõ | Hiện **tên người**; bấm tên → lịch sử chấm công |
 | Bấm nút nhỏ **Giảm nhiều** | Một câu trả lời và **thanh ngang** các chi nhánh giảm; bấm một dòng → mở chi nhánh đó ở Kinh doanh |
 | Gõ **`CN10 dạo này bán thế nào?`** | Có biểu đồ cột kỳ này cạnh kỳ trước |

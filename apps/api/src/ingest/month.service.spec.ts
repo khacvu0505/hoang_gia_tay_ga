@@ -9,20 +9,22 @@ import { longStay, MonthService, workDays } from './month.service.js';
 const FILE = readFileSync(new URL('../../test/fixtures/month-grid.xlsx', import.meta.url));
 const PUNCHES = readFileSync(new URL('../../test/fixtures/date-cells.xlsx', import.meta.url));
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
-type Old = { staffId: number; date: Date; kind: string; branchId: number; gridBranchId: number; lateAt: string | null };
+type Old = { staffId: number; date: Date; kind: string; branchId: number; gridBranchId: number; lateAt: string | null; choice?: string | null; fileKind?: string | null; fileId?: number | null };
+type PunchDay = { staffId: number; date: string; branchId: number; in: string | null; out: string | null };
 
-function make(opts: { old?: Old[]; temp?: string; four?: string; one?: string; used?: string[]; aliases?: { kind: string; code: string; staffId: number | null; branchId: number | null }[] } = {}) {
+function make(opts: { old?: Old[]; punches?: PunchDay[]; sent?: { branchId: number; date: string }[]; temp?: string; four?: string; one?: string; used?: string[]; aliases?: { kind: string; code: string; staffId: number | null; branchId: number | null }[] } = {}) {
   const calls = { files: [] as any[], raw: [] as any[], marks: [] as any[], deleted: [] as any[], names: [] as any[], staff: [] as any[], added: [] as any[], moves: [] as any[], retried: [] as string[], rebuild: [] as string[][], transaction: 0 };
   const person = (id: number, code: string, branchId: number) => ({ id, code, name: `Người ${id}`, branchId, startDate: null, endDate: null, moves: [] });
   const tx = {
     $executeRaw: async () => 1,
+    $queryRaw: async (sql: readonly string[]) => (sql.join('').includes('DISTINCT') ? (opts.sent ?? []) : (opts.punches ?? [])),
     uploadFile: { create: async ({ data }: any) => (calls.files.push(data), { id: 7 }) },
     attendanceRow: { createMany: async ({ data }: any) => void calls.raw.push(...data) },
     codeAlias: { createMany: async ({ data }: any) => void calls.names.push(...data) },
     staff: { update: async (x: any) => void calls.staff.push(x), findMany: async () => [...(opts.used ?? ['NV901']).map((code) => ({ code })), ...(opts.temp ? [{ code: opts.temp }] : [])], create: async ({ data }: any) => (calls.added.push(data), { id: 100 + calls.added.length }) },
     staffMove: { create: async ({ data }: any) => void calls.moves.push(data) },
     dayMark: {
-      findMany: async () => opts.old ?? [],
+      findMany: async () => (opts.old ?? []).map((o) => ({ fileId: 3, choice: null, fileKind: null, fileBranchId: null, fileLateAt: null, ...o })),
       deleteMany: async ({ where }: any) => void calls.deleted.push(where),
       createMany: async ({ data }: any) => void calls.marks.push(...data),
     },
@@ -74,7 +76,7 @@ describe('MonthService.save', () => {
   it('one mark per person per day, then the whole month is rebuilt', async () => {
     const { service, calls } = make();
     const res = await service.save('t10.xlsx', FILE, answers(), { userId: 5 });
-    expect(res).toEqual({ fileId: 7, month: '2026-10', people: 4, added: 0, moved: 0, leftOut: 0, work: 29.5 + 29 + 6 + 3, elsewhere: 30, off: 1, summary: { from: '2026-10-01', to: '2026-10-31' } });
+    expect(res).toEqual({ fileId: 7, month: '2026-10', people: 4, added: 0, moved: 0, leftOut: 0, work: 29.5 + 29 + 6 + 3, elsewhere: 30, off: 1, byMachine: 0, byHand: 0, summary: { from: '2026-10-01', to: '2026-10-31' } });
     expect(calls.files[0]).toMatchObject({ kind: 'month_grid', uploadedBy: 5, rowCount: 4 });
     const mark = (staffId: number, date: string) => calls.marks.find((m) => m.staffId === staffId && m.date.getTime() === d(date).getTime());
     expect(mark(1, '2026-10-05')).toMatchObject({ kind: 'off', branchId: 1, gridBranchId: 1 });
@@ -121,12 +123,57 @@ describe('MonthService.save', () => {
     const { service, calls } = make({ old });
     const e = await service.save('t10.xlsx', FILE, answers({ people: { 8: null }, branches: { ...ALL.branches, '22 MẪU': 1 } }), { userId: 5 }).catch((x) => x);
     expect(e.getStatus()).toBe(409);
-    const { reason, changes } = e.getResponse();
-    expect([reason, changes.map((c: any) => [c.staffId, c.name, c.kind, c.days.length])]).toEqual(['month_exists', [[1, 'NV901 – Người 1', 'changed', 30], [3, 'NV903 – Người 3', 'changed', 31], [2, 'NV902 – Người 2', 'added', 31]]]);
+    const { reason, exists, changes, questions } = e.getResponse();
+    expect(exists).toBe(true);
+    expect(questions).toContainEqual({ staffId: 1, name: 'NV901 – Người 1', date: '2026-10-05', why: null, machine: null, old: '1', oldAt: 'CN01', oldChoice: null, sheet: 'OFF', branchId: 1 });
+    expect([reason, changes.map((c: any) => [c.staffId, c.name, c.kind, c.days.length])]).toEqual(['month_differs', [[1, 'NV901 – Người 1', 'changed', 30], [3, 'NV903 – Người 3', 'changed', 31], [2, 'NV902 – Người 2', 'added', 31]]]);
     expect(changes[0].days.find((x: any) => x.date === '2026-10-05')).toEqual({ date: '2026-10-05', from: '1', to: 'OFF' });
     expect(calls.marks).toEqual([]);
     await service.save('t10.xlsx', FILE, answers({ replace: true }), { userId: 5 });
-    expect(calls.deleted[0]).toEqual({ OR: [{ date: { gte: d('2026-10-01'), lte: d('2026-10-31') }, gridBranchId: { in: [1, 2] } }] });
+    expect(calls.deleted[0]).toEqual({ OR: [{ date: { gte: d('2026-10-01'), lte: d('2026-10-31') }, gridBranchId: { in: [1, 2] }, OR: [{ fileId: { not: null } }, { staffId: { in: [1, 2, 4, 3] } }] }] });
+  });
+
+  it('days the punches say differently: a new month waits for a choice too, then saves it and counts by it', async () => {
+    // person 1: OFF on the 5th, but punched. The rest of the month is as in the file.
+    const punches = [{ staffId: 1, date: '2026-10-05', branchId: 2, in: '07:20', out: '17:40' }];
+    const first = make({ punches });
+    const e = await first.service.save('t10.xlsx', FILE, answers({ replace: true }), { userId: 5 }).catch((x) => x);
+    expect(e.getResponse()).toEqual({
+      message: 'Có ngày khác với máy chấm công.', reason: 'month_differs', exists: false, changes: [],
+      questions: [{ staffId: 1, name: 'NV901 – Người 1', date: '2026-10-05', why: 'off', machine: { in: '07:20', out: '17:40', branch: 'CN02' }, old: null, oldAt: null, oldChoice: null, sheet: 'OFF', branchId: 1 }],
+    });
+    expect([first.calls.files, first.calls.marks, first.calls.deleted]).toEqual([[], [], []]);
+
+    const save = async (choice: unknown) => {
+      const { service, calls } = make({ punches });
+      const res = await service.save('t10.xlsx', FILE, answers({ choices: { '1|2026-10-05': choice } }), { userId: 5 });
+      const day = calls.marks.find((m) => m.staffId === 1 && m.date.getTime() === d('2026-10-05').getTime());
+      return [day.kind, day.branchId, day.choice, day.fileKind, res.work - 67.5, res.elsewhere - 30, res.off, res.byMachine, res.byHand];
+    };
+    expect(await save('sheet')).toEqual(['off', 1, 'sheet', null, 0, 0, 1, 0, 0]);
+    expect(await save('machine')).toEqual(['off', 1, 'machine', null, 0, 1, 0, 1, 0]);
+    expect(await save({ kind: 'half', branchId: 1 })).toEqual(['half', 1, 'fixed', 'off', 0.5, 0, 0, 0, 1]);
+    await expect(save({ kind: 'half', branchId: 99 })).rejects.toThrow('Không tìm thấy chi nhánh này.');
+  });
+
+  it('a new person can be asked about too: the key is minus the Excel row', async () => {
+    const { service, calls } = make({ temp: 'TAM004', sent: [{ branchId: 1, date: '2026-10-12' }] });
+    const x = { people: {}, newPeople: { 8: { name: 'Người mới', code: null } } };
+    const e = await service.save('t10.xlsx', FILE, answers(x), { userId: 5 }).catch((err) => err);
+    const asked = e.getResponse().questions.map((q: any) => [q.staffId, q.date, q.why]);
+    expect(asked).toContainEqual([-8, '2026-10-12', 'no_punch']);
+    const choices = Object.fromEntries(asked.map(([id, date]: [number, string]) => [`${id}|${date}`, 'machine']));
+    const res = await service.save('t10.xlsx', FILE, answers({ ...x, choices }), { userId: 5 });
+    expect(res.byMachine).toBe(asked.length);
+    expect(calls.marks.filter((m) => m.staffId === 101 && m.choice === 'machine')).toHaveLength(1);
+    expect(res.work).toBe(67.5 - asked.length); // no punch, "Theo máy": not a working day
+  });
+
+  it('days only typed in the app, of somebody who is not in the file, are not shown as lost', async () => {
+    const typed = { staffId: 50, date: d('2026-10-02'), kind: 'half', branchId: 1, gridBranchId: 1, lateAt: null, choice: 'fixed' };
+    await make({ old: [{ ...typed, fileId: null }] }).service.save('t10.xlsx', FILE, answers(), { userId: 5 }); // no 409
+    const e = await make({ old: [{ ...typed, fileId: 3 }] }).service.save('t10.xlsx', FILE, answers(), { userId: 5 }).catch((x) => x);
+    expect(e.getResponse().changes.filter((c: any) => c.kind === 'removed').map((c: any) => c.staffId)).toEqual([50]);
   });
 
   // Person 3 (own branch 9) helped at branch 3 all month but three days; the grid of branch 9, sent earlier, is still there.
@@ -222,6 +269,6 @@ it('longStay: only until the end of the row and for two weeks or more', () => {
 });
 
 it('parseAnswers refuses what it does not know', () => {
-  for (const x of ['[]', '{', '{"month":"2026-13"}', '{"people":{"8":"x"}}', '{"starts":[0]}', '{"newPeople":{"8":{"name":""}}}', '{"newPeople":{"8":{"name":"A","code":"N 1"}}}', '{"moves":["a"]}', '{"branches":{"a":-1}}']) expect(() => parseAnswers(x)).toThrow();
+  for (const x of ['[]', '{', '{"month":"2026-13"}', '{"people":{"8":"x"}}', '{"starts":[0]}', '{"newPeople":{"8":{"name":""}}}', '{"newPeople":{"8":{"name":"A","code":"N 1"}}}', '{"moves":["a"]}', '{"choices":[]}', '{"choices":{"x":"sheet"}}', '{"choices":{"1|2026-10-05":"no"}}', '{"choices":{"1|2026-10-05":{"kind":"left","branchId":1}}}', '{"choices":{"1|2026-10-05":{"kind":"off"}}}', '{"branches":{"a":-1}}']) expect(() => parseAnswers(x)).toThrow();
   expect(parseAnswers(undefined)).toMatchObject({ replace: false });
 });

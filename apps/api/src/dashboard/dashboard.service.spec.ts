@@ -68,12 +68,22 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
       CROSS JOIN (SELECT NULL::timestamptz AS last_out, 0 AS late_min, 0 AS early_min, false AS missing_out) r)`;
     // 18: the branch sent nothing · 19: it did, the person did not come · 20: only this person has a punch, made at another branch
     const branch = Prisma.sql`(SELECT * FROM (VALUES (1, '2026-12-18'::date, 'missing'), (1, '2026-12-19', 'received'), (1, '2026-12-20', 'missing')) x(branch_id, date, source_status))`;
-    const mark = Prisma.sql`(SELECT 7 AS staff_id, '2026-12-20'::date AS date, 'off' AS kind, 1 AS branch_id)`;
+    const mark = Prisma.sql`(SELECT 7 AS staff_id, '2026-12-20'::date AS date, 'off' AS kind, 1 AS branch_id, NULL::text AS choice)`;
     const punch = Prisma.sql`(SELECT 7 AS staff_id, 10 AS branch_id, '2026-12-20 07:45+07'::timestamptz AS punch_at)`;
     const name = Prisma.sql`(SELECT * FROM (VALUES (1, 'CN01'), (10, 'CN10')) x(id, code))`;
     const rows = await prisma!.$queryRaw<StaffDayRow[]>(staffDaysSql(7, '2026-12-01', '2026-12-31', { attendance, branch, mark, punch, name }));
     expect(rows.map((r) => r.at)).toEqual(['CN10', null, null]);
     expect(rows.map((r) => [r.date, r.status, r.mark, r.firstIn])).toEqual([['2026-12-20', 'late', 'off', '07:45'], ['2026-12-19', 'absent', null, null], ['2026-12-18', 'no_data', null, null]]);
+    expect(rows.map((r) => [r.home, r.edited, r.canBeAbsent])).toEqual([['CN01', false, false], ['CN01', false, true], ['CN01', false, false]]); // 20: punched · 18: nobody knows
+    // somebody chose: the sheet says the own branch, so the punch at CN10 is no help there; the punches → the sheet says nothing
+    const chosen = async (kind: string, choice: string) => {
+      const m = Prisma.sql`(SELECT 7 AS staff_id, '2026-12-20'::date AS date, ${kind}::text AS kind, 1 AS branch_id, ${choice}::text AS choice)`;
+      const [r] = await prisma!.$queryRaw<StaffDayRow[]>(staffDaysSql(7, '2026-12-20', '2026-12-20', { attendance, branch, mark: m, punch, name }));
+      return [r.at, r.mark];
+    };
+    expect(await chosen('full', 'sheet')).toEqual([null, 'full']);
+    expect(await chosen('full', 'fixed')).toEqual([null, 'full']);
+    expect(await chosen('off', 'machine')).toEqual(['CN10', null]);
   });
   it('every day: totals = sum of branches = people list', async () => {
     const days = await dash().days(meta!.firstDate, meta!.lastDate);
@@ -131,6 +141,14 @@ describe.skipIf(!prisma || !meta)('DashboardService on the local summary (read-o
         expect(hist.days.filter((d) => d.status === 'late').length).toBe(t.lateDays);
       }
     }
+  });
+
+  it('search finds "Võ Hữu Châu" however it is typed, also with loose accents (some keyboards)', async () => {
+    const staff = ['Võ Hữu Châu', 'Đặng Thị Phượng'].map((name, i) => ({ id: i + 1, code: `NV0${i}`, name, branch: { code: 'CN01' }, moves: [] }));
+    const fake = new DashboardService({ staff: { findMany: async () => staff }, branch: { findMany: async () => [] } } as unknown as PrismaService);
+    const names = async (q: string) => (await fake.search(q)).staff.map((s) => s.name);
+    for (const q of ['Châu', 'châu', 'chau', 'CHAU', 'Chau', 'CHÂU', ' chau ', 'Châu'.normalize('NFD'), 'vo huu chau']) expect(await names(q), q).toEqual(['Võ Hữu Châu']);
+    for (const q of ['dang', 'ĐẶNG', 'phuong']) expect(await names(q), q).toEqual(['Đặng Thị Phượng']);
   });
 
   it('search ignores accents; staff history has one row per work day', async () => {

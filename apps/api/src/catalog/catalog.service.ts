@@ -60,7 +60,7 @@ export class CatalogService {
              COALESCE((SELECT json_agg(json_build_object('id', a.id, 'code', a.code) ORDER BY a.code) FROM core.code_alias a WHERE a.branch_id = b.id), '[]') AS aliases,
              NOT (EXISTS (SELECT 1 FROM core.staff s WHERE s.branch_id = b.id)
                OR EXISTS (SELECT 1 FROM core.punch p WHERE p.branch_id = b.id)
-               OR EXISTS (SELECT 1 FROM core.day_mark k WHERE b.id IN (k.branch_id, k.grid_branch_id))
+               OR EXISTS (SELECT 1 FROM core.day_mark k WHERE b.id IN (k.branch_id, k.grid_branch_id, k.file_branch_id))
                OR EXISTS (SELECT 1 FROM core.rule r WHERE r.branch_id = b.id)
                OR EXISTS (SELECT 1 FROM core.branch_closure c WHERE c.branch_id = b.id)
                OR EXISTS (SELECT 1 FROM core.staff_move m WHERE m.from_branch_id = b.id)

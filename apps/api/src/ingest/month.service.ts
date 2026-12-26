@@ -6,13 +6,17 @@ import { asDate, BEGINNING, code as checkCode, TEMP_CODE, ymd } from '../catalog
 import { LOCK as CATALOG_LOCK } from '../catalog/catalog.service.js';
 import { ErrorsService } from '../errors/errors.service.js';
 import { lockFor } from '../prisma/lock.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TZ } from '../summary/daily.sql.js';
 import { localDate, SummaryService } from '../summary/summary.service.js';
 import type { Sender } from './ingest.service.js';
 import { loadLookup } from './lookup.js';
 import type { MonthAnswers } from './month.answers.js';
 import { type Cell, daysIn, fits, type Grid, type GridRow, markKey, readGrids } from './month-grid.js';
-import { monthChanges, sameFact } from './month.diff.js';
+import { branchDayKey, dayKey, type MachineWhy, type PunchDay } from './machine.diff.js';
+import { agrees, counted, type Question, settle } from './month.choices.js';
+import { factText, monthChanges, sameFact } from './month.diff.js';
 import { UploadFormatError } from './parse.js';
 
 export type PreviewRow = {
@@ -42,6 +46,25 @@ export type MonthPreview = {
   /** Every branch or mark text in the file: how often it is a mark, and the branch it is known as. */
   texts: { text: string; cells: number; branchId: number | null }[];
 };
+/** A day somebody has to choose, as shown: texts as in the grid ("1", "0,5", "OFF", "07:35", a branch code). */
+export type MonthQuestion = {
+  staffId: number;
+  name: string;
+  date: string;
+  why: MachineWhy | null;
+  /** The punches of that day; branch = its code. */
+  machine: { in: string | null; out: string | null; branch: string } | null;
+  /** What is saved, when this file changes it. */
+  old: string | null;
+  /** The branch the saved day is at; "0,5" alone does not say it. */
+  oldAt: string | null;
+  /** Was the saved day chosen or typed in the app before? */
+  oldChoice: 'sheet' | 'machine' | 'fixed' | null;
+  /** null = the cell is empty now. */
+  sheet: string | null;
+  /** The branch of the row: where a typed day starts from. */
+  branchId: number;
+};
 export type MonthResult = {
   fileId: number;
   month: string;
@@ -54,6 +77,9 @@ export type MonthResult = {
   work: number;
   elsewhere: number;
   off: number;
+  /** Days somebody decided differently from the sheet: by the punches, or typed / kept in the app. */
+  byMachine: number;
+  byHand: number;
   summary: { from: string; to: string } | { error: string };
 };
 
@@ -97,6 +123,18 @@ export function workDays(cells: Cell[], month: string, p: Pick<Person, 'startDat
     startDate: there[0].day > 1 && (was === null || was < first) && (until === null || until >= first) ? first : null,
     // A move after that day would be left hanging: that is for Chi nhánh, nhân sự.
     endDate: last && (until === null || until > last) && !p.moves.some((m) => ymd(m.date) > last) ? last : null,
+  };
+}
+
+function question(q: Question, name: string, codeOf: (branchId: number) => string): MonthQuestion {
+  const branchId = (q.sheet ?? q.old)!.gridBranchId;
+  return {
+    staffId: q.staffId, name, date: q.date, why: q.why, branchId,
+    machine: q.punches && { in: q.punches.in, out: q.punches.out, branch: codeOf(q.punches.branchId) },
+    old: q.old && factText(q.old, branchId, codeOf),
+    oldAt: q.old && codeOf(q.old.branchId),
+    oldChoice: q.old?.choice ?? null,
+    sheet: q.sheet && factText(q.sheet, branchId, codeOf),
   };
 }
 
@@ -153,7 +191,8 @@ export class MonthService {
   /**
    * Saves the marks of one month, in one transaction, then rebuilds the summary. Everything must be answered: a row or a mark
    * nobody explained is a 400, never a guess. The month of the same branches is replaced as a whole: 409 with what would change
-   * until `replace` is sent. Someone who helped here is also in the grid of their own branch: those other days are not touched.
+   * until `replace` is sent. A day the punches say differently needs a choice: 409 with those days until each has one, also for a new month.
+   * Someone who helped here is also in the grid of their own branch: those other days are not touched.
    */
   async save(filename: string, bytes: Buffer, a: MonthAnswers, by: Sender): Promise<MonthResult> {
     const grids = await this.read(bytes);
@@ -222,23 +261,33 @@ export class MonthService {
     const staffIds = [...new Set(taken.map((t) => t.p.id))];
     const inMonth = { gte: asDate(from), lte: asDate(to) };
 
-    const { fileId, datesFrom, codes, added, moved } = await this.prisma.$transaction(
+    for (const c of a.choices.values()) if (typeof c === 'object' && !known.branchCode.has(c.branchId)) throw new BadRequestException('Không tìm thấy chi nhánh này.');
+
+    const codeOf = (id: number) => known.branchCode.get(id) ?? '';
+    const { fileId, datesFrom, codes, added, moved, final } = await this.prisma.$transaction(
       async (tx) => {
         await lockFor(tx, CATALOG_LOCK);
         await lockFor(tx, 'core.day_mark');
-        const here = await tx.dayMark.findMany({ where: { date: inMonth, OR: [{ gridBranchId: { in: gridBranches } }, { staffId: { in: staffIds } }] }, select: { staffId: true, date: true, kind: true, branchId: true, gridBranchId: true, lateAt: true } });
-        const markOf = (o: { staffId: number; date: Date }) => marks.get(`${o.staffId}|${ymd(o.date)}`);
-        const elsewhere = here.filter((o) => !gridBranches.includes(o.gridBranchId) && markOf(o)); // days this person has in the grid of another branch
-        const agreed = new Set(elsewhere.filter((o) => sameFact(o, markOf(o)!)).map((o) => `${o.staffId}|${ymd(o.date)}`));
-        const against = elsewhere.filter((o) => !sameFact(o, markOf(o)!));
-        const old = [...here.filter((o) => gridBranches.includes(o.gridBranchId)), ...against];
-        const news = list.filter((m) => !agreed.has(`${m.staffId}|${m.date}`));
-        if (old.length && !a.replace) {
+        const here = await tx.dayMark.findMany({ where: { date: inMonth, OR: [{ gridBranchId: { in: gridBranches } }, { staffId: { in: staffIds } }] }, select: { staffId: true, date: true, kind: true, branchId: true, gridBranchId: true, lateAt: true, choice: true, fileKind: true, fileBranchId: true, fileLateAt: true, fileId: true } });
+        // Days that were only typed in the app, of people who are not in this file, are not for this file to delete.
+        const saved = here.filter((o) => o.fileId !== null || staffIds.includes(o.staffId)).map((o) => ({ ...o, date: ymd(o.date) }));
+        const markOf = (o: { staffId: number; date: string }) => marks.get(dayKey(o.staffId, o.date));
+        const elsewhere = saved.filter((o) => !gridBranches.includes(o.gridBranchId) && markOf(o)); // days this person has in the grid of another branch
+        const agreed = new Map(elsewhere.filter((o) => agrees(o, markOf(o)!)).map((o) => [dayKey(o.staffId, o.date), o]));
+        const against = elsewhere.filter((o) => !agrees(o, markOf(o)!));
+        const old = [...saved.filter((o) => gridBranches.includes(o.gridBranchId)), ...against];
+        const news = list.filter((m) => !agreed.has(dayKey(m.staffId, m.date)));
+        const { punches, sent } = await this.punches(tx, from, to, staffIds);
+        const s = settle({ old, sheet: news, punches, sent, today, inFile: new Set(staffIds), choices: a.choices });
+        if (s.open || (old.length && !a.replace)) {
           const names = new Map([...known.people.values(), ...taken.map((t) => t.p)].map((p) => [p.id, p.code ? `${p.code} – ${p.name}` : p.name]));
           throw new ConflictException({
-            message: 'Tháng này đã có bảng công.',
-            reason: 'month_exists',
-            changes: monthChanges(old.map((o) => ({ ...o, date: ymd(o.date) })), news, (id) => names.get(id) ?? '', (id) => known.branchCode.get(id) ?? ''),
+            message: old.length ? 'Tháng này đã có bảng công.' : 'Có ngày khác với máy chấm công.',
+            reason: 'month_differs',
+            /** The month is there already: a yes is needed too. */
+            exists: old.length > 0,
+            changes: old.length ? monthChanges(s.before, s.after, (id) => names.get(id) ?? '', codeOf) : [],
+            questions: s.ask.map((q) => question(q, names.get(q.staffId) ?? '', codeOf)).sort((x, y) => staffIds.indexOf(x.staffId) - staffIds.indexOf(y.staffId) || x.date.localeCompare(y.date)),
           });
         }
         const file = await tx.uploadFile.create({
@@ -300,9 +349,16 @@ export class MonthService {
           await tx.staff.update({ where: { id: p.id }, data: { ...(startDate && { startDate: asDate(startDate) }), ...(endDate && { endDate: asDate(endDate) }) } });
           starts.push(startDate ? (p.startDate ? ymd(p.startDate) : BEGINNING) : from);
         }
-        await tx.dayMark.deleteMany({ where: { OR: [{ date: inMonth, gridBranchId: { in: gridBranches } }, ...against.map((o) => ({ staffId: o.staffId, date: o.date }))] } });
-        await tx.dayMark.createMany({ data: news.map((m) => ({ ...m, staffId: idOf(m.staffId), date: asDate(m.date), fileId: file.id })) });
-        return { fileId: file.id, datesFrom: starts.sort()[0], codes, added: added.length, moved };
+        await tx.dayMark.deleteMany({ where: { OR: [{ date: inMonth, gridBranchId: { in: gridBranches }, OR: [{ fileId: { not: null } }, { staffId: { in: staffIds } }] }, ...against.map((o) => ({ staffId: o.staffId, date: asDate(o.date) }))] } });
+        await tx.dayMark.createMany({ data: s.rows.map((m) => ({ ...m, kind: m.kind as Mark['kind'], fileKind: m.fileKind as Mark['kind'] | null, staffId: idOf(m.staffId), date: asDate(m.date), fileId: file.id })) });
+        const punchOf = new Map(punches.map((p) => [dayKey(p.staffId, p.date), p]));
+        const days = [...s.rows, ...agreed.values()];
+        const final = {
+          counted: days.flatMap((r) => { const c = counted(r, punchOf.get(dayKey(r.staffId, r.date))); return c ? [{ ...c, gridBranchId: r.gridBranchId }] : []; }),
+          byMachine: s.rows.filter((r) => r.choice === 'machine').length,
+          byHand: s.rows.filter((r) => r.choice === 'fixed').length,
+        };
+        return { fileId: file.id, datesFrom: starts.sort()[0], codes, added: added.length, moved, final };
       },
       { timeout: 60_000 },
     );
@@ -316,14 +372,30 @@ export class MonthService {
     } catch (e) {
       summary = { error: (e as Error).message };
     }
-    const own = list.filter((m) => m.kind !== 'off' && m.branchId === m.gridBranchId);
+    const own = final.counted.filter((m) => m.kind !== 'off' && m.branchId === m.gridBranchId);
     return {
       fileId, month, people: staffIds.length, added, moved, leftOut: leftOut.size,
       work: own.reduce((n, m) => n + (m.kind === 'half' ? 0.5 : 1), 0),
-      elsewhere: list.filter((m) => m.kind !== 'off' && m.branchId !== m.gridBranchId).length,
-      off: list.filter((m) => m.kind === 'off').length,
+      elsewhere: final.counted.filter((m) => m.kind !== 'off' && m.branchId !== m.gridBranchId).length,
+      off: final.counted.filter((m) => m.kind === 'off').length,
+      byMachine: final.byMachine,
+      byHand: final.byHand,
       summary,
     };
+  }
+
+  /** The punches of these people by day, and which branches have any punch on which day. */
+  private async punches(tx: Prisma.TransactionClient, from: string, to: string, staffIds: number[]): Promise<{ punches: PunchDay[]; sent: Set<string> }> {
+    const within = Prisma.sql`punch_at >= (${from}::date::timestamp AT TIME ZONE ${TZ}) AND punch_at < ((${to}::date + 1)::timestamp AT TIME ZONE ${TZ})`;
+    const day = Prisma.sql`to_char(punch_at AT TIME ZONE ${TZ}, 'YYYY-MM-DD')`;
+    const punches = await tx.$queryRaw<PunchDay[]>`
+      SELECT staff_id AS "staffId", date, (array_agg(branch_id ORDER BY punch_at))[1] AS "branchId",
+             to_char(min(punch_at) FILTER (WHERE type = 'in') AT TIME ZONE ${TZ}, 'HH24:MI') AS "in",
+             to_char(max(punch_at) FILTER (WHERE type = 'out') AT TIME ZONE ${TZ}, 'HH24:MI') AS "out"
+      FROM (SELECT staff_id, branch_id, punch_at, type::text AS type, ${day} AS date FROM core.punch WHERE staff_id = ANY(${staffIds}::int[]) AND ${within}) p
+      GROUP BY staff_id, date`;
+    const sent = await tx.$queryRaw<{ branchId: number; date: string }[]>`SELECT DISTINCT branch_id AS "branchId", ${day} AS date FROM core.punch WHERE ${within}`;
+    return { punches, sent: new Set(sent.map((x) => branchDayKey(x.branchId, x.date))) };
   }
 
   private async read(bytes: Buffer): Promise<Grid[]> {

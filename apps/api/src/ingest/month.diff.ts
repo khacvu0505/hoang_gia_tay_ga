@@ -14,6 +14,9 @@ export type MonthChange = {
 /** Two grids that say the same about a day: at work at the same branch in the same way, or both a day off. */
 export const sameFact = (x: Omit<Fact, 'gridBranchId'>, y: Omit<Fact, 'gridBranchId'>) => x.kind === y.kind && (x.kind === 'off' || (x.branchId === y.branchId && x.lateAt === y.lateAt));
 
+/** `base`: the branch of the row, where "1" means at work there. */
+export const factText = (f: Fact, base: number, codeOf: (branchId: number) => string) => (f.kind === 'off' ? 'OFF' : f.kind === 'half' ? '0,5' : f.branchId !== base ? codeOf(f.branchId) : (f.lateAt ?? '1'));
+
 /** `before`: the saved days that would be replaced. `after`: the days that would be saved. */
 export function monthChanges(before: DayFact[], after: DayFact[], nameOf: (staffId: number) => string, codeOf: (branchId: number) => string): MonthChange[] {
   const byPerson = (list: DayFact[]) => {
@@ -27,8 +30,8 @@ export function monthChanges(before: DayFact[], after: DayFact[], nameOf: (staff
     const days = [...new Set([...(o?.keys() ?? []), ...(n?.keys() ?? [])])].sort().flatMap((date) => {
       const [from, to] = [o?.get(date), n?.get(date)];
       if (from && to && sameFact(from, to)) return [];
-      const base = (to ?? from)!.gridBranchId; // "1" means: at the branch of the row
-      const text = (f: Fact | undefined) => (!f ? null : f.kind === 'off' ? 'OFF' : f.kind === 'half' ? '0,5' : f.branchId !== base ? codeOf(f.branchId) : (f.lateAt ?? '1'));
+      const base = (to ?? from)!.gridBranchId;
+      const text = (f: Fact | undefined) => (f ? factText(f, base, codeOf) : null);
       return [{ date, from: text(from), to: text(to) }];
     });
     return days.length ? [{ staffId, name: nameOf(staffId), kind: !o ? ('added' as const) : !n ? ('removed' as const) : ('changed' as const), days }] : [];

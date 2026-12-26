@@ -65,9 +65,12 @@ export function Sidebar({ page, role, counts, folded, canFold, foldKey, onFold, 
           <span>Tìm kiếm</span>
         </button>
         {onAsk && (
-          <button type="button" className="hg-b hg-it" onClick={onAsk} aria-label="Trợ lý AI" title={folded ? 'Trợ lý AI' : undefined}>
+          <button type="button" className="hg-b hg-it hg-ask-it" onClick={onAsk} aria-label="Trợ lý AI" title={folded ? 'Trợ lý AI' : undefined}>
             <IcAsk />
-            <span>Trợ lý AI</span>
+            <span>
+              <b>Trợ lý AI</b>
+              <small>Hỏi doanh thu, chấm công</small>
+            </span>
           </button>
         )}
         <h3>Xem</h3>

@@ -2,8 +2,11 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseIntPi
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
+import { fileName } from '../file-name.js';
+import { Drive } from '../photos/drive.js';
 import type { UploadKind } from '../generated/prisma/client.js';
 import { IngestService, UPLOAD_KINDS } from './ingest.service.js';
+import { readLink } from './link.js';
 import { parseAnswers, parseMonth } from './month.answers.js';
 import { MonthService } from './month.service.js';
 import { DEFAULT_MAPPING, FIELDS, type Mapping } from './parse.js';
@@ -18,12 +21,26 @@ export class IngestController {
   constructor(
     private readonly ingest: IngestService,
     private readonly month: MonthService,
+    private readonly drive: Drive,
   ) {}
 
   /** Uploaded files, newest first, with punch and error counts. `?kind=attendance` keeps one kind. */
   @Get()
   list(@Query('kind') kind?: string) {
     return this.ingest.list(parseKind(kind));
+  }
+
+  /** Can a Google link be pasted here? `account` is the email to share the sheet with; null = no usable key. */
+  @Get('from-link')
+  async linkAccount() {
+    return { account: await this.drive.account().catch(() => null) };
+  }
+
+  /** Body { link }: a Google Sheets or Drive link. Gives the file back and saves nothing; the web goes on as if it was chosen. */
+  @Post('from-link')
+  @HttpCode(200)
+  fromLink(@Body() body: unknown) {
+    return readLink(this.drive, body, MAX_BYTES);
   }
 
   /** One file: counts, days and branches covered. */
@@ -56,12 +73,12 @@ export class IngestController {
     return (await this.month.preview(file.buffer, sheet || undefined, parseMonth(month))) ?? { kind: 'punches' as const, ...(await this.ingest.preview(file.buffer)) };
   }
 
-  /** multipart/form-data: `file` and `answers` (JSON, see month.answers.ts). 409 `month_exists` → ask, then send again with `replace`. */
+  /** multipart/form-data: `file` and `answers` (JSON, see month.answers.ts). 409 `month_differs` → show the days, then send again with `choices`, and `replace` when the month is there. */
   @Post('month')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
   saveMonth(@CurrentUser() user: Me, @UploadedFile() file: Express.Multer.File | undefined, @Body('answers') answers?: string) {
     if (!file) throw new BadRequestException(NO_FILE);
-    return this.month.save(file.originalname, file.buffer, parseAnswers(answers), { userId: user.id });
+    return this.month.save(fileName(file), file.buffer, parseAnswers(answers), { userId: user.id });
   }
 
   /**
@@ -72,7 +89,7 @@ export class IngestController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
   upload(@CurrentUser() user: Me, @UploadedFile() file: Express.Multer.File | undefined, @Body('mapping') mappingText?: string) {
     if (!file) throw new BadRequestException(NO_FILE);
-    return this.ingest.upload(file.originalname, file.buffer, parseMapping(mappingText), { userId: user.id });
+    return this.ingest.upload(fileName(file), file.buffer, parseMapping(mappingText), { userId: user.id });
   }
 }
 

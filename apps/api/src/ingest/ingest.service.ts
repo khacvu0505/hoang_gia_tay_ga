@@ -305,10 +305,23 @@ export class IngestService {
       this.prisma.$queryRaw<{ total: number; work: number; elsewhere: number; off: number; staff: number; from: string | null; to: string | null }[]>`
         SELECT count(*)::int AS total, count(DISTINCT staff_id)::int AS staff,
                COALESCE(sum(CASE kind WHEN 'full' THEN 1 WHEN 'half' THEN 0.5 ELSE 0 END) FILTER (WHERE branch_id = grid_branch_id), 0)::float8 AS work,
-               count(*) FILTER (WHERE kind <> 'off' AND branch_id <> grid_branch_id)::int AS elsewhere,
+               count(*) FILTER (WHERE kind IN ('full', 'half') AND branch_id <> grid_branch_id)::int AS elsewhere,
                count(*) FILTER (WHERE kind = 'off')::int AS off,
                to_char(min(date), 'YYYY-MM-DD') AS "from", to_char(max(date), 'YYYY-MM-DD') AS "to"
-        FROM core.day_mark WHERE file_id = ${file.id}`,
+        FROM (
+          -- "Theo máy": the punches say it, as in counted() of month.choices.ts; without a punch it is no working day
+          SELECT k.staff_id, k.date, k.grid_branch_id,
+                 CASE WHEN k.choice IS DISTINCT FROM 'machine' THEN k.kind::text WHEN p.branch_id IS NOT NULL THEN 'full' END AS kind,
+                 CASE WHEN k.choice IS DISTINCT FROM 'machine' THEN k.branch_id ELSE p.branch_id END AS branch_id
+          FROM core.day_mark k
+          LEFT JOIN LATERAL (
+            SELECT x.branch_id FROM core.punch x
+            WHERE k.choice = 'machine' AND x.staff_id = k.staff_id
+              AND x.punch_at >= (k.date::timestamp AT TIME ZONE ${TZ}) AND x.punch_at < ((k.date + 1)::timestamp AT TIME ZONE ${TZ})
+            ORDER BY x.punch_at LIMIT 1
+          ) p ON true
+          WHERE k.file_id = ${file.id}
+        ) d`,
       this.prisma.$queryRaw<FileDetail['branches']>`
         SELECT b.code, b.name, 0 AS punches
         FROM core.branch b WHERE EXISTS (SELECT 1 FROM core.day_mark m WHERE m.file_id = ${file.id} AND m.grid_branch_id = b.id)

@@ -191,9 +191,9 @@ it('the routes open to others than the owner are exactly these', () => {
     // the daily work
     'GET /auth/me', 'GET /branches', 'GET /catalog/branches', 'GET /catalog/staff', 'GET /closures', 'GET /dashboard/branches', 'GET /dashboard/days',
     'GET /dashboard/meta', 'GET /dashboard/month', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/health', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /ledger/uploads', 'GET /search',
-    'GET /sources/attendance/days', 'GET /staff/:id/days', 'GET /uploads', 'GET /uploads/:id', 'GET /uploads/:id/rows', 'PATCH /errors/:id', 'POST /auth/password',
+    'GET /sources/attendance/days', 'GET /staff/:id/days', 'PUT /staff/:id/days/:date', 'DELETE /staff/:id/days/:date', 'GET /uploads', 'GET /uploads/:id', 'GET /uploads/:id/rows', 'GET /uploads/from-link', 'PATCH /errors/:id', 'POST /auth/password',
     'POST /catalog/aliases', 'POST /catalog/staff', 'POST /errors/:id/fix', 'POST /errors/ignore', 'POST /errors/words', 'POST /ledger/bills/:id/remove', 'POST /ledger/bills/:id/reopen', 'POST /ledger/lines/:id/confirm', 'POST /ledger/lines/:id/remove', 'POST /ledger/lines/:id/reopen',
-    'POST /ledger/lines/confirm', 'POST /ledger/lines/remove', 'POST /ledger/pages/:id/lines', 'POST /ledger/pages/:id/untype', 'POST /ledger/photos/:id/type', 'POST /ledger/uploads', 'POST /ledger/uploads/read', 'POST /log/browser', 'POST /uploads', 'POST /uploads/month', 'POST /uploads/preview', 'PUT /ledger/bills/:id', 'PUT /ledger/pages/:id/date',
+    'POST /ledger/lines/confirm', 'POST /ledger/lines/remove', 'POST /ledger/pages/:id/lines', 'POST /ledger/pages/:id/untype', 'POST /ledger/photos/:id/type', 'POST /ledger/uploads', 'POST /ledger/uploads/read', 'POST /log/browser', 'POST /uploads', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /uploads/preview', 'PUT /ledger/bills/:id', 'PUT /ledger/pages/:id/date',
   ].sort());
 });
 

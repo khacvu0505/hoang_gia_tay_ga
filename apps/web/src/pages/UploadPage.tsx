@@ -11,6 +11,7 @@ import { showTime, showType } from '../plainText';
 import { dailyTask, loadDays, type ReceivedDay } from '../sources/sources';
 import { todoChanged } from '../todo';
 import { previewMonth, type MonthPreview, type MonthResult } from '../upload/month';
+import { PasteLink } from '../upload/PasteLink';
 import { WaitingRows } from '../upload/WaitingRows';
 
 const FileDetailDrawer = lazy(() => import('../upload/FileDetailDrawer').then((m) => ({ default: m.FileDetailDrawer })));
@@ -203,22 +204,25 @@ export function UploadPage() {
         )}
 
         {step === 0 && (
-          <Upload.Dragger
-            accept=".xlsx,.csv,text/csv"
-            disabled={reading}
-            maxCount={1}
-            showUploadList={false}
-            beforeUpload={(f) => {
-              void pick(f);
-              return false; // keep the file here; it is sent on "Nhập vào hệ thống"
-            }}
-          >
-            <p className="ant-upload-drag-icon">
-              <CloudUploadOutlined />
-            </p>
-            <p className="ant-upload-text">{reading ? 'Đang đọc file…' : 'Bấm vào đây để chọn file chấm công'}</p>
-            <p className="ant-upload-hint">hoặc kéo file thả vào. File Excel (.xlsx) hoặc CSV lấy từ máy chấm công, hoặc bảng công tháng.</p>
-          </Upload.Dragger>
+          <>
+            <Upload.Dragger
+              accept=".xlsx,.csv,text/csv"
+              disabled={reading}
+              maxCount={1}
+              showUploadList={false}
+              beforeUpload={(f) => {
+                void pick(f);
+                return false; // keep the file here; it is sent on "Nhập vào hệ thống"
+              }}
+            >
+              <p className="ant-upload-drag-icon">
+                <CloudUploadOutlined />
+              </p>
+              <p className="ant-upload-text">{reading ? 'Đang đọc file…' : 'Bấm vào đây để chọn file chấm công'}</p>
+              <p className="ant-upload-hint">hoặc kéo file thả vào. File Excel (.xlsx) hoặc CSV lấy từ máy chấm công, hoặc bảng công tháng.</p>
+            </Upload.Dragger>
+            <PasteLink disabled={reading} onFile={(f) => void pick(f)} />
+          </>
         )}
 
         {step === 1 && preview && file && (
