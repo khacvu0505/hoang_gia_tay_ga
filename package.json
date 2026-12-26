@@ -9,7 +9,8 @@
     "lint": "pnpm -r lint",
     "demo:reset": "scripts/demo-reset.sh",
     "cloud:reset": "scripts/cloud-reset.sh",
-    "cloud:copy": "scripts/cloud-copy.sh"
+    "cloud:copy": "scripts/cloud-copy.sh",
+    "cloud:sync": "scripts/cloud-sync.sh"
   },
   "engines": {
     "node": ">=24"
