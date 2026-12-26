@@ -1,6 +1,6 @@
 # Sửa chấm công: change one day of one person
 
-Status: **approved 26/12 ("cứ làm flow đơn giản nhất có thể"), built the same day, not committed. Not yet tried by the user in `hoanggia_test`.**
+Status: **approved 26/12 ("cứ làm flow đơn giản nhất có thể"), built the same day, committed (`d5cb9fe`). A real save by the user in `hoanggia_test` 26/12: only that day changed. Bỏ sửa not tried by the user yet.**
 Builds on `2026-12-26-sheet-against-machine.md` (a typed day = `core.day_mark` with `choice = fixed`). Takes over the single-day part of `2026-12-25-fill-attendance-by-hand.md` (on hold); typing a whole branch-day stays there.
 
 ## Why
@@ -26,7 +26,7 @@ Made simpler than first planned (user, 26/12): the branch is only a small link, 
 - After Lưu the list and the page behind it show the new numbers.
 - Owner and Kế toán. Every change is in Nhật ký hệ thống with who, the day, before and after.
 
-## Search box on Chấm công (user, 26/12, after seeing drawings; built the same day, not committed)
+## Search box on Chấm công (user, 26/12, after seeing drawings; built the same day, committed (`d5cb9fe`))
 
 - "Tìm nhân viên để xem, sửa công", under the filters, in both Ngày and Tháng: type a name or a code → press the person → their days, with Sửa. `apps/web/src/search/StaffSearch.tsx`, uses the search that was there (`GET /search`, now up to 50 people; the menu search still shows 10).
 - Accents and capitals do not matter: Châu, chau, CHAU, Chau find the same people (tested).

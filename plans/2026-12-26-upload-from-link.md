@@ -1,6 +1,6 @@
 # Nhập chấm công: paste a Google Sheets link
 
-Status: **approved and built 26/12, not committed.** Read for real: a public sample sheet of Google (3.6 seconds) and one that is not shared. The client's own sheet, by the user: right total (12 people, 261,5 công, 15 OFF).
+Status: **approved and built 26/12, committed (`d5cb9fe`).** Read for real: a public sample sheet of Google (3.6 seconds) and one that is not shared. The client's own sheet, by the user: right total (12 people, 261,5 công, 15 OFF).
 
 ## Why
 
