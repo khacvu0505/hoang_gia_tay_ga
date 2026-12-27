@@ -20,6 +20,7 @@ import { useAssistantOn } from './assistant/assistant';
 import { ACCOUNTANT_PAGES, mayOpen, useMe } from './auth/auth';
 import { CrashGuard } from './log/CrashGuard';
 import { MENU_COLUMN, useMedia } from './look/screen';
+import { watchTables } from './look/leave';
 import { AttendanceFrame, BranchFrame, OverviewFrame, PageFrame, SalesFrame } from './look/Waiting';
 import { IcAsk, IcMenu, IcSearch } from './shell/icons';
 import { Sidebar, TabBar } from './shell/Sidebar';
@@ -31,7 +32,7 @@ import { useLedgerCount, useTodoCount } from './todo';
 // Loaded the first time they are opened, so they stay out of the first download.
 const SearchPalette = lazy(() => import('./search/SearchPalette').then((m) => ({ default: m.SearchPalette })));
 const AssistantDrawer = lazy(() => import('./assistant/AssistantDrawer').then((m) => ({ default: m.AssistantDrawer })));
-const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
+const StaffHistoryWindow = lazy(() => import('./search/StaffHistoryWindow').then((m) => ({ default: m.StaffHistoryWindow })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
 const PAGE_KEYS = ['overview', 'attendance', 'payroll', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications', 'log'] as const;
@@ -115,6 +116,7 @@ export function App() {
     setStaffId(id);
     setStaffMonth(month);
   }, []);
+  useEffect(watchTables, []);
   const canAsk = useAssistantOn(me.role === 'owner');
   const [askOpen, setAskOpen] = useState(false);
   const [askUsed, setAskUsed] = useState(false);
@@ -253,7 +255,7 @@ export function App() {
           {searchUsed && <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={onPick} pages={PAGE_LABELS.filter((p) => mayOpen(me.role, p.key) && (p.key !== 'ledger' || ledger.any))} />}
         </Suspense>
         <Suspense fallback={null}>{askUsed && <AssistantDrawer open={askOpen} onClose={() => setAskOpen(false)} />}</Suspense>
-        <Suspense fallback={null}>{drawerUsed && <StaffHistoryDrawer staffId={staffId} month={staffMonth} onClose={() => setStaffId(null)} />}</Suspense>
+        <Suspense fallback={null}>{drawerUsed && <StaffHistoryWindow staffId={staffId} month={staffMonth} onClose={() => setStaffId(null)} />}</Suspense>
       </div>
     </OpenStaffCtx.Provider>
   );

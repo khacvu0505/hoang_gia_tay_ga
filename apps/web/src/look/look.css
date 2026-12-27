@@ -96,11 +96,7 @@ body { margin: 0; color: var(--ink); background: radial-gradient(760px 420px at 
 .hg-big small { font-size: .4em; }
 .hg-say { margin: 0; font-size: 17px; line-height: 1.55; max-width: 52ch; padding-top: 3px; color: var(--ink2); text-wrap: pretty; }
 .hg-say b { color: var(--ink); font-weight: 600; }
-
-.hg-side { display: grid; gap: 2px; justify-items: end; }
-.hg-side .hg-b { display: flex; align-items: baseline; gap: 10px; padding: 3px 8px; margin-right: -8px; border-radius: 8px; font-size: 13px; color: var(--ink2); transition: background .15s, color .15s; }
-.hg-side .hg-b:hover, .hg-lg .hg-b:hover { background: var(--up2); color: var(--ink); }
-.hg-side .hg-n { font-size: 20px; min-width: 26px; text-align: right; color: var(--ink); }
+.hg-lg .hg-b:hover { background: var(--up2); color: var(--ink); }
 .hg-lg .hg-b { padding: 4px 8px; margin: 0 -8px; border-radius: 8px; transition: background .15s, color .15s; }
 
 /* ---- Kinh doanh ---- */
@@ -108,56 +104,12 @@ body { margin: 0; color: var(--ink); background: radial-gradient(760px 420px at 
 .hg-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 32px; align-items: start; } .hg-split > * { min-width: 0; } .hg-split > :only-child { grid-column: 1 / -1; }
 @media (max-width: 1100px) { .hg-split { grid-template-columns: minmax(0, 1fr); } }
 
-.hg-duo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px 30px; margin-top: 10px; }
-
 .hg-sum { display: flex; flex-wrap: wrap; gap: 4px 34px; align-items: baseline; }
 .hg-sum .hg-n { font-size: 28px; line-height: 1.25; display: block; } .hg-sum .o .hg-n { font-size: 20px; color: var(--ink2); }
 .hg-sq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; background: var(--col); } .hg-sq.o { background: var(--old); }
-.hg-mv { padding-top: 18px; }
-.hg-mv h3 { margin: 0; font-size: 13px; font-weight: 400; color: var(--ink2); padding: 0 10px 4px; }
-.hg-mv ul { list-style: none; margin: 0 0 18px; padding: 0; } .hg-mv li { border-top: 1px solid var(--line); }
-.hg-mv li > .hg-b { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 4px 10px; border-radius: 8px; transition: background .15s; }
-.hg-mv li > .hg-b:hover { background: var(--up2); } .hg-mv li > .hg-b span:first-child { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; } .hg-mv .hg-n { font-size: 15px; }
-
-.hg-att { list-style: none; margin: 0; padding: 0; } .hg-att li { display: grid; grid-template-columns: 108px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
-.hg-att li:first-child { border-top: 0; } .hg-att b { font-weight: 600; } .hg-att li > span { color: var(--ink2); }
-
 
 .hg-go { width: 16px; height: 16px; fill: none; stroke: var(--ink2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; display: block; }
 tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { opacity: 1; }
-
-/* ---- Chấm công: the branches of one day with their counts, and beside them who is absent or late ---- */
-/* Sizes follow the room of the block, not the screen: the menu column can be open, folded or gone. */
-.hg-bd { container-type: inline-size; } .hg-bd .in { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--card); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
-.hg-bd .in > div { padding: 18px 20px 14px; min-width: 0; } .hg-bd .in > div + div { border-top: 1px solid var(--line); }
-.hg-bd h2 { margin: 0 0 8px; font-size: 17px; line-height: 30px; font-weight: 600; } .hg-bd h2 .hg-n { font-size: 26px; margin-right: 6px; } .hg-bd h2 .hg-key { width: 4px; height: 20px; }
-.hg-bd table { width: 100%; border-collapse: collapse; font-size: 14px; } .hg-bd th { width: 58px; padding: 0 0 7px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink2); text-align: center; white-space: nowrap; }
-.hg-bd td { height: 31px; padding: 0; border-top: 1px solid var(--line); text-align: center; font-family: var(--num); font-variant-numeric: tabular-nums; color: var(--ink2); white-space: nowrap; }
-.hg-bd th:first-child, .hg-bd td:first-child { width: auto; text-align: left; } .hg-bd td:first-child, .hg-bd td.why { font-family: inherit; } .hg-bd td.why { white-space: normal; text-align: right; font-size: 13px; line-height: 1.35; }
-.hg-bd td b { font-size: 17px; line-height: 1; font-weight: 700; } .hg-bd td .absent { color: var(--ink); } .hg-bd td .late { color: var(--acc); }
-.hg-bd .ask .nm { font-weight: 600; color: var(--ink); } .hg-bd tr.fold { display: none; } .hg-bd .all tr.fold { display: table-row; }
-.hg-bd .more { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
-.hg-bd tbody tr, .hg-bd li { cursor: pointer; transition: background .15s; } .hg-bd tbody tr:active, .hg-bd li:active { background: var(--up2); } @media (hover: hover) { .hg-bd tbody tr:hover, .hg-bd li:hover { background: var(--up2); box-shadow: -8px 0 0 var(--up2), 8px 0 0 var(--up2); } }
-/* The whole row is pressed, so the whole row shows the focus of its button. */
-.hg-bd .nm:focus-visible { outline: none; } .hg-bd tr:has(.nm:focus-visible) { outline: 2px solid var(--acc); outline-offset: -2px; }
-.hg-bd ul { list-style: none; margin: 0; padding: 0; } .hg-bd li { display: grid; grid-template-columns: 138px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 31px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
-.hg-bd .names + .names { margin-top: 20px; } .hg-bd .names .hg-name { font-weight: 600; text-align: left; text-decoration-color: transparent; } .hg-bd .names .hg-name:hover { text-decoration-color: currentColor; }
-.hg-bd .b { color: var(--ink2); } .hg-bd .m { color: var(--ink2); white-space: nowrap; } .hg-bd .m b { font-family: var(--num); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
-/* "late" here means people; the charts use the same word for what fades in after the lines. */
-.hg-enter .hg-bd .late { animation: none; }
-.hg-bd .rest { display: block; margin-top: 6px; min-height: 44px; font-size: 14px; }
-@media (pointer: coarse) { .hg-bd td, .hg-bd li { height: 44px; } }
-@container (min-width: 900px) { .hg-bd .in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .hg-bd .in > div + div { border-top: 0; border-left: 1px solid var(--line); } }
-/* Room for three: branches, absent, late. */
-@container (min-width: 1180px) {
-  .hg-bd .in { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .hg-bd .in > div + div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0; }
-  .hg-bd .names { padding: 18px 20px 14px; } .hg-bd .names + .names { margin: 0; border-left: 1px solid var(--line); }
-}
-@container (max-width: 599px) {
-  .hg-bd .in > div { padding: 16px; } .hg-bd th { width: 46px; } .hg-bd td { height: 48px; } .hg-bd td:first-child { white-space: normal; line-height: 19px; } .hg-bd td b { font-size: 19px; }
-  /* A person in two lines. */
-  .hg-bd li { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 0; font-size: 15px; } .hg-bd .names .hg-name { grid-area: 1 / 1; justify-self: start; } .hg-bd .b { grid-area: 2 / 1; font-size: 14px; } .hg-bd .m { grid-area: 1 / 2 / 3; }
-}
 
 /* ---- Bảng công tháng: one line per person ---- */
 .hg-mt .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 14px; color: var(--ink2); } .hg-mt .top b { font-family: var(--num); font-size: 15px; color: var(--ink); }
@@ -253,7 +205,6 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
 @media (max-width: 1240px) {
   .hg-app { grid-template-columns: 228px minmax(0, 1fr); } .hg-side-menu nav { padding: 0 10px 12px; } .hg-it { gap: 10px; padding: 0 9px; } .hg-ask-it small { font-size: 12px; } .hg-fold .hg-it { padding: 0 6px 0 38px; } .hg-logo { padding-left: 20px; } .hg-me { padding: 10px; } .hg-in { padding: 20px 20px 48px; } .hg-sample { padding: 7px 20px; }
   .hg-top { gap: 0 28px; } .hg-say { font-size: 16px; } .hg-big { font-size: 48px; } .hg-panel { padding: 18px 20px 10px; }
-   .hg-duo { gap: 14px 20px; }
 }
 /* The menu is a sheet here, with a bar on top that stays in view and one under the thumb. Same number as MENU_COLUMN in screen.ts. */
 @media (max-width: 1023px) {
@@ -274,14 +225,10 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
   .hg-swipe { margin: 0 -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; max-width: none; width: 100%; } .hg-swipe::-webkit-scrollbar { display: none; }
   .hg-swipe .hg-seg { border: 0; background: none; padding: 0; gap: 8px; } .hg-swipe .hg-seg button { min-height: 44px; border: 1px solid var(--line); padding: 0 14px; border-radius: 22px; background: var(--card); } .hg-swipe .hg-seg button[aria-pressed='true'] { background: var(--up2); }
   .hg-seg button { min-height: 44px; }
-  .hg-panel { padding: 16px 16px 10px; border-radius: 16px; } .hg-top { display: block; } .hg-big { font-size: 50px; } .hg-say { font-size: 15px; margin-top: 14px; padding: 0; } .hg-say .hg-lk { display: inline-block; padding: 11px 0; margin: -8px 0 -11px; }
-  .hg-side { display: flex; justify-content: flex-start; gap: 8px; margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--line); } .hg-side .hg-b { min-height: 44px; align-items: center; margin: 0 8px 0 -8px; } .hg-side .hg-n { font-size: 18px; min-width: 0; } .hg-lg { gap: 0 18px; font-size: 13px; } .hg-lg .hg-b { min-height: 44px; }
-  .hg-bar { width: 96px; } .hg-card { padding: 16px 14px; }
-  .hg-duo { display: block; margin-top: 0; } .hg-sum { gap: 4px 24px; } .hg-sum .hg-n { font-size: 25px; } .hg-mv { padding-top: 20px; } .hg-mv li > .hg-b { min-height: 46px; }
+  .hg-panel { padding: 16px 16px 10px; border-radius: 16px; } .hg-top { display: block; } .hg-big { font-size: 50px; } .hg-say { font-size: 15px; margin-top: 14px; padding: 0; } .hg-say .hg-lk { display: inline-block; padding: 11px 0; margin: -8px 0 -11px; } .hg-lg { gap: 0 18px; font-size: 13px; } .hg-lg .hg-b { min-height: 44px; }
+  .hg-bar { width: 96px; } .hg-card { padding: 16px 14px; } .hg-sum { gap: 4px 24px; } .hg-sum .hg-n { font-size: 25px; }
   .hg-page a, .ant-drawer a, .hg-name, .hg-lk { padding-block: 14px; } .ant-drawer-header .ant-drawer-close { min-width: 44px; min-height: 44px; margin-block: -10px; } .hg-name { margin-block: -13px; } .ant-table-small .ant-table-cell { padding-block: 11px !important; }
-  .hg-att li { grid-template-columns: minmax(0, 1fr) auto; } .hg-att li > span { grid-row: 2; grid-column: 1 / -1; } .hg-att .hg-lk { min-height: 44px; margin: -12px 0; }
   .hg-only-phone { display: block; } .hg-addr { display: block; max-width: 92px; white-space: normal; font-size: 13px; line-height: 1.3; color: var(--ink2); }
 }
 @media (min-width: 1024px) { .hg-veil { display: none; } }
-@media (hover: none) { .hg-mv li > .hg-b:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }

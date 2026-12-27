@@ -68,23 +68,23 @@ Bấm **Xem chấm công** trong khối Đi làm (hoặc **Chấm công** trên 
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Khối đầu trang | **146 / 152 người**; mỗi vạch là một người: **6 vắng**, **10 trễ**, 136 đúng giờ; bên phải Về sớm **10**, Không chấm ra **4**. Một câu nói luôn hôm đó vắng nhiều hay ít hơn mọi ngày (so với trung bình 14 ngày). |
-| Trễ nhiều nhất (cạnh biểu đồ) và Cần chú ý | 5 người trễ nhiều nhất trong 14 ngày: NV019 **7 lần** (171 phút), NV050 7 lần (136 phút), NV151 7 lần (134 phút)…; Cần chú ý: **165 dòng** cần xử lý |
-| Bấm chữ **6 vắng** | Mở danh sách đúng **6 người vắng**, kèm chi nhánh; bấm **Trễ (10)** ở hàng lọc để đổi danh sách. Ở trang Tổng quan cũng bấm được |
-| Khối **22 chi nhánh** (ngay dưới khối đầu trang) | Bên trái: mỗi chi nhánh một dòng, có **Đi làm, Vắng, Trễ**; **số đen** là người vắng (nền tối: trắng), **số cam** là người trễ, ô trống là không có ai. **12 chi nhánh** có người vắng hoặc trễ hiện sẵn; dòng cuối **10 chi nhánh không ai vắng, trễ** → bấm **Xem** để mở. Bên phải: tên **6 người vắng** và **10 người trễ**, trễ nhiều nhất đứng đầu, có số phút. Về sớm, không chấm ra: bấm số ở khối đầu trang, hoặc bấm vào chi nhánh. Nhiều người trễ nhất: **187 Nguyễn Chí Thanh, 222 Bình Long, 75 Ký Con** (mỗi nơi 2 người). Bấm một chi nhánh → danh sách người; bấm tên → lịch sử người đó |
-| Bấm tên **NV019 Võ Hữu Châu** trong "Trễ nhiều nhất" | Mở lịch sử: 07/12 → 20/12 (đi làm 14 ngày), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý"). Mỗi ngày có nút **Sửa** (chọn Cả ngày / Nửa ngày / Nghỉ / Vắng, giờ vào, **Lưu**); khi demo chỉ mở cho xem rồi bấm **Hủy**, vì lưu là đổi số |
+| Khối đầu trang | **146 / 152 người** đi làm. Bốn số: **6 vắng** (mọi ngày khoảng 4), **10 trễ** (mọi ngày khoảng 14), **10 về sớm** (khoảng 5), **4 không chấm ra** (như mọi ngày). "Mọi ngày" = trung bình các ngày khác trong 14 ngày gần nhất, không tính chính ngày đó |
+| Dòng cạnh ô tìm | **Còn 38 câu cần trả lời** về các dòng chấm công chưa rõ; bấm **Trả lời** sang trang Nhập chấm công. Chi nhánh chưa gửi chấm công, hoặc đang nghỉ mà có người chấm, cũng báo ở đây |
+| Bấm số **Vắng 6** | Mở cửa sổ giữa màn hình có đúng **6 người vắng**, kèm chi nhánh; hàng nút trên đầu để đổi sang Trễ, Về sớm, Không chấm ra, Tất cả. Bấm ra ngoài là đóng |
+| Khối **Ai vắng, ai trễ** | Tên **6 người vắng** và **10 người trễ**, trễ nhiều nhất đứng đầu (**Đỗ Thanh Yến, 29 phút**); ai trễ từ 3 lần trong 7 ngày có dòng chữ cam. Bấm **Theo chi nhánh**: mỗi chi nhánh một dòng, có đi làm mấy người, ai vắng, ai trễ; **187 Nguyễn Chí Thanh, 222 Bình Long, 75 Ký Con** mỗi nơi 2 người trễ. Chi nhánh đủ người và không ai trễ nằm trong nút **Xem** ở cuối |
+| **Hay đi trễ** (cạnh biểu đồ) → bấm tên **Võ Hữu Châu** | Danh sách người trễ từ 3 lần trong 7 ngày: có **8 người**, hiện 5, bấm **Xem đủ 8 người**. Võ Hữu Châu (NV019) **4 lần, tổng 111 phút**. Bấm tên mở cửa sổ lịch sử: 07/12 → 20/12 (đi làm 14 ngày), **trễ 7 lần, tổng 171 phút**, "**7 ngày gần nhất: 4 lần**". Mỗi ngày có nút **Sửa** (chọn Cả ngày / Nửa ngày / Nghỉ / Vắng, giờ vào, **Lưu**); khi demo chỉ mở cho xem rồi bấm **Hủy**, vì lưu là đổi số |
 | Ô **Tìm nhân viên hoặc chi nhánh** → gõ `binh long` | Hiện **222 Bình Long**; chọn → danh sách người của chi nhánh trong ngày đang xem. Gõ mã `cn18` cũng được |
 | Cũng ô đó → gõ `chau` | Hiện 10 người tên Châu (gõ không dấu, chữ hoa đều được), có mã và chi nhánh; chọn một người → lịch sử người đó |
-| Bấm dòng **135 Nguyễn Chí Thanh** (CN03) | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
-| **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Số, câu tóm tắt, bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Gõ `cn03` vào ô tìm, chọn chi nhánh → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng; bấm vào một ngày trên đó cũng mở ngày ấy." |
-| **Trễ và vắng** | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng). Bấm **Theo tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **tổng số lượt** của cả tuần: tuần 07/12 trễ **104**, vắng **31**; tuần 14/12 trễ **93**, vắng **29** (tuần thiếu ngày có ghi số ngày). Khoảng chỉ 1 tuần thì nút **Theo tuần** mờ. |
+| Bấm **Theo chi nhánh** → **Xem** → dòng **135 Nguyễn Chí Thanh** (CN03) | Cửa sổ có 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên, đóng lại vẫn còn danh sách chi nhánh |
+| **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Bốn số và danh sách người đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Gõ `cn03` vào ô tìm, chọn chi nhánh → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng mỗi ngày; bấm vào một cột trên đó cũng mở ngày ấy." |
+| **Trễ và vắng mỗi ngày** | Mỗi ngày một cột, số người ghi sẵn trên cột: hàng cam là trễ, hàng xám là vắng, 07/12 → 20/12 (cộng lại 197 lượt trễ, 60 lượt vắng). Trễ nhiều nhất **12/12: 18 người**. Bấm một cột là mở ngày đó. Ngày chưa có chấm công ghi "chưa có". Khi có hơn 14 ngày số liệu thì hiện nút **14 ngày / 30 ngày** |
 | Bấm **Xem bảng công tháng** cạnh tiêu đề | Mỗi người một dòng: làm ở đâu (có số ngày ở chi nhánh khác), công, nghỉ, nửa ngày, trễ, vắng. Số liệu mẫu bắt đầu từ 07/12 nên có dòng báo **ngày chưa có dữ liệu**, không tính là vắng. Dòng trên bảng: **152 người, 7 người có làm ở chi nhánh khác** → bấm **Chỉ xem 7 người này**: đầu danh sách là **Lê Minh Bình** (14 ngày ở 702 Nguyễn Đình Chiểu); **Võ Gia Yến** làm ở hai chi nhánh khác (6 ngày và 2 ngày). Bấm vào dòng của người này → từng ngày làm ở đâu, giờ vào, giờ ra. Bấm **Xuất Excel** để tải bảng; bấm **‹ Về từng ngày** để quay lại |
 
 > Nói: "Mỗi sáng anh/chị sẽ nhận qua Zalo tên người đi trễ, người vắng của sáng đó; bấm link sẽ mở trang Tổng quan."
 
 **Hỏi:**
 - Anh/chị (và ai nữa) sẽ xem trang này? Chủ tịch, quản lý chi nhánh, nhân sự — mỗi người cần thấy gì?
-- Ngưỡng "Cần chú ý" **trễ ≥ 3 lần / 7 ngày** có hợp lý không?
+- Ngưỡng "Hay đi trễ" **từ 3 lần trong 7 ngày** có hợp lý không?
 - Danh sách **22 chi nhánh** (lấy từ website) đúng chưa? Mỗi chi nhánh bao nhiêu nhân viên thật? Xem chủ yếu trên **điện thoại** hay máy tính?
 
 ---
@@ -147,7 +147,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Đổi "Trễ nếu vào sau" thành **07:20** (gõ `7:20` cũng được), Tính từ ngày: **07/12/2026** | Câu ví dụ: "Vào lúc 07:20 vẫn đúng giờ; vào 07:26 là trễ 6 phút…" |
 | **Xem trước** | Sau khi tải 21/12: lượt đi trễ **217 → ?**, về sớm (**85**) và vắng (**65**) không đổi. Số "sau" đọc trên màn hình (chưa đo được vì cần tải file 21/12); riêng 07/12–20/12 là 197 → 597 (+400), phút trễ 4419 → 8368 |
 | **Lưu và tính lại** → xác nhận | "Đã lưu. Đã tính lại từ 07/12/2026 đến 21/12/2026." |
-| Mở **Chấm công** → biểu đồ Trễ và vắng | Đường "Trễ" cao hẳn lên |
+| Mở **Chấm công** → biểu đồ Trễ và vắng mỗi ngày | Các cột "Trễ" cao hẳn lên |
 | Về **Quy tắc chấm công**: bảng dưới có 2 dòng (01/01 → 06/12 "Cũ", 07/12 "Đang dùng"). Đặt lại **07:30**, chọn lại ngày **07/12/2026** → Lưu | Sửa đè dòng 07/12, số trở về như cũ (217 lượt trễ) |
 | Thử **Cho phép trễ thêm = 5 phút** (chỉ Xem trước, nhớ chọn ngày) | Câu ví dụ: "Vào lúc 07:35 vẫn đúng giờ; vào 07:41 là trễ 11 phút (tính từ 07:30…)" |
 
@@ -171,7 +171,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
 | Bấm ô tìm kiếm (hoặc ⌘K / Ctrl K), gõ **`chau`** (không dấu) | Ra 10 người tên Châu, **NV019 Võ Hữu Châu** đứng đầu |
-| Enter | Mở lịch sử **NV019** (người trong "Cần chú ý"): 08/12 → 21/12, đi làm 14 ngày, **trễ 7 lần, tổng 171 phút**; 21/12 vào 06:54, đúng giờ |
+| Enter | Mở lịch sử **NV019** (người trong "Hay đi trễ"): 08/12 → 21/12, đi làm 14 ngày, **trễ 7 lần, tổng 171 phút**; 21/12 vào 06:54, đúng giờ |
 | (Nếu khách hỏi) gõ **`nguyễn văn`** có dấu hoặc không dấu | Ra 3 người; **NV010 Nguyễn Văn Nam**: đi làm 14 ngày, 0 lần trễ — nhân viên mẫu mực |
 | Gõ **`CN03`** | Ra 2 dòng: **Xem kinh doanh** (Enter mở trang doanh thu của CN03) và **Xem chấm công** (bấm vào mở danh sách người của CN03 trong ngày) |
 | Bấm nút mặt trời / mặt trăng ở **góc dưới thanh bên** | Đổi sáng / tối; mở lần đầu là **Tối** |
@@ -310,7 +310,7 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 | # | Câu hỏi | Trả lời |
 | --- | --- | --- |
 | 1 | Ai xem dashboard, mỗi người cần gì? Cần đăng nhập/phân quyền? | |
-| 2 | Ngưỡng "Cần chú ý" (trễ ≥ 3 lần / 7 ngày)? | |
+| 2 | Ngưỡng "Hay đi trễ" (từ 3 lần trong 7 ngày)? | |
 | 3 | 22 chi nhánh đúng chưa? Số nhân viên thật? Xem trên điện thoại hay máy tính? | |
 | 4 | Nguồn dữ liệu chấm công (máy/phần mềm), xuất file hay API? | |
 | 5 | Mấy giờ có dữ liệu mỗi ngày? Ai gửi? | |

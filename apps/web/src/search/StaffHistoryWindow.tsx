@@ -1,6 +1,6 @@
-// One person's days: summary on top, one row per work day (newest first).
+// The window in the middle with one person's days: summary on top, one row per work day (newest first). Opened from any page.
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, App, Button, Descriptions, Drawer, Grid, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Descriptions, Grid, Modal, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { api } from '../api';
@@ -9,6 +9,7 @@ import { nextText } from '../catalog/catalog';
 import { GhostRows } from '../look/Waiting';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
 import { dayRanges, placesOf, vnNumber } from '../dashboard/month';
+import { ONLY_LOOK } from '../overview/ItemsWindow';
 import { addressOf } from '../text';
 import { awayOf, newestFrom, type Day } from './day';
 import { DayForm } from './DayForm';
@@ -20,7 +21,7 @@ type Meta = { firstDate: string; lastDate: string } | null;
 const dayLabel = (d: Day, s: StatusKey) =>
   d.mark === 'half' ? 'Nửa ngày' : s === 'on_time' && d.mark === 'full' && !d.firstIn ? 'Có đi làm' : STATUS_LABEL[s];
 
-export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: number | null; /** YYYY-MM: that month instead of the newest days. */ month?: string; onClose: () => void }) {
+export function StaffHistoryWindow({ staffId, month, onClose }: { staffId: number | null; /** YYYY-MM: that month instead of the newest days. */ month?: string; onClose: () => void }) {
   const [data, setData] = useState<History | null>(null);
   const [range, setRange] = useState<[string, string] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -77,11 +78,15 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
   const noOut = days.filter((d) => d.missingOut).length;
   const away = awayOf(days);
   return (
-    <Drawer
-      zIndex={1010} // above the branch drawer it may be opened from
+    <Modal
+      zIndex={1010} // above the window with people it may be opened from
       open={staffId !== null}
-      onClose={onClose}
-      size="large"
+      onCancel={onClose}
+      footer={null}
+      width={760}
+      rootClassName="cc-person"
+      destroyOnHidden
+      mask={editing ? { closable: false } : ONLY_LOOK} // a click beside must not throw away what is being typed
       title={data ? `${data.staff.code} – ${data.staff.name}` : 'Lịch sử chấm công'}
     >
       {err && <Alert type="error" showIcon title={err} />}
@@ -164,6 +169,6 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
           />
         </>
       )}
-    </Drawer>
+    </Modal>
   );
 }

@@ -1,6 +1,7 @@
 // The grey pieces a frame is built from (Waiting.tsx puts them together). Sizes follow the real blocks: when one of those changes, change its piece here too.
 // `d` / `p`: height or number of lines on a computer / on a phone. Styles: frames.css
 import type { CSSProperties, ReactNode } from 'react';
+import { useLeave } from './leave';
 import './waiting.css';
 import './frames.css';
 
@@ -18,7 +19,7 @@ export const Say = ({ d = 1, p = d, big }: { d?: number; p?: number; big?: boole
 
 /** Grey rows, for a list or a table. `n`: how many; `d`, `p`: height of one. kpi = a bar in the middle, two = two lines each. */
 export const GhostRows = ({ n = 8, d = 37, p = d, kind = '' }: { n?: number; d?: number; p?: number; kind?: '' | 'kpi' | 'two' }) => (
-  <div className={`hg-ghost ${kind}`} role="status" style={vars({ '--n': n, '--d': `${d}px`, '--p': `${p}px` })}>
+  <div ref={useLeave<HTMLDivElement>()} className={`hg-ghost ${kind}`} role="status" style={vars({ '--n': n, '--d': `${d}px`, '--p': `${p}px` })}>
     <span className="hg-sr">Đang tải</span>
   </div>
 );
@@ -109,40 +110,41 @@ export const People = () => (
     ))}
   </section>
 );
-/** Chấm công of one day: the count with a tick for each person, then the branches beside who to ask. */
+/** Chấm công of one day: how many came and four numbers. */
 export const DayCount = () => (
-  <section className="hg-panel">
-    <Box d={102} p={211} className="fr-count">
-      <div className="fr-big">
-        <Bar w={130} h={12} />
-        <Bar w={190} h={46} />
-      </div>
-      <Bar w={250} h={14} />
-      <div className="fr-facts">
-        <Bar w={92} h={34} />
-      </div>
-    </Box>
-    <Box d={58} p={92}>
-      <Bar w="100%" h={46} kind="st" />
-    </Box>
-    <Box d={30} p={44}>
-      <Bar w={230} h={12} />
-    </Box>
+  <section className="hg-panel fr-day">
+    <div>
+      <Bar w={150} h={12} />
+      <Bar w={220} h={44} />
+    </div>
+    <ul>
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i}>
+          <Bar w={60} h={12} />
+          <Bar w={38} h={26} />
+          <Bar w={104} h={11} />
+        </li>
+      ))}
+    </ul>
   </section>
 );
-export const DayBoard = () => (
-  <div className="fr-board">
-    <section>
-      <div>
-        <Bar w={140} h={24} />
-        <GhostRows n={14} d={31} p={48} />
-      </div>
-      <div>
-        <Bar w={140} h={24} />
-        <GhostRows n={6} d={31} p={59} />
-        <Bar w={140} h={24} />
-        <GhostRows n={10} d={31} p={59} />
+/** Who is absent, who is late (two columns); then the chart beside who is late often. */
+export const DayPeople = () => (
+  <>
+    <section className="hg-card">
+      <Box d={54} p={96}><Bar w={150} h={18} /><Bar w={240} h={40} /></Box>
+      <div className="fr-names">
+        {[6, 5, 5].map((n, i) => (
+          <div key={i}>
+            <Box d={40}><Bar w={130} h={20} /></Box>
+            <GhostRows n={n} d={57} kind="two" />
+          </div>
+        ))}
       </div>
     </section>
-  </div>
+    <div className="fr-two start">
+      <section className="hg-card"><Box d={54}><Bar w={190} h={18} /></Box><div className="fr-cols flat"><i className="hg-sk" /></div></section>
+      <section className="hg-card"><Box d={54}><Bar w={110} h={18} /></Box><GhostRows n={5} d={57} kind="two" /><Box d={44} /></section>
+    </div>
+  </>
 );

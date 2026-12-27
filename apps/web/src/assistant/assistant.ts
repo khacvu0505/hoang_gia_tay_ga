@@ -64,12 +64,16 @@ const COUNT = /((?<![\p{L}\d/.,-])\d+(?:[.,]\d+)*(?:\/\d+)?(?:%|\s?(?:tá»·|triá»
 export const cutNumbers = (text: string) => text.split(COUNT);
 
 /** Whether to show the button: only for the owner, and only when it is set up on the server. */
+const WAS_ON = 'hg.ask'; // the last answer: the menu starts with it, so its lines do not move down when the answer comes
 export function useAssistantOn(owner: boolean): boolean {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(() => owner && localStorage.getItem(WAS_ON) === '1');
   useEffect(() => {
     if (!owner) return setOn(false);
     api<{ on?: boolean }>('/assistant')
-      .then((s) => setOn(s.on === true))
+      .then((s) => {
+        setOn(s.on === true);
+        localStorage.setItem(WAS_ON, s.on === true ? '1' : '0');
+      })
       .catch(() => setOn(false));
   }, [owner]);
   return on;

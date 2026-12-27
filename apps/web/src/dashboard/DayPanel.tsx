@@ -1,11 +1,9 @@
-// The main block of Chấm công: who came to work on this day, one mark per person. Every number opens the list of people behind it.
-import dayjs from 'dayjs';
-import { PeopleStrip } from '../charts/PeopleTicks';
-import { STATUS_COLOR } from '../charts/palette';
+// The main block of Chấm công: who came to work on this day, and four numbers beside a usual day. Every number opens the people behind it.
 import { useCountUp, useTween } from '../look/motion';
 import { dm, weekdayIn } from '../sales/view';
 import type { BranchDay } from './attendanceDay';
 import type { PeopleFilter } from './dayLists';
+import { besideUsual, type Counted } from './usual';
 
 /** Adds up the branches. Of a branch that sent nothing or was closed only the people known from elsewhere count (they helped at another branch); the others are unknown, not absent. */
 export function dayTotals(branches: BranchDay[]) {
@@ -15,62 +13,50 @@ export function dayTotals(branches: BranchDay[]) {
 }
 export type DayTotals = ReturnType<typeof dayTotals>;
 
-const vn = (n: number, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
+const FACTS: [key: Counted, word: string][] = [['absent', 'Vắng'], ['late', 'Trễ'], ['early', 'Về sớm'], ['missingOut', 'Không chấm ra']];
 
-/** Only what the numbers beside it do not say: is this day worse than most? Less than one person apart = the same. */
-export function dayStory(t: DayTotals, average: number | null): { text: string; strong?: boolean }[] {
-  const out: { text: string; strong?: boolean }[] = [];
-  if (!t.absent) out.push({ text: t.late ? 'Không ai vắng. ' : 'Không ai vắng, không ai trễ. ', strong: true });
-  else {
-    const apart = average === null ? null : t.absent - average;
-    const most = Math.round(average ?? 0);
-    out.push({ text: `${t.absent} người vắng`, strong: true });
-    out.push({ text: apart === null ? '. ' : Math.abs(apart) < 1 ? ', như mọi ngày. ' : `, ${apart > 0 ? 'nhiều' : 'ít'} hơn mọi ngày (thường ${most ? `khoảng ${most}` : 'không ai'}). ` });
-  }
-  if (t.notSent) out.push({ text: `${t.notSent} chi nhánh chưa gửi, chưa tính vào đây. ` });
-  return out;
-}
-
-export function DayPanel({ totals: t, date, average, onList }: { totals: DayTotals; date: string; average: number | null; onList: (f: PeopleFilter) => void }) {
+/** `usual` null = nothing to compare with: then only the numbers stand there. */
+export function DayPanel({ totals: t, date, usual, onList }: { totals: DayTotals; date: string; usual: Record<Counted, number> | null; onList: (f: PeopleFilter) => void }) {
   const k = useCountUp();
   const n = useTween({ v: [t.present, t.total] });
-  const part = (key: PeopleFilter, count: number, word: string, color: string) => (
-    <button type="button" className="hg-b" onClick={() => onList(key)}>
-      <i className="hg-key" style={{ background: color }} />
-      <b>{count}</b> {word}
-    </button>
-  );
   return (
-    <section className="hg-panel">
-      <div className="hg-top">
-        <div>
-          <p className="hg-lb">
-            Đi làm {weekdayIn(date)} {dm(date)}
-          </p>
-          <div className="hg-n hg-big">
-            {vn(Math.round(n.v[0]! * k))}
-            <small>/ {vn(Math.round(n.v[1]!))} người</small>
-          </div>
-        </div>
-        <p className="hg-say">
-          {dayStory(t, average).map((p, i) => (p.strong ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
+    <section className="hg-panel cc-day">
+      <div>
+        <p className="hg-lb">
+          Đi làm {weekdayIn(date)} {dm(date)}
         </p>
-        <div className="hg-side">
-          <button type="button" className="hg-b" onClick={() => onList('early')}>
-            Về sớm <span className="hg-n">{t.early}</span>
-          </button>
-          <button type="button" className="hg-b" onClick={() => onList('missingOut')}>
-            Không chấm ra <span className="hg-n">{t.missingOut}</span>
-          </button>
+        <div className="hg-n hg-big">
+          {Math.round(n.v[0]! * k)}
+          <small>/ {Math.round(n.v[1]!)} người</small>
         </div>
+        {t.off > 0 && (
+          <button type="button" className="hg-b hg-lk" onClick={() => onList('off')}>
+            {t.off} người nghỉ theo bảng công
+          </button>
+        )}
       </div>
-      <PeopleStrip people={t} />
-      <div className="hg-lg" title={`Ngày ${dayjs(date).format('DD/MM/YYYY')}. Bấm để xem từng người.`}>
-        {part('absent', t.absent, 'vắng', STATUS_COLOR.absent)}
-        {part('late', t.late, 'trễ', STATUS_COLOR.late)}
-        {part('on_time', t.present - t.late, 'đúng giờ', STATUS_COLOR.on_time)}
-        {t.off > 0 && part('off', t.off, 'nghỉ', STATUS_COLOR.off)}
-      </div>
+      <ul className="cc-facts">
+        {FACTS.map(([key, word]) => {
+          const inside = (
+            <>
+              <span className="w">{word}</span>
+              <b className={key === 'late' && t.late > 0 ? 'hg-n o' : 'hg-n'}>{t[key]}</b>
+              {usual && <small>{besideUsual(t[key], usual[key])}</small>}
+            </>
+          );
+          return (
+            <li key={key}>
+              {t[key] > 0 ? (
+                <button type="button" className="hg-b" title="Xem từng người" onClick={() => onList(key)}>
+                  {inside}
+                </button>
+              ) : (
+                <div>{inside}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

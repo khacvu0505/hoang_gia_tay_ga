@@ -1,6 +1,6 @@
-// Rules behind the lists on Chấm công: who is behind each card, which branch comes first, and links into the page.
+// Rules behind the lists on Chấm công: who is behind each number, which branch comes first, and links into the page.
 // The filters use the same meaning as the daily summary (apps/api/src/summary/daily.sql.ts), so a list always has
-// as many people as its card says.
+// as many people as its number says.
 import type { StatusKey } from '../charts/palette';
 import type { BranchDay, Meta } from './attendanceDay';
 
@@ -19,13 +19,13 @@ export type Person = {
 
 export const PEOPLE_FILTERS = [
   { key: 'all', label: 'Tất cả', test: () => true },
-  { key: 'present', label: 'Có mặt', test: (p: Person) => p.status === 'on_time' || p.status === 'late' },
-  { key: 'on_time', label: 'Đúng giờ', test: (p: Person) => p.status === 'on_time' },
-  { key: 'late', label: 'Trễ', test: (p: Person) => p.status === 'late' },
   { key: 'absent', label: 'Vắng', test: (p: Person) => p.status === 'absent' },
-  { key: 'off', label: 'Nghỉ', test: (p: Person) => p.status === 'off' },
+  { key: 'late', label: 'Trễ', test: (p: Person) => p.status === 'late' },
   { key: 'early', label: 'Về sớm', test: (p: Person) => p.earlyMin > 0 },
   { key: 'missingOut', label: 'Không chấm ra', test: (p: Person) => p.missingOut },
+  { key: 'on_time', label: 'Đúng giờ', test: (p: Person) => p.status === 'on_time' },
+  { key: 'present', label: 'Có mặt', test: (p: Person) => p.status === 'on_time' || p.status === 'late' },
+  { key: 'off', label: 'Nghỉ', test: (p: Person) => p.status === 'off' },
 ] as const;
 export type PeopleFilter = (typeof PEOPLE_FILTERS)[number]['key'];
 
@@ -33,6 +33,31 @@ const isFilter = (v: string | null): v is PeopleFilter => PEOPLE_FILTERS.some((f
 
 export function filterPeople(people: Person[], key: PeopleFilter): Person[] {
   return people.filter(PEOPLE_FILTERS.find((f) => f.key === key)!.test);
+}
+
+/** The buttons over a list: only the ones that lead to somebody, and the one chosen (a link may ask for an empty one). None when they would all show the same people. */
+export function filtersFor(people: Person[], chosen: PeopleFilter): { key: PeopleFilter; label: string; count: number }[] {
+  const some = PEOPLE_FILTERS.map(({ key, label }) => ({ key, label, count: filterPeople(people, key).length })).filter((f) => f.key === 'all' || f.key === chosen || (f.count > 0 && f.key !== 'present'));
+  return chosen === 'all' && some.every((f) => f.count === people.length) ? [] : some;
+}
+
+/** Who needs a look first: absent, the latest, who left early, no time out. Then on time, days off last. */
+export function troubleFirst(people: Person[]): Person[] {
+  const group = (p: Person) => (p.status === 'absent' ? 0 : p.status === 'late' ? 1 : p.earlyMin > 0 ? 2 : p.missingOut ? 3 : p.status === 'off' ? 5 : 4);
+  return [...people].sort((a, b) => group(a) - group(b) || b.lateMin - a.lateMin || b.earlyMin - a.earlyMin);
+}
+
+/** The day of one person: `times` under the name, `what` at the right. */
+export function dayOf(p: Person): { times: string; what: string[] } {
+  const late = p.lateMin > 0 && p.status === 'late' ? [`Trễ ${p.lateMin} phút`] : [];
+  const early = p.earlyMin > 0 ? [`Về sớm ${p.earlyMin} phút`] : [];
+  if (p.status === 'absent') return { times: 'không chấm công', what: ['Vắng'] };
+  if (p.status === 'off') return { times: 'nghỉ theo bảng công', what: ['Nghỉ'] };
+  // The bảng công only says that they came: nobody can call that "on time".
+  if (!p.firstIn && !p.lastOut) return { times: 'không có giờ chấm', what: ['Có đi làm'] };
+  const out = p.missingOut ? 'không chấm ra' : p.lastOut ? `ra ${p.lastOut}` : '';
+  const what = [...late, ...early];
+  return { times: [p.firstIn ? `vào ${p.firstIn}` : 'không chấm vào', out].filter(Boolean).join(', '), what: what.length ? what : [p.status === 'late' ? 'Trễ' : 'Đúng giờ'] };
 }
 
 const noData = (b: BranchDay) => b.sourceStatus === 'missing' && b.staffTotal > 0;

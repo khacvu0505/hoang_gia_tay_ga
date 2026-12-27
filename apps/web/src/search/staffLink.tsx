@@ -1,4 +1,4 @@
-// Any name on any page can open that person's attendance history (the drawer lives in App).
+// Any name on any page can open that person's attendance history (the window lives in App).
 import { createContext, useContext, type ReactNode } from 'react';
 
 export const OpenStaffCtx = createContext<(staffId: number, /** YYYY-MM; else the newest days */ month?: string) => void>(() => {});

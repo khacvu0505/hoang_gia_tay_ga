@@ -1,0 +1,55 @@
+/* Chấm công of one day. Colours and small parts come from look/look.css. Computer: names in three columns, the chart beside "Hay đi trễ". Under 1200 px one column.
+   Plan: plans/2026-12-27-attendance-redesign.md */
+.hg-head .hg-lb .cc-gap { font-weight: 600; color: var(--acc); white-space: nowrap; }
+.cc-bar { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 8px 28px; align-items: center; scroll-margin-top: 72px; }
+.cc-notes { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.6; color: var(--ink2); } .cc-notes b { font-weight: 600; color: var(--ink); } .cc-notes li + li { margin-top: 4px; }
+
+.cc-day { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 44px; padding-bottom: 20px; } .cc-day .hg-big { margin-bottom: 0; } .cc-day .hg-lb { font-size: 14px; } .cc-day > div > .hg-lk { margin-top: 6px; font-size: 14px; }
+.cc-facts { display: flex; gap: 12px 26px; margin: 0; padding: 0; list-style: none; } .cc-facts li > * { display: grid; min-width: 96px; margin: 0 -10px; padding: 4px 10px 8px; border-radius: 10px; text-align: left; font-size: 14px; line-height: 1.45; color: var(--ink2); transition: background .15s; }
+.cc-facts .hg-n { font-size: 34px; line-height: 1.2; font-weight: 600; color: var(--ink); } .cc-facts .o, .cc-who h3 .o { color: var(--acc); } .cc-facts small { font-size: 13px; }
+.cc-facts button .w { text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 4px; } .cc-facts button:hover { background: var(--up2); } .cc-facts button:hover .w { text-decoration-color: currentColor; }
+
+.cc-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; margin-bottom: 10px; }
+.cc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px 44px; } .cc-who h3 { margin: 0 0 6px; font-size: 16px; line-height: 34px; font-weight: 600; } .cc-who h3 .hg-n { margin-right: 4px; font-size: 26px; }
+/* A person: the name, the branch under it, and what was wrong at the right. */
+.cc-p { list-style: none; margin: 0; padding: 0; } .cc-p.two { columns: 2; column-gap: 44px; }
+.cc-p li { display: flex; align-items: center; justify-content: space-between; gap: 14px; box-sizing: border-box; min-height: 56px; padding: 7px 0; border-top: 1px solid var(--line); break-inside: avoid; font-size: 15px; line-height: 1.45; }
+.cc-p li > div { min-width: 0; } .cc-p small { display: block; font-size: 14px; color: var(--ink2); } .cc-p .hg-name { font-weight: 600; text-align: left; text-decoration-color: transparent; } .cc-p .hg-name:hover { text-decoration-color: currentColor; }
+.cc-p li > span { flex: none; text-align: right; color: var(--ink2); } .cc-p li > span .hg-n { font-size: 17px; font-weight: 700; color: var(--ink); } .cc-p em { display: block; font-style: normal; font-size: 13px; color: var(--acc); }
+.cc-who .cc-p li { cursor: pointer; transition: background .15s, box-shadow .15s; } .cc-who .cc-p li:active { background: var(--up2); }
+.cc-rest { min-height: 44px; font-size: 14px; } .cc-none { margin: 10px 0 0; font-size: 15px; color: var(--ink2); }
+
+/* By branch. */
+.cc-t { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 26px; } .cc-t th { padding: 0 20px 6px 0; font-size: 13px; font-weight: 400; text-align: left; color: var(--ink2); }
+.cc-t td { padding: 8px 20px 8px 0; border-top: 1px solid var(--line); vertical-align: top; } .cc-t td:nth-child(2) { white-space: nowrap; color: var(--ink2); } .cc-t th:first-child { width: 27%; } .cc-t th:nth-child(2) { width: 9%; } .cc-t th:nth-child(3) { width: 24%; }
+.cc-t .nm { text-align: left; } .cc-t .ask .nm { font-weight: 600; } .cc-t .why { white-space: normal !important; color: var(--ink2); }
+.cc-t .who { display: grid; grid-template-columns: minmax(0, 190px) auto; justify-content: start; gap: 0 14px; } .cc-t .who span { white-space: nowrap; color: var(--ink2); } .cc-t .who i { display: none; font-style: normal; } .cc-t .who b { font-size: 16px; font-weight: 700; color: var(--ink); } .cc-t .hg-name { text-align: left; text-decoration-color: transparent; } .cc-t .hg-name:hover { text-decoration-color: currentColor; }
+.cc-t tbody tr { cursor: pointer; transition: background .15s; } .cc-t tbody tr:active { background: var(--up2); }
+/* The whole row is pressed, so the whole row shows the focus of its button. */
+.cc-t .nm:focus-visible { outline: none; } .cc-t tr:has(.nm:focus-visible) { outline: 2px solid var(--acc); outline-offset: -2px; }
+.cc-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
+@media (hover: hover) { .cc-t tbody tr:hover, .cc-who .cc-p li:hover { background: var(--up2); box-shadow: -8px 0 0 var(--up2), 8px 0 0 var(--up2); } }
+
+.cc-under { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 16px; align-items: start; } .cc-under > :only-child { grid-column: 1 / -1; } .cc-under .cc-p { margin-top: 10px; }
+.cc-rail { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+.cc-days text { fill: var(--ink2); } .cc-days text.hot, .cc-days text.gap { fill: var(--ink); } .cc-days text.n { font-size: 13px; } .cc-days text.name { font-size: 13px; } .cc-days text.wk, .cc-days text.gap { font-size: 11px; }
+
+/* The window with people. */
+.cc-win .ant-alert { margin-top: 12px; } .cc-win .cc-p { margin-top: 12px; }
+.cc-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .cc-filters button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line2); border-radius: 10px; background: none; color: var(--ink2); font: inherit; font-size: 14px; cursor: pointer; } .cc-filters button[aria-pressed='true'] { border-color: var(--acc); background: var(--up2); color: var(--ink); font-weight: 600; }
+.cc-filters button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.cc-p .st { display: grid; } .cc-p .st.late, .cc-p .st.absent { font-weight: 600; } .cc-p .st.late { color: var(--acc); } .cc-p .st.absent { color: var(--ink); }
+
+@media (max-width: 1199px) { .cc-under { grid-template-columns: minmax(0, 1fr); } .cc-bar { grid-template-columns: minmax(0, 1fr); } .cc-two { column-gap: 32px; } .cc-p.two { column-gap: 32px; } }
+@media (max-width: 1099px) { .cc-two { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 768px) and (max-width: 1099px) { .cc-two .cc-p { columns: 2; column-gap: 32px; } }
+@media (max-width: 767px), (pointer: coarse) { .cc-filters button { min-height: 44px; } }
+@media (hover: none) { .cc-facts button:hover { background: none; } }
+@media (max-width: 767px) {
+  .cc-notes .hg-lk { margin-block: -14px; }
+  .cc-day { padding-bottom: 10px; } .cc-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); } .cc-facts li > * { min-width: 0; } .cc-facts .hg-n { font-size: 28px; }
+  .cc-p.two { columns: 1; } .cc-under { gap: 14px; }
+  /* A branch: its name and how many came, then a line for each person. */
+  .cc-t, .cc-t tbody { display: block; } .cc-t thead { display: none; } .cc-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 9px 0; border-top: 1px solid var(--line); } .cc-t td { padding: 0; border: 0; } .cc-t td:nth-child(n + 3), .cc-t .why { grid-column: 1 / -1; }
+  .cc-t .nm { min-height: 26px; } .cc-t .who { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; align-items: center; } .cc-t .who i { display: inline; } .cc-t .who i + b { margin-left: 5px; }
+}

@@ -36,7 +36,7 @@
 @media (max-width: 767px), (pointer: coarse) {
   /* Under 16 px an iPhone zooms in when a box is touched, and stays zoomed in. */
   input:not([type='checkbox'], [type='radio'], [type='file']), textarea, .ant-select .ant-select-content { font-size: 16px !important; }
-  .hg-seg button { min-height: 44px; } .hg-sq-btn { width: 44px; height: 44px; } .hg-lg .hg-b, .hg-side .hg-b { min-height: 44px; }
+  .hg-seg button { min-height: 44px; } .hg-sq-btn { width: 44px; height: 44px; } .hg-lg .hg-b { min-height: 44px; }
   .ant-radio-wrapper:not(.ant-radio-button-wrapper), .ant-checkbox-wrapper { min-height: 44px; align-items: center; }
   .ant-collapse .ant-collapse-header { min-height: 44px; align-items: center !important; }
   .ant-tag .ant-tag-close-icon { padding: 16px; margin: -16px -16px -16px -8px; }
@@ -83,3 +83,6 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 /* ---- words that were too pale to read ---- */
 .ant-upload-disabled .ant-upload-text.ant-upload-text, .ant-upload-disabled .ant-upload-hint.ant-upload-hint { color: var(--ink2) !important; }
 .ant-tag.ant-tag-success { color: var(--up) !important; background: var(--up2) !important; }
+
+/* ---- the window with the days of one person: its table needs the room of the margins ---- */
+@media (max-width: 767px) { .cc-person .ant-modal-container { padding: 16px 12px; } .cc-person .ant-modal-close { inset-inline-end: 8px; } }

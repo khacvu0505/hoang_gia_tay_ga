@@ -4,7 +4,7 @@
 .hg-frame { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; }
 .hg-frame > * { min-width: 0; }
 .hg-sk, .hg-ghost { background: linear-gradient(90deg, var(--dim) 0 35%, color-mix(in srgb, var(--acc) 55%, transparent) 50%, var(--dim) 65%) 0 / 300% 100%; animation: hg-sweep 1.6s linear calc(0s - var(--waited, 0ms)) infinite; }
-.hg-ghost { opacity: .6; animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear infinite; } .hg-frame .hg-ghost { background: var(--dim); animation: none; }
+.hg-ghost { opacity: .6; animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear calc(0s - var(--waited, 0ms)) infinite; } .hg-frame .hg-ghost { background: var(--dim); animation: none; }
 .hg-sk { display: block; max-width: 100%; border-radius: 5px; }
 .hg-sk.st { border-radius: 0; -webkit-mask: repeating-linear-gradient(100deg, #000 0 4px, transparent 4px 11px); mask: repeating-linear-gradient(100deg, #000 0 4px, transparent 4px 11px); }
 
@@ -25,16 +25,23 @@
 .hg-pair { display: flex; gap: 10px; }
 
 /* ---- the numbers of another day: faded, and a line that says what is coming, in the middle of the screen wherever the page is scrolled to ---- */
+:where(.hg-page > *, .sl-past, .hg-lb) { transition: opacity .3s; } /* and back, when the new ones are there */
 .hg-page.old > *:not(.hg-head, .hg-keep, .hg-fetch, .ant-alert), .hg-old { opacity: .38; transition: opacity .2s .3s; }
 .hg-fetch { position: sticky; top: 42vh; z-index: 30; align-self: center; height: 0; margin-bottom: -20px; pointer-events: none; animation: hg-late .2s linear .3s backwards; }
 .hg-fetch > span { display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 12px 18px; font-size: 15px; line-height: 1.4; color: var(--ink); background: var(--up2); border: 1px solid var(--line2); border-radius: 12px; }
 
 /* The header stood there already, in the frame: it does not come in again. A frame under a real header goes on with the wait of the one before. */
 .hg-page.hg-enter > .hg-head { animation: none; }
-/* A block that still waits does not rise; it does when its rows are there. */
-.hg-page.hg-enter > :has(.ant-spin-spinning, .hg-ghost):not(.hg-frame), .hg-page.hg-enter > :is(.ant-table-wrapper, .hg-ghost):has(.ant-spin-spinning) { animation: none; }
-.hg-page.hg-enter > .hg-ghost { animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear infinite; }
+/* A block that still waits does not rise, and neither does what stood there grey before (data-stay, leave.ts). */
+.hg-page.hg-enter > :has(.ant-spin-spinning, .hg-ghost):not(.hg-frame), .hg-page.hg-enter > .ant-table-wrapper:has(.ant-spin-spinning), .hg-page.hg-enter > [data-stay], .hg-page.hg-enter[data-stay] > * { animation: none; }
+.hg-page.hg-enter > .hg-ghost { animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear calc(0s - var(--waited, 0ms)) infinite; }
 .hg-page.hg-enter > .hg-frame { animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; }
+/* The grey blocks melting over the real ones. The columns and the KPI bar were there in grey already, so they change colour instead of growing again; the rest follows sooner. */
+/* The box over a chart slides to its place when the chart appears, from outside the screen on a phone: that must not widen the page. */
+.hg-in { overflow-x: clip; }
+.hg-melt { position: absolute; z-index: 5; overflow: hidden; pointer-events: none; }
+.hg-page[data-stay] :is(.gw, .hg-bar) { animation: none; } .hg-page[data-stay] .late { animation-delay: .25s; } .hg-page[data-stay] .fd { animation-delay: .1s; }
+
 /* Room for the filters, so that the blocks do not move when these come. */
 .hg-room { display: block; height: 44px; max-width: 100%; box-sizing: border-box; opacity: .5; border-radius: 10px; background: var(--dim); animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; }
 

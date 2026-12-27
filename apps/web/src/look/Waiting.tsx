@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { greeting } from '../text';
 import { useClock } from './clock';
-import { Bar, Box, DayBoard, DayCount, Days, GhostRows, List, Money, People, Room, Say, Todo } from './FrameParts';
+import { Bar, Box, DayCount, DayPeople, Days, GhostRows, List, Money, People, Room, Say, Todo } from './FrameParts';
+import { useLeave } from './leave';
 import { PageHead } from './Look';
 
 export { GhostRows, Room } from './FrameParts';
@@ -28,7 +29,7 @@ const BODY = {
       <People />
     </>
   ),
-  day: <><DayCount /><DayBoard /></>,
+  day: <><DayCount /><DayPeople /></>,
   sales: (
     <>
       <Money facts={2} under={[20, 45]} />
@@ -60,7 +61,7 @@ export type FrameKind = keyof typeof BODY;
 export function FrameBody({ kind, cards = [[12]] }: { kind?: FrameKind; cards?: number[][] }) {
   const clock = useClock();
   return (
-    <div className="hg-frame" style={clock} aria-busy>
+    <div ref={useLeave<HTMLDivElement>()} className="hg-frame" style={clock} aria-busy>
       {kind
         ? BODY[kind]
         : cards.map((row, i) => (
@@ -76,7 +77,7 @@ export function FrameBody({ kind, cards = [[12]] }: { kind?: FrameKind; cards?: 
 type Shape = { kind?: FrameKind; cards?: number[][]; say?: ReactNode; rooms?: ReactNode; under?: ReactNode; narrow?: boolean };
 const SHAPES: Record<string, Shape> = {
   overview: { kind: 'overview', say: <Say p={2} big />, rooms: <div className="hg-pair"><Room w={176} h={50} /><Room w={176} h={50} /></div> },
-  attendance: { kind: 'day', say: <Say d={2} p={3} />, rooms: <><Room w={190} /><Room w={512} row /></>, under: <Room w={460} /> },
+  attendance: { kind: 'day', say: <Say d={2} />, rooms: <><Room w={190} /><Room w={512} row /></>, under: <Room w={460} /> },
   'attendance-month': { say: <Say p={2} />, rooms: <><Room w={190} /><Room w={134} /><Room w={290} row /></>, under: <Room w={460} /> },
   sales: { kind: 'sales', say: <Say />, rooms: <><Room w={512} h={48} row /><Room w={150} /></> },
   branch: { kind: 'branch', say: <Say />, rooms: <><Room w={296} row /><Room w={150} /><Room w={74} /></> },
@@ -98,7 +99,7 @@ export function PageFrame({ page, title, above }: { page: string; title: ReactNo
   const clock = useClock();
   const { say, rooms, under, narrow, kind, cards } = SHAPES[page] ?? {};
   return (
-    <div className="hg-page" style={narrow ? { ...clock, maxWidth: 640 } : clock}>
+    <div ref={useLeave<HTMLDivElement>()} className="hg-page hg-wait" style={narrow ? { ...clock, maxWidth: 640 } : clock}>
       <PageHead title={title} above={above} actions={rooms}>{say}</PageHead>
       {under}
       <FrameBody kind={kind} cards={cards} />

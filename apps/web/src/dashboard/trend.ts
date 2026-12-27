@@ -7,9 +7,6 @@ export type TrendPoint = { label: string; date?: string; late: number; absent: n
 
 type Day = { date: string; late: number; absent: number };
 
-/** Weeks start on Monday. 2 weeks is enough for "this week vs last week"; 1 week has nothing to compare with. */
-export const MIN_WEEKS = 2;
-
 const mondayOf = (date: string) => {
   const d = dayjs(date);
   return d.subtract((d.day() + 6) % 7, 'day');
