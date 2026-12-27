@@ -3,6 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 /** From here on the menu is a column on the left. Below: a sheet, a top bar and a bottom bar (phones, and tablets held upright). */
 export const MENU_COLUMN = '(min-width: 1024px)';
+/** Two lists beside each other with room for name, branch and more on one line. */
+export const ROOMY = '(min-width: 1360px)';
 /** Fingers, not a mouse: boxes and buttons are 44 px high. */
 export const TOUCH = '(max-width: 767px), (pointer: coarse)';
 

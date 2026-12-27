@@ -5,13 +5,14 @@ import { App, Button, Checkbox } from 'antd';
 import { monthLabel, vnNumber } from '../dashboard/month';
 import { useAskBeforeLeaving } from '../leave';
 import { Seg } from '../look/Look';
-import { type Line, manyOff, type Paid, type PayBook, payOf, saveLines, vnd, wholeMonth } from './pay';
+import { type Line, manyOff, type Paid, type PayBook, payOf, type PayRow, saveLines, vnd, wholeMonth } from './pay';
 import { PayWindow } from './PayWindow';
+import { jobOf } from './scope';
 
 /** "QL chi nhánh", "Quản lý": the people the client pays without attendance. Anybody else may just be missing from it, so somebody has to tick them. */
 const boss = (title: string) => /^(ql|quản lý)(?!\p{L})/iu.test(title.normalize('NFC').trim());
 
-export function PayChoice({ kind, book, onClose, onSaved }: { kind: 'extra' | 'full'; book: PayBook; onClose: () => void; onSaved: () => void }) {
+export function PayChoice({ kind, street, book, onClose, onSaved }: { kind: 'extra' | 'full'; street: (r: PayRow) => string; book: PayBook; onClose: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
   const extra = kind === 'extra';
   // As it was when the window opened: nobody leaves the list while somebody chooses.
@@ -60,7 +61,7 @@ export function PayChoice({ kind, book, onClose, onSaved }: { kind: 'extra' | 'f
         {people.map((r) => {
           const p = payOf(lineOf(r), r.staffId, book);
           const net = p.net ?? p.beforeFine;
-          const who = <>{r.name}<span className="hg-lb" style={{ display: 'block' }}>{[r.code, r.line.title, r.branch].filter(Boolean).join(' · ')}</span></>;
+          const who = <>{r.name}<span className="hg-lb" style={{ display: 'block' }}>{[r.code, jobOf(r.line.title), street(r)].filter(Boolean).join(' · ')}</span></>;
           return (
             <div className="hg-choice" key={r.staffId}>
               {extra ? <div className="who">{who}</div> : <Checkbox className="who" disabled={busy} checked={yes[r.staffId]} onChange={(e) => choose(r.staffId, e.target.checked)}>{who}</Checkbox>}

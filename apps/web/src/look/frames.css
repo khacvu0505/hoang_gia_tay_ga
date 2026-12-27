@@ -20,22 +20,22 @@
 .fr-people ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px 16px; margin: 12px 0 28px; padding: 0; list-style: none; } .fr-people li { display: grid; align-content: center; gap: 8px; height: 41px; } .fr-people div > .hg-sk:first-child { margin-top: 8px; }
 
 /* Chấm công: the same places as in dashboard/attendance.css. */
-.fr-two.start { align-items: start; } .fr-cols.flat > .hg-sk { height: 224px; -webkit-mask-size: 28.57% 112px; mask-size: 28.57% 112px; }
+.fr-two.start { align-items: start; } .fr-cols.flat > .hg-sk { height: 174px; -webkit-mask-size: 28.57% 174px; mask-size: 28.57% 174px; } @container (max-width: 531px) { .fr-cols.flat > .hg-sk { height: 348px; -webkit-mask-size: 57.14% 174px; mask-size: 57.14% 174px; } }
 .fr-day { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 44px; padding-bottom: 20px; } .fr-day > div { display: grid; align-content: start; gap: 12px; height: 80px; padding-top: 4px; }
 .fr-day ul { display: flex; gap: 12px 26px; margin: 0; padding: 0; list-style: none; } .fr-day li { display: grid; align-content: center; gap: 10px; min-width: 116px; height: 100px; }
-.fr-names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 44px; } .fr-names > :nth-child(3) .fr-box { visibility: hidden; }
+.fr-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; }
 
 .hg-ghost.kpi { --rows: linear-gradient(var(--cut)) 0 0 / 24% var(--t) repeat-y, linear-gradient(var(--cut)) 0 var(--r) / 30% var(--t) repeat-y, linear-gradient(var(--cut)) 0 calc(2 * var(--r)) / 19% var(--t) repeat-y, linear-gradient(var(--cut)) 50% 0 / 24% var(--r) repeat-y, linear-gradient(var(--cut)) 82% 0 / 54px var(--r) repeat-y, linear-gradient(var(--cut)) 100% 0 / 44px var(--r) repeat-y; }
+.fr-names.one { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .hg-ghost.one { --rows: linear-gradient(var(--cut)) 0 0 / 27% var(--r) repeat-y, linear-gradient(var(--cut)) 48% 0 / 30% var(--r) repeat-y, linear-gradient(var(--cut)) 100% 0 / 52px var(--r) repeat-y; }
 .hg-ghost.two { --rows: linear-gradient(var(--cut)) 0 -11px / 42% var(--r) repeat-y, linear-gradient(var(--cut)) 0 12px / 68% var(--r) repeat-y, linear-gradient(var(--cut)) 100% -11px / 44px var(--r) repeat-y; }
 
 @media (max-width: 1199px) { .fr-say.big { height: 2.9em; } .fr-two { grid-template-columns: minmax(0, 1fr); } .fr-people { gap: 14px 28px; } }
-@media (max-width: 1099px) { .fr-names { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1023px) { .fr-half { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
   .fr-box { height: var(--p); flex-wrap: wrap; align-content: start; } .fr-say, .fr-say.big { width: 84%; height: calc(var(--p) * 1.45em); }
   .fr-wide { display: none; } .fr-phone { display: block; } .fr-phone > .hg-sk { margin-bottom: 8px; } .fr-two, .fr-half { gap: 14px; }
   .fr-big { height: 102px; } .fr-top.wrap { flex-wrap: wrap; } .fr-top.wrap .fr-facts { width: 100%; min-height: var(--f); box-sizing: border-box; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 12px; }
   .fr-people { grid-template-columns: minmax(0, 1fr); gap: 8px; } .fr-people ul { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 8px; } .fr-top { gap: 14px; } .fr-people li { height: 38px; grid-template-columns: auto auto; justify-content: space-between; align-items: center; }
-  .fr-day { padding-bottom: 10px; } .fr-day ul { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); } .fr-day li { min-width: 0; height: 80px; } .fr-names > :nth-child(3) .fr-box { display: none; }
+  .fr-day { padding-bottom: 10px; } .fr-day ul { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); } .fr-day li { min-width: 0; height: 80px; } .fr-names { grid-template-columns: minmax(0, 1fr); }
   .hg-ghost.kpi { --rows: linear-gradient(var(--cut)) 0 -22px / 48% var(--r) repeat-y, linear-gradient(var(--cut)) 100% -22px / 60px var(--r) repeat-y, linear-gradient(var(--cut)) 0 4px / 100% var(--r) repeat-y; }
 }

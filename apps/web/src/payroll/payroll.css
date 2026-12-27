@@ -1,14 +1,35 @@
-/* Bảng lương: the box "what to do next" and the list for advances and bonuses. */
-.hg-next { padding: 16px 18px; } .hg-next ul { margin: 12px 0 0; padding: 0; list-style: none; } .hg-next b, .hg-next h2 { font-weight: 600; }
+/* Bảng lương. The box on top: what is left to pay, how it comes about, what to do next. */
+.hg-panel.hg-paytop { padding-block: 18px; }
+.hg-paytop .sums { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px 40px; } .hg-paytop .hg-big { margin: 4px 0 0; font-size: 46px; }
+.hg-paytop dl { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 0; } .hg-paytop dd { margin: 0; font-size: 20px; line-height: 1.5; }
+.hg-paytop .pill { display: inline-block; margin-left: 6px; padding: 1px 10px; border-radius: 9px; font-weight: 600; white-space: nowrap; color: var(--ink2); background: color-mix(in srgb, var(--old) 18%, var(--card)); }
+.hg-paytop > .hg-lb { margin-top: 6px; }
+.hg-next:not(:first-child) { margin-top: 16px; } .hg-next ul { margin: 8px 0 0; padding: 0; list-style: none; } .hg-next b, .hg-next h2 { font-weight: 600; } .hg-next ul:first-child { margin-top: 0; }
 .hg-next .head, .hg-next li { display: flex; align-items: center; gap: 8px 12px; } .hg-next .head > div, .hg-next li > div { flex: 1 1 0; min-width: 0; }
 .hg-next h2 { margin: 0; font-size: 16px; line-height: 1.5; } .hg-next .head p { margin: 2px 0 0; } .hg-next .ok { margin-right: 8px; color: var(--up); }
-.hg-next .pill { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 99px; font-size: 13px; white-space: nowrap; color: var(--ink2); background: color-mix(in srgb, var(--old) 18%, var(--card)); }
-.hg-next .todo { display: grid; gap: 8px; } .hg-next .todo li { min-height: 48px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--col) 9%, var(--card)); }
+.hg-next .todo { display: grid; gap: 8px; } .hg-next .todo li { min-height: 44px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--col) 9%, var(--card)); }
 .hg-next .todo .hg-lb { display: block; } .hg-next .todo li > .anticon { font-size: 22px; color: var(--acc); }
-.hg-next .notes li { min-height: 32px; padding: 4px 16px; font-size: 14px; color: var(--ink2); } .hg-next .notes li > .anticon { width: 22px; justify-content: center; font-size: 16px; color: var(--ink3); }
+.hg-next .notes li { min-height: 32px; padding: 4px 14px; font-size: 14px; color: var(--ink2); } .hg-next .notes li > .anticon { width: 22px; justify-content: center; font-size: 16px; color: var(--ink3); }
 @media (max-width: 767px) {
+  .hg-paytop .pill { display: table; margin: 4px 0 0; } .hg-paytop .hg-big { font-size: 36px; } .hg-paytop .sums > * { width: 100%; } .hg-paytop dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); } .hg-paytop dd { font-size: 17px; }
   .hg-next .head, .hg-next li { flex-wrap: wrap; } .hg-next .head > div { flex-basis: 100%; } .hg-next li > div { flex-basis: calc(100% - 40px); } .hg-next .ant-btn { width: 100%; }
-  .hg-next .pill { margin-left: 0; } .hg-next .notes li { align-items: flex-start; padding: 4px 0; } .hg-next .notes li > .anticon { margin-top: 3px; }
+  .hg-next .notes li { align-items: flex-start; padding: 4px 0; } .hg-next .notes li > .anticon { margin-top: 3px; }
+}
+
+/* The list: a row for each branch, its people below it. */
+.hg-paycard .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 8px; }
+.hg-paycard .acts { display: flex; flex-wrap: wrap; gap: 10px; } .hg-paycard .acts > * { height: 44px; } .hg-paycard .acts > .ant-input-affix-wrapper { width: 230px; }
+.hg-more .ant-dropdown-menu-item { min-height: 44px; font-size: 15px !important; gap: 4px; }
+.hg-paylist { width: calc(100% + 24px); max-width: none; margin-left: -12px; } /* the tint of an open branch stands around its words */
+.hg-paylist .ant-table-tbody > tr.ant-table-row { cursor: pointer; } .hg-paylist .ant-table-cell { padding-inline: 14px 0 !important; } .hg-paylist .ant-table-cell:first-child { padding-left: 12px !important; } .hg-paylist .ant-table-cell:last-child { padding-right: 12px !important; }
+.hg-paylist .ant-table-tbody .ant-table-cell { padding-block: 2px !important; height: 46px; box-sizing: border-box; } .hg-paylist .ant-table-thead .ant-table-cell { white-space: nowrap; font-weight: 400; }
+.hg-paylist .hg-b { padding-block: 10px; margin: 0 8px 0 0; line-height: 22px; font-weight: 600; } .hg-paylist .about { display: inline-block; } .hg-paylist b { font-weight: 600; } .hg-paylist .branch .anticon { width: 22px; justify-content: flex-start; font-size: 12px; color: var(--ink2); }
+.hg-paylist .hg-name { text-decoration-color: transparent; } .hg-paylist .branch { display: inline-flex; } .hg-paylist .of-person .ant-table-cell:first-child { padding-left: 34px !important; }
+.hg-paylist .of-branch.open > .ant-table-cell { background: var(--up2) !important; } .hg-paylist .says { margin: -8px 0 8px; } .hg-paylist .of-branch .says { padding-left: 22px; }
+@media (max-width: 767px) {
+  .hg-paycard .acts { width: 100%; } .hg-paycard .acts > .ant-input-affix-wrapper { width: 100%; } .hg-paycard .acts > .ant-btn { flex: 1; }
+  .hg-paylist .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; } .hg-paylist .line .says { grid-column: 1 / -1; }
+  .hg-paylist .hg-b { padding-block: 11px; margin: 0; } .hg-paylist .of-person .ant-table-cell:first-child { padding-left: 12px !important; }
 }
 
 .hg-quick-head, .hg-quick-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(var(--boxes, 4), minmax(112px, 1fr)) minmax(100px, .9fr); gap: 0 10px; align-items: center; }
@@ -20,26 +41,6 @@
   .hg-quick-head { display: none; } .hg-quick-top { padding-bottom: 8px; }
   .hg-quick-row { grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 14px 0; } .hg-quick-row label > .hg-lb { display: block; margin-bottom: 2px; }
   .hg-quick-row .who { order: -2; } .hg-quick-row .net { order: -1; }
-}
-
-/* What each branch costs (BranchFund): one line on the page; in the window a card for each brand, and the branches of one brand as tiles. */
-.hg-fund { padding: 6px 20px; }
-.hg-fund .top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; width: 100%; min-height: 44px; } .hg-fund b, .hg-brands b { font-weight: 600; } .hg-fund .sum { margin-left: auto; }
-.hg-fund-total { font-size: 34px; line-height: 1.1; font-weight: 600; } .hg-fund-total small { font-size: 20px; }
-.hg-brands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .hg-brands.one { display: block; }
-.hg-brands .brand { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 14px; transition: border-color .15s, background .15s; }
-.hg-brands .brand:hover { background: var(--up2); } .hg-brands .brand[aria-expanded='true'] { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
-.hg-brands .name { display: flex; align-items: center; } .hg-brands .name .anticon { margin-left: auto; font-size: 13px; color: var(--ink2); } .hg-brands .brand[aria-expanded='true'] .anticon { color: var(--acc); }
-.hg-brands .brand > .hg-n, .hg-brands .tiles .hg-n { font-size: 24px; line-height: 1.25; font-weight: 600; color: var(--ink); }
-.hg-brands .detail { grid-column: 1 / -1; order: 1; padding-top: 8px; } .hg-brands .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
-.hg-brands .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
-.hg-brands .tiles button { display: flex; flex-direction: column; min-height: 100px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--ink2); background: color-mix(in srgb, var(--col) var(--tint), var(--card)); transition: box-shadow .15s; }
-.hg-brands .tiles button:hover { box-shadow: inset 0 0 0 1px var(--line2); } .hg-brands .tiles button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--acc); }
-.hg-brands .who { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .hg-brands .who b { font-size: 14px; color: var(--ink); } .hg-brands .tiles small { font-size: 13px; font-weight: 400; }
-@media (min-width: 768px) { .ant-modal.hg-pay.from-top { top: 9vh; } .hg-pay.from-top .ant-modal-container { max-height: 86dvh; } }
-@media (max-width: 767px) {
-  .hg-fund .top { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; } .hg-fund .top .hg-lb { order: 5; grid-column: 1 / -1; padding-bottom: 6px; } /* the arrow stays beside the amount */
-  .hg-brands { grid-template-columns: minmax(0, 1fr); } .hg-brands .detail { order: 0; padding: 2px 0 10px; } .hg-brands .tiles { grid-template-columns: 1fr 1fr; } /* right under its card */
 }
 
 /* One choice for each person (PayChoice). */

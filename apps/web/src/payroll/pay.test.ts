@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Attendance, pay, type Rule } from './calc';
-import { amountText, changesOf, daysText, differs, EMPTY, type FileRow, fundOf, type Line, linesOf, manyOff, nextOf, offNotes, overtimeOf, type PayBook, type PayRow, paySheets, stepsOf, totalsOf, wholeMonth } from './pay';
+import { amountText, changesOf, daysText, differs, EMPTY, type FileRow, type Line, linesOf, manyOff, nextOf, offNotes, overtimeOf, type PayBook, type PayRow, paySheets, stepsOf, wholeMonth } from './pay';
 import { slipsHtml } from './slip';
 
 const RULE: Rule = { stdDays: 30, freeOff: 3, factor: 1.5, lateFine: 50_000 };
@@ -35,12 +35,6 @@ describe('the calculation in words', () => {
     const none = { ...RULE, lateFine: null };
     expect(stepsOf(line(), at({ late: 1 }), pay(line(), at({ late: 1 }), none), none).at(-1)).toMatchObject({ amount: 0, note: 'Chưa có mức phạt nên chưa trừ.' });
   });
-});
-
-it('totals and what to know before reading them', () => {
-  const none = { ...RULE, lateFine: null };
-  const rows = [row(1, line({ advance: 1_000_000 }), at()), row(2, line(), at({ late: 1 }), none), row(3, line(), null), row(4, null, at())];
-  expect(totalsOf(rows)).toEqual({ people: 3, total: 27_000_000, advance: 1_000_000, net: 17_000_000, noFine: 1, unknown: 1 });
 });
 
 describe('what to do next', () => {
@@ -96,16 +90,6 @@ it('overtime stands apart from the days off, and is 0 when it is not in the pay'
   expect(overtimeOf(row(1, line({ overtime: 0.5 }), at({ off: 1 })))).toBe(0.5);
   expect(overtimeOf(row(1, line({ overtime: 0.5, work: 20 }), at()))).toBe(0);
   expect(overtimeOf(row(1, null, at()))).toBe(0);
-});
-
-it('what each branch costs: advances are not taken off, a fine is, and who is not calculated is counted apart', () => {
-  const two = (r: PayRow): PayRow => ({ ...r, branchId: 2, branch: 'CN02' });
-  const b = book([row(1, line({ advance: 2_000_000, insurance: 500_000, transfer: 1_000_000 }), at({ late: 1 })), two(row(2, line({ bonus: 300_000 }), at())), two(row(3, line(), at({ off: 1 }))), two(row(4, line(), null)), two(row(5, null, at()))]);
-  expect(fundOf(b)).toEqual({
-    branches: [{ id: 2, code: 'CN02', people: 3, unknown: 1, fund: 18_000_000 }, { id: 1, code: 'CN01', people: 1, unknown: 0, fund: 8_950_000 }],
-    total: 26_950_000,
-  });
-  expect(fundOf(book([row(1, line(), at({ late: 1 }), { ...RULE, lateFine: null })]))).toMatchObject({ total: 9_000_000 });
 });
 
 it('Excel: a line for each branch and one for all; a sum with somebody missing is not given', () => {

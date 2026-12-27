@@ -15,7 +15,7 @@ import { Steps } from './Steps';
 /** Something about the days was typed by hand, or has to be. */
 const daysTyped = (l: Line) => l.off !== null || l.late !== null || l.work !== null || l.noExtra || l.paidLeave > 0 || l.overtime > 0;
 
-export function PayPanel({ row, book, onClose, onSaved }: { row: PayRow; book: PayBook; onClose: () => void; onSaved: () => void }) {
+export function PayPanel({ row, street, book, onClose, onSaved }: { row: PayRow; street: string; book: PayBook; onClose: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
   const [line, setLine] = useState<Line>(row.line ?? EMPTY);
   // Not used every month: only there when this person has one, or when asked for.
@@ -117,7 +117,7 @@ export function PayPanel({ row, book, onClose, onSaved }: { row: PayRow; book: P
       width={900}
       err={err}
       busy={busy}
-      title={<>{row.name}<span className="hg-lb" style={{ display: 'block', fontWeight: 400 }}>{row.code} · {row.branch} · Tháng {monthLabel(book.month)}</span></>}
+      title={<>{row.name}<span className="hg-lb" style={{ display: 'block', fontWeight: 400 }}>{row.code} · {street} · Tháng {monthLabel(book.month)}</span></>}
       onClose={() => ask(onClose)}
       footer={
         <>

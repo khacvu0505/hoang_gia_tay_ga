@@ -1,6 +1,6 @@
 // Chấm công: who came to work on one day, whom to call, and whether late and absent go up or down.
 // This file loads and lays out; the blocks are in dashboard/. Plan: plans/2026-12-27-attendance-redesign.md
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, DatePicker, Empty } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
@@ -48,7 +48,6 @@ export function DashboardPage() {
   const [listed, setListed] = useState<Listed | null>(null); // the window with people; null = shut
   const closures = useClosures(); // Lịch nghỉ chi nhánh, to name a day the whole company was closed
   const answers = useTodoCount();
-  const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api<Meta>('/dashboard/meta')
@@ -99,10 +98,10 @@ export function DashboardPage() {
   const openList = (filter: PeopleFilter) => setListed({ branch: null, filter });
   const openBranch = (branch: BranchDay) => setListed({ branch, filter: 'all' });
   const more = meta && dayjs(meta.lastDate).diff(meta.firstDate, 'day') >= 14; // 30 days would show something new
-  // The answer of a press on the chart stands on top: bring it into view when it is not.
+  // The answer of a press on the chart stands on top, and so does the box with the day: show both, so that everybody sees which day this is.
   const openDay = (d: string) => {
     setDate(d);
-    top.current?.scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
   };
 
   return (
@@ -132,7 +131,7 @@ export function DashboardPage() {
         >
           {date && meta && <Until date={date} lastDate={meta.lastDate} closures={closures} onNewest={() => setDate(meta.lastDate)} />}
         </PageHead>
-        <div className="cc-bar" ref={top}>
+        <div className="cc-bar">
           <StaffSearch month={openMonth} branches={branches} onBranch={openBranch} />
           {/* Questions belong to no brand yet, so they are only said for the whole company. */}
           {day && <NoteLines notes={dayNotes(mine, day.date, brand === null ? answers : 0)} />}
@@ -147,7 +146,7 @@ export function DashboardPage() {
         ) : (
           <>
             <DayPanel totals={totals} date={day.date} usual={totals.notSent > 0 ? null : usualDay(day.days14, day.date)} onList={openList} />
-            <PeopleOfDay branches={mine} people={day.people} often={day.late7} onOpen={openBranch} onList={openList} />
+            <PeopleOfDay date={day.date} branches={mine} people={day.people} often={day.late7} onOpen={openBranch} onList={openList} />
           </>
         )}
 

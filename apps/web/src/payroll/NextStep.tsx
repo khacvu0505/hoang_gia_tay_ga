@@ -1,4 +1,4 @@
-// The box above the table: where this month stands, and the one thing to do next.
+// In the box on top (PayTop): where this month stands, and the one thing to do next.
 // What has to be done stands out (a tinted row with the main button); what is only good to know is small and grey below.
 import type { ReactNode } from 'react';
 import { Button } from 'antd';
@@ -9,9 +9,9 @@ import { type Next, nextOf, type PayBook, type PayRow, wholeMonth } from './pay'
 
 const FEW = 4;
 const ICON: Record<Next['todo'][number]['key'], ReactNode> = { fine: <ClockCircleOutlined />, attendance: <CalendarOutlined />, upload: <UploadOutlined /> };
-type Do = { file: () => void; quick: () => void; rule: () => void; extra: () => void; full: () => void; close: () => void; reopen: (() => void) | null; person: (staffId: number) => void };
+export type Do = { file: () => void; quick: () => void; rule: () => void; extra: () => void; full: () => void; close: () => void; reopen: (() => void) | null; person: (staffId: number) => void };
 
-export function NextStep({ book, busy, on }: { book: PayBook; busy: boolean; on: Do }) {
+export function NextStep({ book, busy, on, company }: { book: PayBook; busy: boolean; on: Do; /** The numbers above are of one brand or branch: say that this is not. */ company: boolean }) {
   const { state, todo, notes } = nextOf(book);
   const month = monthLabel(book.month);
   const names = (people: PayRow[]) => people.length > 0 && (
@@ -39,17 +39,21 @@ export function NextStep({ book, busy, on }: { book: PayBook; busy: boolean; on:
       on.reopen && <Button loading={busy} style={{ height: 44 }} onClick={on.reopen}>Mở lại</Button>,
     ],
     empty: [`Tháng ${month} chưa có lương của ai`, 'Nhập bảng lương Excel đang có, hoặc bấm tên từng người để gõ.', <Button type="primary" style={{ height: 44 }} onClick={on.file}>Nhập từ file</Button>],
-    running: [<>Tháng {month} chưa hết <span className="pill">Số đang tạm tính</span></>, null, null],
+    running: [null, null, null], // the tag beside the amount says so
     todo: [`Còn ${todo.length} việc trước khi chốt lương tháng ${month}`, null, null],
     ready: [<>{done}Lương tháng {month} đã đủ số, có thể chốt</>, null, <Button type="primary" loading={busy} style={{ height: 44 }} onClick={on.close}>Chốt lương</Button>],
   }[state] as [ReactNode, ReactNode, ReactNode];
 
+  if (!title && !todo.length && !notes.length) return null;
   return (
-    <section className="hg-card hg-next" aria-label="Việc cần làm tiếp">
-      <div className="head">
-        <div><h2>{title}</h2>{more && <p className="hg-lb">{more}</p>}</div>
-        {action}
-      </div>
+    <div className="hg-next" role="group" aria-label="Việc cần làm tiếp">
+      {company && <p className="hg-lb">Việc của cả công ty</p>}
+      {title && (
+        <div className="head">
+          <div><h2>{title}</h2>{more && <p className="hg-lb">{more}</p>}</div>
+          {action}
+        </div>
+      )}
       {todo.length > 0 && (
         <ul className="todo">
           {todo.map((t, i) => (
@@ -66,6 +70,6 @@ export function NextStep({ book, busy, on }: { book: PayBook; busy: boolean; on:
           {notes.map((n) => <li key={n.key}><InfoCircleOutlined /><div>{n.text}{names(n.people)}</div>{button(n.key)}</li>)}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

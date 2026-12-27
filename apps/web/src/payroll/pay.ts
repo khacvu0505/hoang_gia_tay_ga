@@ -89,36 +89,10 @@ export function stepsOf(t: Typed, a: Attendance | null, p: Pay, rule: Rule): Ste
   ].filter((s) => s.amount !== 0 || s.note);
 }
 
-export type Totals = { people: number; total: number; advance: number; net: number; /** People whose fine is not in `net`. */ noFine: number; /** People with pay but without any attendance: not in `net`. */ unknown: number };
-export function totalsOf(rows: PayRow[]): Totals {
-  const paid = rows.filter((r) => r.pay);
-  const sum = (of: (r: PayRow) => number) => paid.reduce((a, r) => a + of(r), 0);
-  return {
-    people: paid.length, total: sum((r) => r.pay!.total), advance: sum((r) => r.line!.advance), net: sum((r) => r.pay!.beforeFine === null ? 0 : r.pay!.beforeFine - (r.pay!.fine ?? 0)),
-    noFine: paid.filter((r) => r.pay!.missing === 'fine').length, unknown: paid.filter((r) => r.pay!.missing === 'attendance').length,
-  };
-}
-
 /** People with so many days off that the rule takes more off, unless somebody lets them off ("Miễn"). */
 export const manyOff = (b: PayBook): Paid[] => b.rows.filter((r): r is Paid => r.line !== null && pay({ ...r.line, noExtra: false }, r.attendance, b.rule).extra > 0);
 /** People with pay and no attendance at all, who may be paid for the whole month in one go. Not somebody who began or left inside it. */
 export const wholeMonth = (b: PayBook): Paid[] => b.rows.filter((r): r is Paid => r.pay?.missing === 'attendance' && !r.partMonth);
-
-export type Fund = { id: number; code: string; people: number; /** Not in `fund`: nobody knows their days yet. */ unknown: number; fund: number };
-/** What each branch costs, the most first: pay by days with the bonus, less the fine. Advances, BHXH and transfers are not taken off: that money is paid out too. */
-export function fundOf(b: PayBook): { branches: Fund[]; total: number } {
-  const by = new Map<number, Fund>();
-  const paid = b.rows.filter((r) => r.pay);
-  for (const { branchId: id, branch: code, pay: p } of paid) {
-    const f = by.get(id) ?? { id, code, people: 0, unknown: 0, fund: 0 };
-    by.set(id, f);
-    f.people++;
-    if (p!.income === null) f.unknown++;
-    else f.fund += p!.income - (p!.fine ?? 0);
-  }
-  const branches = [...by.values()].sort((x, y) => y.fund - x.fund || x.code.localeCompare(y.code));
-  return { branches, total: branches.reduce((a, f) => a + f.fund, 0) };
-}
 
 /** What the box above the table says: one state, and what is left to do in it. Always about the whole company, as closing is. */
 export type Next = {
@@ -236,6 +210,5 @@ export function paySheets(book: PayBook, rows: PayRow[], where: string): SheetDa
     ],
   }];
 }
-/** `noFine` false: leave out that there is no fine yet, where the page says so already. */
-export const ruleText = (r: Rule, noFine = true) =>
-  `Một tháng tính ${r.stdDays} ngày công. Nghỉ hơn ${vnNumber(r.freeOff)} ngày thì mỗi ngày nghỉ trừ ${days(r.factor)} ngày lương.${r.lateFine !== null ? ` Phạt trễ ${vnd(r.lateFine)} đ một lần.` : noFine ? ' Chưa có mức phạt đi trễ.' : ''}`;
+export const ruleText = (r: Rule) =>
+  `Một tháng tính ${r.stdDays} ngày công. Nghỉ hơn ${vnNumber(r.freeOff)} ngày thì mỗi ngày nghỉ trừ ${days(r.factor)} ngày lương.${r.lateFine !== null ? ` Phạt trễ ${vnd(r.lateFine)} đ một lần.` : ' Chưa có mức phạt đi trễ.'}`;

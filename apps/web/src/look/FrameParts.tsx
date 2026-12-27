@@ -2,6 +2,7 @@
 // `d` / `p`: height or number of lines on a computer / on a phone. Styles: frames.css
 import type { CSSProperties, ReactNode } from 'react';
 import { useLeave } from './leave';
+import { ROOMY, useMedia } from './screen';
 import './waiting.css';
 import './frames.css';
 
@@ -18,7 +19,7 @@ export const Room = ({ w, h = 44, row }: { w: number; h?: number; /** a row of i
 export const Say = ({ d = 1, p = d, big }: { d?: number; p?: number; big?: boolean }) => <i className={big ? 'fr-say big' : 'fr-say'} style={vars({ '--d': d, '--p': p })} />;
 
 /** Grey rows, for a list or a table. `n`: how many; `d`, `p`: height of one. kpi = a bar in the middle, two = two lines each. */
-export const GhostRows = ({ n = 8, d = 37, p = d, kind = '' }: { n?: number; d?: number; p?: number; kind?: '' | 'kpi' | 'two' }) => (
+export const GhostRows = ({ n = 8, d = 37, p = d, kind = '' }: { n?: number; d?: number; p?: number; kind?: '' | 'kpi' | 'two' | 'one' }) => (
   <div ref={useLeave<HTMLDivElement>()} className={`hg-ghost ${kind}`} role="status" style={vars({ '--n': n, '--d': `${d}px`, '--p': `${p}px` })}>
     <span className="hg-sr">Đang tải</span>
   </div>
@@ -71,6 +72,15 @@ export const Days = () => (
       <i className="hg-sk" />
     </div>
   </>
+);
+/** What is left to pay, how it comes about, and one thing to do (payroll/PayTop.tsx). */
+export const PaySums = () => (
+  <section className="hg-panel hg-paytop">
+    <Box d={26} p={46}><Bar w={190} h={12} /></Box>
+    <Box d={58} p={166}><Bar w={250} h={44} /><Bar w={300} h={30} /></Box>
+    <Box d={64} p={112}><Bar w="100%" h={64} /></Box>
+    <Box d={38} p={76} className="fr-under"><Bar w="60%" h={12} /></Box>
+  </section>
 );
 /** "Cần chú ý". */
 export const Todo = () => (
@@ -129,22 +139,26 @@ export const DayCount = () => (
   </section>
 );
 /** Who is absent, who is late (two columns); then the chart beside who is late often. */
-export const DayPeople = () => (
+export function DayPeople() {
+  const oneLine = useMedia(ROOMY);
+  return (
   <>
     <section className="hg-card">
-      <Box d={54} p={96}><Bar w={150} h={18} /><Bar w={240} h={40} /></Box>
-      <div className="fr-names">
-        {[6, 5, 5].map((n, i) => (
+      <Box d={56} p={117}><Bar w={150} h={18} /><Bar w={240} h={40} /></Box>
+      <div className={oneLine ? 'fr-names one' : 'fr-names'}>
+        {(oneLine ? [6, 10] : [6, 6]).map((n, i) => (
           <div key={i}>
             <Box d={40}><Bar w={130} h={20} /></Box>
-            <GhostRows n={n} d={57} kind="two" />
+            <GhostRows n={n} d={oneLine ? 41 : 57} kind={oneLine ? 'one' : 'two'} />
+            {i === 1 && !oneLine && <Box d={44} />}
           </div>
         ))}
       </div>
     </section>
     <div className="fr-two start">
-      <section className="hg-card"><Box d={54}><Bar w={190} h={18} /></Box><div className="fr-cols flat"><i className="hg-sk" /></div></section>
+      <section className="hg-card"><Box d={82}><Bar w={190} h={18} /></Box><div className="fr-cols flat"><i className="hg-sk" /></div></section>
       <section className="hg-card"><Box d={54}><Bar w={110} h={18} /></Box><GhostRows n={5} d={57} kind="two" /><Box d={44} /></section>
     </div>
   </>
-);
+  );
+}

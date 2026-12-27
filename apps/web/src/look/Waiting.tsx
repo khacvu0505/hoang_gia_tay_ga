@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { greeting } from '../text';
 import { useClock } from './clock';
-import { Bar, Box, DayCount, DayPeople, Days, GhostRows, List, Money, People, Room, Say, Todo } from './FrameParts';
+import { Bar, Box, DayCount, DayPeople, Days, GhostRows, List, Money, PaySums, People, Room, Say, Todo } from './FrameParts';
 import { useLeave } from './leave';
 import { PageHead } from './Look';
 
@@ -33,18 +33,26 @@ const BODY = {
   sales: (
     <>
       <Money facts={2} under={[20, 45]} />
+      <div className="fr-two">
+        <section className="hg-card"><Box d={32}><Bar w={190} h={18} /></Box><Days /></section>
+        <section className="hg-card"><Box d={32}><Bar w={150} h={18} /></Box><GhostRows n={5} d={64} kind="two" /><Box d={29} /></section>
+      </div>
       <section className="hg-card">
         <Bar w={230} h={20} />
         <Box d={34} p={55}><Bar w={330} h={12} /></Box>
         <GhostRows n={12} d={47} p={83} kind="kpi" />
       </section>
-      <div className="fr-two">
-        <section className="hg-card"><Box d={32}><Bar w={190} h={18} /></Box><Days /></section>
-        <section className="hg-card"><Box d={32}><Bar w={150} h={18} /></Box><GhostRows n={5} d={64} kind="two" /><Box d={29} /></section>
-      </div>
     </>
   ),
-  payroll: <><Todo /><Room w={360} /><List n={10} /></>,
+  payroll: (
+    <>
+      <PaySums />
+      <section className="hg-card">
+        <Box d={52} p={142}><Bar w={210} h={20} /><Bar w={330} h={44} /></Box>
+        <GhostRows n={14} d={47} p={68} kind="two" />
+      </section>
+    </>
+  ),
   branch: (
     <>
       <Money facts={2} under={[20, 65]} act />
@@ -81,7 +89,7 @@ const SHAPES: Record<string, Shape> = {
   'attendance-month': { say: <Say p={2} />, rooms: <><Room w={190} /><Room w={134} /><Room w={290} row /></>, under: <Room w={460} /> },
   sales: { kind: 'sales', say: <Say />, rooms: <><Room w={512} h={48} row /><Room w={150} /></> },
   branch: { kind: 'branch', say: <Say />, rooms: <><Room w={296} row /><Room w={150} /><Room w={74} /></> },
-  payroll: { kind: 'payroll', say: <Say />, rooms: <><Room w={190} row /><Room w={290} row /></> },
+  payroll: { kind: 'payroll', rooms: <><Room w={190} row /><Room w={290} row /></> },
   customers: { say: <Say d={2} p={3} />, under: <Room w={340} h={36} /> },
   upload: { cards: [[5], [4]] },
   ledger: { cards: [[8]], say: <Say p={2} />, rooms: <Room w={134} h={36} />, under: <Room w={360} h={36} /> },

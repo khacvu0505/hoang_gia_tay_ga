@@ -36,7 +36,7 @@ export function DailyChart({ got, date, span, onSpan, waits, onDay }: Props) {
       <div className="cc-head">
         <div>
           <h2 className="hg-h">Trễ và vắng mỗi ngày</h2>
-          <p className="hg-lb">Số người. Bấm một ngày để xem ngày đó.{partly && ' * Có chi nhánh chưa gửi.'}</p>
+          <p className="hg-lb">Đang xem <b>{weekday(date)} {dm(date)}</b>. Bấm ngày khác để đổi.{partly && ' * Có chi nhánh chưa gửi.'}</p>
         </div>
         {onSpan && <Seg label="Số ngày" value={span} onChange={onSpan} options={[{ value: '14', label: '14 ngày' }, { value: '30', label: '30 ngày' }]} />}
       </div>

@@ -7,7 +7,7 @@ import { useAskBeforeLeaving } from '../leave';
 import { fold } from '../text';
 import { MoneyInput, orZero } from './boxes';
 import { type Line, type Paid, type PayBook, payOf, type PayRow, saveLines, vnd } from './pay';
-import { PayWindow } from './PayWindow';
+import { PayWindow, usePhone } from './PayWindow';
 
 const BOXES = [['advance', 'Tạm ứng'], ['bonus', 'Thưởng'], ['insurance', 'BHXH'], ['transfer', 'Đã chuyển khoản']] as const;
 /** Not used every month: only shown when somebody has one, or when asked for. */
@@ -16,9 +16,10 @@ type Boxes = readonly (typeof BOXES)[number][];
 type Typed = Partial<Pick<Line, (typeof BOXES)[number][0]>>;
 const PAGE = 40;
 
-/** `rows`: the people of the branch that is chosen on the page. */
-export function PayQuick({ rows, where, book, onClose, onSaved }: { rows: PayRow[]; where: string; book: PayBook; onClose: () => void; onSaved: () => void }) {
+/** `rows`: the people of the brand or branch that is chosen on the page. */
+export function PayQuick({ rows, where, street, book, onClose, onSaved }: { rows: PayRow[]; where: string; street: (r: PayRow) => string; book: PayBook; onClose: () => void; onSaved: () => void }) {
   const { message } = App.useApp();
+  const phone = usePhone();
   const [typed, setTyped] = useState<Record<number, Typed>>({});
   const [find, setFind] = useState('');
   const [size, setSize] = useState(PAGE);
@@ -58,7 +59,7 @@ export function PayQuick({ rows, where, book, onClose, onSaved }: { rows: PayRow
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, '--boxes': boxes.length } as CSSProperties}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px' }}>
-          <p className="hg-lb" style={{ margin: 0, flex: '1 1 260px' }}>{where}. Gõ xong một người, bấm Enter để xuống người tiếp theo. Trừ tiền thì gõ dấu − ở trước số thưởng.</p>
+          <p className="hg-lb" style={{ margin: 0, flex: '1 1 260px' }}>{where}. {!phone && 'Gõ xong một người, bấm Enter để xuống người tiếp theo. '}Trừ tiền thì gõ dấu − ở trước số thưởng.</p>
           {boxes.length < BOXES.length && <Button size="large" icon={<PlusOutlined />} onClick={() => setMore(true)}>{BOXES.filter((b) => !boxes.includes(b)).map(([, l]) => l.replace('Đã c', 'c')).join(', ').replace(/^c/, 'C')}</Button>}
         </div>
         <div className="hg-quick-top">
@@ -66,7 +67,7 @@ export function PayQuick({ rows, where, book, onClose, onSaved }: { rows: PayRow
           <div className="hg-quick-head" aria-hidden><span>Nhân viên</span>{boxes.map(([k, label]) => <span key={k}>{label}</span>)}<span>Thực nhận</span></div>
         </div>
         <div>
-          {found.slice(0, size).map((r) => <Row key={r.staffId} r={r} typed={typed[r.staffId]} book={book} busy={busy} type={type} boxes={boxes} />)}
+          {found.slice(0, size).map((r) => <Row key={r.staffId} r={r} street={street(r)} typed={typed[r.staffId]} book={book} busy={busy} type={type} boxes={boxes} />)}
         </div>
         {!found.length && <p className="hg-lb">Không tìm thấy ai.</p>}
         {found.length > size && <Button size="large" onClick={() => setSize(size + PAGE)}>Xem thêm {Math.min(PAGE, found.length - size)} người (còn {found.length - size})</Button>}
@@ -88,13 +89,13 @@ function move(e: KeyboardEvent<HTMLInputElement>) {
   box.select();
 }
 
-const Row = memo(function Row({ r, typed, book, busy, type, boxes }: { r: Paid; typed: Typed | undefined; book: PayBook; busy: boolean; type: (id: number, change: Typed) => void; boxes: Boxes }) {
+const Row = memo(function Row({ r, street, typed, book, busy, type, boxes }: { r: Paid; street: string; typed: Typed | undefined; book: PayBook; busy: boolean; type: (id: number, change: Typed) => void; boxes: Boxes }) {
   const line = { ...r.line, ...typed };
   const { net, beforeFine } = payOf(line, r.staffId, book);
   const out = net ?? beforeFine;
   return (
     <div className="hg-quick-row">
-      <div className="who">{r.name}<div className="hg-lb">{r.code} · {r.branch}</div></div>
+      <div className="who">{r.name}<div className="hg-lb">{r.code} · {street}</div></div>
       {boxes.map(([k, label]) => (
         <label key={k}>
           <span className="hg-lb">{label}</span>

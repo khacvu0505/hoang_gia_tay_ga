@@ -7,16 +7,15 @@ import { useMedia } from '../look/screen';
 export const usePhone = () => useMedia('(max-width: 767px)');
 
 /** `err` stands over the buttons, where the person just pressed. `tall`: for a list, so that the window does not jump when the list gets shorter.
- *  `fromTop`: for a window that grows while it is open: it only gets longer below, and what was pressed stays under the finger.
  *  A click beside the window closes it: `onClose` has to ask when something was typed. Not while `busy`: an error of the save would be missed. */
-export function PayWindow({ title, width, tall, fromTop, err, busy, footer, onClose, children }: { title: ReactNode; width: number; tall?: boolean; fromTop?: boolean; err: string | null; busy: boolean; footer?: ReactNode; onClose: () => void; children: ReactNode }) {
+export function PayWindow({ title, width, tall, err, busy, footer, onClose, children }: { title: ReactNode; width: number; tall?: boolean; err: string | null; busy: boolean; footer?: ReactNode; onClose: () => void; children: ReactNode }) {
   const phone = usePhone();
   return (
     <Modal
       open
-      centered={!phone && !fromTop}
+      centered={!phone}
       width={phone ? '100%' : width}
-      className={`hg-pay${tall ? ' tall' : ''}${fromTop ? ' from-top' : ''}`}
+      className={`hg-pay${tall ? ' tall' : ''}`}
       title={title}
       mask={{ closable: !busy }}
       onCancel={onClose}

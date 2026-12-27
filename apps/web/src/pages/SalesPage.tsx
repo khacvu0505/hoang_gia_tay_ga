@@ -131,7 +131,6 @@ function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, inTim
         </p>
       )}
       <MonthPanel view={view} compare={compare} codes={codes} date={date} />
-      <SlowBranches shops={shops} date={date} brands={brands} month={compare.periods?.find((p) => p.key === 'month') ?? null} open={inTime} onOpen={setInTime} onBranch={onOpen} />
       <div className="sl-two">
         <section className="hg-card sl-days">
           <h2 className="hg-h">Doanh thu từng ngày</h2>
@@ -139,6 +138,7 @@ function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, inTim
         </section>
         <BeforeList rows={compare.periods && pastOf(compare.periods, new Set(codes))} err={compare.err} old={compare.loading && compare.periods !== null} />
       </div>
+      <SlowBranches shops={shops} date={date} brands={brands} month={compare.periods?.find((p) => p.key === 'month') ?? null} open={inTime} onOpen={setInTime} onBranch={onOpen} />
     </Page>
   );
 }

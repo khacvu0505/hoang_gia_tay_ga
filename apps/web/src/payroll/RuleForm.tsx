@@ -39,7 +39,7 @@ export function RuleForm({ book, onClose, onSaved }: { book: PayBook; onClose: (
       busy={busy}
       title="Cách tính lương"
       onClose={() => ask(onClose)}
-      footer={<Button size="large" type="primary" loading={busy} disabled={locked || !changed || freeOff === null || factor === null} style={{ minWidth: 110 }} onClick={() => void save()}>Lưu</Button>}
+      footer={!book.closed && <Button size="large" type="primary" loading={busy} disabled={locked || !changed || freeOff === null || factor === null} style={{ minWidth: 110 }} onClick={() => void save()}>Lưu</Button>}
     >
       <p className="hg-lb" style={{ margin: 0 }}>Dùng cho cả công ty, từ tháng {monthLabel(book.month)} trở đi.</p>
       <div className="hg-rule">
