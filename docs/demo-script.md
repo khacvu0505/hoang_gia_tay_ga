@@ -9,7 +9,7 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 > **Bản kịch bản này đi theo code mới ở máy phát triển (từ 23/12, Cần xử lý nằm ngay trong trang Nhập chấm công).** Máy demo đã chốt riêng dùng
 > bản kịch bản **nằm trong máy đó**: các số 206 / 15 / 221 / 219 ở máy đó vẫn đúng cho máy đó.
 
-> **Link cho khách tự xem (từ 24/12):** https://hoang-gia-admin.up.railway.app, vào thẳng, dữ liệu mẫu. Kịch bản này vẫn chạy **trên máy**: link không quét ảnh Drive, không đọc ảnh, không gửi Zalo.
+> **Link cho khách tự xem (từ 24/12):** https://hoang-gia-admin.up.railway.app, phải đăng nhập. Từ 26/12 link chỉ có 5 trang sổ thu thật (CN01, CN02, CN06, CN21), không có doanh thu mẫu; chấm công vẫn là mẫu. Kịch bản này dùng số liệu mẫu nên chạy **trên máy**, sau `pnpm demo:reset` (lệnh này xóa dữ liệu thật trên máy).
 
 ---
 
@@ -51,15 +51,15 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 
 ## 2. Tổng quan công ty → Chấm công — ngày 20/12 (5 phút)
 
-Trang mở đầu là **Tổng quan** (toàn công ty). Dòng đầu: **Chấm công mới nhất 20/12/2026 · Sổ thu mới nhất: ngày hôm qua** — chấm công theo file đã tải, sổ thu theo ngày mới nhất có dòng đã duyệt. Dòng nhỏ (xám) bên dưới nói ngày nào chưa có dữ liệu. Họp **22/12**, trước khi tải file: "21/12/2026 không có dữ liệu chấm công — đang xem 20/12, ngày mới nhất." (họp 23/12: "21/12–22/12 không có dữ liệu…"). Nói: "Cửa hàng mở cả tuần; ngày nào không có dữ liệu (chưa gửi file, hay lễ Tết) thì ghi rõ là không có dữ liệu, không tính cả công ty vắng." Sau khi tải file 21/12 ở phần 3: "Hôm nay 22/12 chưa có dữ liệu chấm công — đang xem 21/12, ngày mới nhất."
+Trang mở đầu là **Tổng quan** (toàn công ty). Dưới lời chào có **một câu trả lời ngay**: doanh thu có kịp KPI không, có mấy việc cần chú ý. Bên phải là hai ô cho biết số liệu đến ngày nào: **Sổ thu đến …** và **Chấm công đến 20/12**; ngày nào chưa có thì ghi chữ cam bên dưới. Họp **22/12**, trước khi tải file: ô Chấm công ghi "chưa có 21/12" (họp 23/12: "chưa có 21/12–22/12"). Bấm vào ô để xem đang thiếu gì. Nói: "Cửa hàng mở cả tuần; ngày nào không có dữ liệu (chưa gửi file, hay lễ Tết) thì ghi rõ là không có dữ liệu, không tính cả công ty vắng." Sau khi tải file 21/12 ở phần 3: ô này thành "Chấm công đến 21/12".
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; nhóm **Xem** (Tổng quan, Chấm công, Kinh doanh, Khách hàng), nhóm **Làm mỗi ngày** (Nhập chấm công có số **38** = số câu cần trả lời, Duyệt sổ thu), và **Thiết lập** đóng sẵn, bấm mới mở (Người dùng, Chi nhánh, nhân sự, Kết nối phần mềm, Quy tắc chấm công, Lịch nghỉ chi nhánh, Chỉ tiêu KPI, Thông báo, Nhật ký hệ thống; kế toán chỉ thấy Chi nhánh, nhân sự và Lịch nghỉ chi nhánh); Kinh doanh, Khách hàng và Chỉ tiêu KPI có trang (số mẫu, ghi rõ trong trang); ô **Tìm kiếm** nằm trên cùng, tên tài khoản và nút sáng/tối nằm dưới cùng; thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**) |
-| **Số liệu đã về đủ chưa** (cạnh Cần chú ý) | Chấm công **✓ Đủ 22/22 chi nhánh**, ngày mới nhất 20/12/2026, giờ tải file; Sổ thu, hóa đơn: **⚠ Thiếu 1/22 chi nhánh** (CN01; chưa đọc bộ A thì là 2/22), "có số liệu mẫu" |
-| Cần chú ý | 8 người trễ ≥ 3 lần (NV019, NV110, NV151 trễ 4 lần…), 165 dòng cần xử lý; chi nhánh chưa có sổ thu hôm qua, chi nhánh có sổ nhưng còn chờ duyệt (ghi rõ tên); chi nhánh chậm KPI (CN10) |
-| Khối **Đi làm** | **146 / 152 người**, mỗi vạch là một người: 6 vắng, 10 trễ, 136 đúng giờ. Bấm vào chữ là ra danh sách |
-| Khối **Doanh thu tháng** (trên cùng) | Doanh thu tháng, % KPI, đường doanh thu từng ngày; nét đứt là mức cần đạt mỗi ngày còn lại; ghi "có số liệu mẫu" |
+| Thanh bên | **Logo đỏ Hoàng Gia** (giống web công ty), dưới là **Báo cáo quản trị**; nhóm **Xem** (Tổng quan, Chấm công, Bảng lương, Kinh doanh, Khách hàng), nhóm **Làm mỗi ngày** (Nhập chấm công có số **38** = số câu cần trả lời, Duyệt sổ thu), và **Thiết lập** đóng sẵn, bấm mới mở (Người dùng, Chi nhánh, nhân sự, Kết nối phần mềm, Quy tắc chấm công, Lịch nghỉ chi nhánh, Chỉ tiêu KPI, Thông báo, Nhật ký hệ thống; kế toán chỉ thấy Chi nhánh, nhân sự và Lịch nghỉ chi nhánh); Kinh doanh, Khách hàng và Chỉ tiêu KPI có trang (số mẫu, ghi rõ trong trang); ô **Tìm kiếm** nằm trên cùng, tên tài khoản và nút sáng/tối nằm dưới cùng; thu gọn menu: nút cạnh logo (hoặc **⌘B / Ctrl+B**) |
+| Hai ô **Sổ thu đến …**, **Chấm công đến …** (trên cùng, bên phải; điện thoại: dưới lời chào) | Ghi ngày mới nhất, và bên dưới là ngày hoặc số chi nhánh còn thiếu (CN01; chưa đọc bộ A thì thiếu 2 chi nhánh). Bấm vào mở cửa sổ có tên chi nhánh thiếu, dòng còn chờ duyệt ghi đúng **ngày của trang sổ** |
+| **Cần chú ý** (bên phải khối doanh thu) | Chỉ việc quan trọng, **nhiều nhất 3 dòng**: chưa có sổ thu, chưa có chấm công (họp 22/12: "Chưa có chấm công ngày 21/12"), chi nhánh chậm KPI nhiều. Bấm một dòng ra trang để bổ sung, hoặc ra danh sách chi nhánh. Câu hỏi chấm công và dòng chờ duyệt xem ở số trên menu |
+| Khối **Đi làm** (dưới cùng) | **146 / 152 người**, có sẵn **tên và chi nhánh** của 6 người vắng và 6 người trễ nhiều nhất. Bấm tên ra lịch sử người đó; bấm **6 người vắng** hay **10 người trễ** ra danh sách |
+| Khối **Doanh thu tháng** (trên cùng) | Doanh thu tháng; **Vượt** hay **Thiếu** bao nhiêu tiền so với mức cần đến ngày đó; thanh KPI có vạch "cần"; mỗi cột là một ngày, **số tiền ghi sẵn trên cột** (triệu đồng); ngày thiếu sổ có khung "chưa có sổ" kèm ngày, số ngày màu cam; dấu * là ngày thiếu sổ của vài chi nhánh; T7, CN ghi dưới ngày; nét đứt là mức mỗi ngày cần đạt, tính từ ngày đầu tiên chưa có sổ. Chữ báo số liệu mẫu nằm ở dòng trên cùng của trang |
 
 > Nói: "Đây là trang anh/chị mở từ tin nhắn buổi sáng: mọi bộ phận trên một trang. Khối kinh doanh lấy từ sổ thu;
 > số đang thấy là số mẫu, lát nữa mình đọc một trang sổ thật cho anh/chị xem."
@@ -68,22 +68,23 @@ Bấm **Xem chấm công** trong khối Đi làm (hoặc **Chấm công** trên 
 
 | Chỉ vào | Kỳ vọng thấy |
 | --- | --- |
-| Khối đầu trang | **146 / 152 người**; mỗi vạch là một người: **6 vắng**, **10 trễ**, 136 đúng giờ; bên phải Về sớm **10**, Thiếu giờ ra **4**. Một câu nói luôn hôm đó vắng nhiều hay ít hơn mọi ngày (so với trung bình 14 ngày). |
-| Trễ nhiều nhất (cạnh biểu đồ) và Cần chú ý | 5 người trễ nhiều nhất trong 14 ngày: NV019 **7 lần** (171 phút), NV050 7 lần (136 phút), NV151 7 lần (134 phút)…; Cần chú ý: **165 dòng** cần xử lý. Danh sách trễ ≥ 3 lần trong 7 ngày nằm ở trang Tổng quan |
-| Bấm chữ **6 vắng** | Mở danh sách đúng **6 người vắng**, kèm chi nhánh; bấm **Trễ (10)** ở hàng lọc để đổi danh sách. Ở trang Tổng quan cũng bấm được |
-| Bảng 22 chi nhánh | Ghi luôn **tên người** vắng, trễ (mấy phút), về sớm, thiếu giờ ra. Nhóm **Có người vắng**, **Có người trễ**, **Về sớm hoặc thiếu giờ ra**; nơi không có gì gộp vào dòng cuối **Đủ người, đúng giờ: 5 chi nhánh**, bấm **Xem** để mở. Nhiều trễ nhất **CN02, CN18, CN22** (mỗi nơi 2 người). Bấm tên → lịch sử người đó |
-| Bấm tên **NV019 Võ Hữu Châu** trong "Trễ nhiều nhất" | Mở lịch sử: 07/12 → 20/12 (14 ngày làm), **trễ 7 lần, tổng 171 phút**, dòng nhỏ "**7 ngày gần nhất: 4 lần**" (khớp với "Cần chú ý"). Mỗi ngày có nút **Sửa** (chọn Cả ngày / Nửa ngày / Nghỉ / Vắng, giờ vào, **Lưu**); khi demo chỉ mở cho xem rồi bấm **Hủy**, vì lưu là đổi số |
-| Ô **Tìm nhân viên để xem, sửa công** → gõ `chau` | Hiện 10 người tên Châu (gõ không dấu, chữ hoa đều được), có mã và chi nhánh; chọn một người → lịch sử người đó |
-| Bấm dòng **CN03** | Danh sách 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên |
-| **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Số, câu tóm tắt, bảng chi nhánh đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Bấm dòng **CN03** → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng; bấm vào một ngày trên đó cũng mở ngày ấy." |
-| **Trễ và vắng** | Biểu đồ trễ/vắng 07/12 → 20/12 (tổng 197 lượt trễ, 60 lượt vắng). Bấm **Theo tuần**: 2 điểm = tuần này so với tuần trước; mỗi tuần là **tổng số lượt** của cả tuần: tuần 07/12 trễ **104**, vắng **31**; tuần 14/12 trễ **93**, vắng **29** (tuần thiếu ngày có ghi số ngày). Khoảng chỉ 1 tuần thì nút **Theo tuần** mờ. |
-| Bấm **Bảng công tháng** ở đầu trang | Mỗi người một dòng: công, số công ở chi nhánh khác, nghỉ, nửa ngày, trễ, vắng. Số liệu mẫu bắt đầu từ 07/12 nên có dòng báo **ngày chưa có dữ liệu**, không tính là vắng. Dữ liệu mẫu không có ai đi hỗ trợ nên cột **Ở chi nhánh khác** trống. Bấm **Xuất Excel** để tải bảng; bấm **Ngày** để quay lại |
+| Khối đầu trang | **146 / 152 người** đi làm. Bốn số: **6 vắng** (mọi ngày khoảng 4), **10 trễ** (mọi ngày khoảng 14), **10 về sớm** (khoảng 5), **4 không chấm ra** (như mọi ngày). "Mọi ngày" = trung bình các ngày khác trong 14 ngày gần nhất, không tính chính ngày đó |
+| Dòng cạnh ô tìm | **Còn 38 câu cần trả lời** về các dòng chấm công chưa rõ; bấm **Trả lời** sang trang Nhập chấm công. Chi nhánh chưa gửi chấm công, hoặc đang nghỉ mà có người chấm, cũng báo ở đây |
+| Bấm số **Vắng 6** | Mở cửa sổ giữa màn hình có đúng **6 người vắng**, kèm chi nhánh; hàng nút trên đầu để đổi sang Trễ, Về sớm, Không chấm ra, Tất cả. Bấm ra ngoài là đóng |
+| Khối **Ai vắng, ai trễ** | Bên trái là tên **6 người vắng**, bên phải là **10 người trễ**, trễ nhiều nhất đứng đầu (**Đỗ Thanh Yến, 29 phút**), mỗi người một dòng (điện thoại và màn hình nhỏ hiện 6 người, bấm **Xem đủ 10 người trễ** để thấy hết); ai trễ từ 3 lần trong 7 ngày có dòng chữ cam. Bấm **Theo chi nhánh**: mỗi chi nhánh một dòng, có đi làm mấy người, ai vắng, ai trễ; **187 Nguyễn Chí Thanh, 222 Bình Long, 75 Ký Con** mỗi nơi 2 người trễ. Chi nhánh đủ người và không ai trễ nằm trong nút **Xem** ở cuối |
+| **Hay đi trễ** (cạnh biểu đồ) → bấm tên **Võ Hữu Châu** | Danh sách người trễ từ 3 lần trong 7 ngày: có **8 người**, hiện 5, bấm **Xem đủ 8 người**. Võ Hữu Châu (NV019) **4 lần, tổng 111 phút**. Bấm tên mở cửa sổ lịch sử: 07/12 → 20/12 (đi làm 14 ngày), **trễ 7 lần, tổng 171 phút**, "**7 ngày gần nhất: 4 lần**". Mỗi ngày có nút **Sửa** (chọn Cả ngày / Nửa ngày / Nghỉ / Vắng, giờ vào, **Lưu**); khi demo chỉ mở cho xem rồi bấm **Hủy**, vì lưu là đổi số |
+| Ô **Tìm nhân viên hoặc chi nhánh** → gõ `binh long` | Hiện **222 Bình Long**; chọn → danh sách người của chi nhánh trong ngày đang xem. Gõ mã `cn18` cũng được |
+| Cũng ô đó → gõ `chau` | Hiện 10 người tên Châu (gõ không dấu, chữ hoa đều được), có mã và chi nhánh; chọn một người → lịch sử người đó |
+| Bấm **Theo chi nhánh** → **Xem** → dòng **135 Nguyễn Chí Thanh** (CN03) | Cửa sổ có 7 người, giờ vào/ra từng người; bấm tên một người → lịch sử người đó mở đè lên, đóng lại vẫn còn danh sách chi nhánh |
+| **Xem lại ngày cũ:** ô chọn ngày → **17/12/2026** (3 ngày trước) | Bốn số và danh sách người đổi theo ngày 17/12 (số đọc trên màn hình, chưa ghi lại). Gõ `cn03` vào ô tìm, chọn chi nhánh → danh sách người **của ngày 17/12**. Bấm **← Về ngày mới nhất** để quay lại 20/12. Nói: "Muốn so sánh nhiều ngày thì xem biểu đồ Trễ và vắng mỗi ngày; bấm vào một cột trên đó cũng mở ngày ấy." |
+| **Trễ và vắng mỗi ngày** | Mỗi ngày hai cột cạnh nhau, số người ghi sẵn trên cột: cam là trễ, xám là vắng, 07/12 → 20/12 (cộng lại 197 lượt trễ, 60 lượt vắng). Trễ nhiều nhất **12/12: 18 người**. Bấm một ngày là mở ngày đó: trang về đầu, ô **Ngày** đổi theo, trên biểu đồ ngày đang xem đậm màu, số ngày nằm trong ô đậm. Ngày chưa có chấm công ghi "chưa có". Khi có hơn 14 ngày số liệu thì hiện nút **14 ngày / 30 ngày** |
+| Bấm **Xem bảng công tháng** cạnh tiêu đề | Mỗi người một dòng: làm ở đâu (có số ngày ở chi nhánh khác), công, nghỉ, nửa ngày, trễ, vắng. Số liệu mẫu bắt đầu từ 07/12 nên có dòng báo **ngày chưa có dữ liệu**, không tính là vắng. Dòng trên bảng: **152 người, 7 người có làm ở chi nhánh khác** → bấm **Chỉ xem 7 người này**: đầu danh sách là **Lê Minh Bình** (14 ngày ở 702 Nguyễn Đình Chiểu); **Võ Gia Yến** làm ở hai chi nhánh khác (6 ngày và 2 ngày). Bấm vào dòng của người này → từng ngày làm ở đâu, giờ vào, giờ ra. Bấm **Xuất Excel** để tải bảng; bấm **‹ Về từng ngày** để quay lại |
 
 > Nói: "Mỗi sáng anh/chị sẽ nhận qua Zalo tên người đi trễ, người vắng của sáng đó; bấm link sẽ mở trang Tổng quan."
 
 **Hỏi:**
 - Anh/chị (và ai nữa) sẽ xem trang này? Chủ tịch, quản lý chi nhánh, nhân sự — mỗi người cần thấy gì?
-- Ngưỡng "Cần chú ý" **trễ ≥ 3 lần / 7 ngày** có hợp lý không?
+- Ngưỡng "Hay đi trễ" **từ 3 lần trong 7 ngày** có hợp lý không?
 - Danh sách **22 chi nhánh** (lấy từ website) đúng chưa? Mỗi chi nhánh bao nhiêu nhân viên thật? Xem chủ yếu trên **điện thoại** hay máy tính?
 
 ---
@@ -146,7 +147,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Đổi "Trễ nếu vào sau" thành **07:20** (gõ `7:20` cũng được), Tính từ ngày: **07/12/2026** | Câu ví dụ: "Vào lúc 07:20 vẫn đúng giờ; vào 07:26 là trễ 6 phút…" |
 | **Xem trước** | Sau khi tải 21/12: lượt đi trễ **217 → ?**, về sớm (**85**) và vắng (**65**) không đổi. Số "sau" đọc trên màn hình (chưa đo được vì cần tải file 21/12); riêng 07/12–20/12 là 197 → 597 (+400), phút trễ 4419 → 8368 |
 | **Lưu và tính lại** → xác nhận | "Đã lưu. Đã tính lại từ 07/12/2026 đến 21/12/2026." |
-| Mở **Chấm công** → biểu đồ Trễ và vắng | Đường "Trễ" cao hẳn lên |
+| Mở **Chấm công** → biểu đồ Trễ và vắng mỗi ngày | Các cột "Trễ" cao hẳn lên |
 | Về **Quy tắc chấm công**: bảng dưới có 2 dòng (01/01 → 06/12 "Cũ", 07/12 "Đang dùng"). Đặt lại **07:30**, chọn lại ngày **07/12/2026** → Lưu | Sửa đè dòng 07/12, số trở về như cũ (217 lượt trễ) |
 | Thử **Cho phép trễ thêm = 5 phút** (chỉ Xem trước, nhớ chọn ngày) | Câu ví dụ: "Vào lúc 07:35 vẫn đúng giờ; vào 07:41 là trễ 11 phút (tính từ 07:30…)" |
 
@@ -170,11 +171,12 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | Bước | Kỳ vọng thấy |
 | --- | --- |
 | Bấm ô tìm kiếm (hoặc ⌘K / Ctrl K), gõ **`chau`** (không dấu) | Ra 10 người tên Châu, **NV019 Võ Hữu Châu** đứng đầu |
-| Enter | Mở lịch sử **NV019** (người trong "Cần chú ý"): 08/12 → 21/12, 14 ngày làm, **trễ 7 lần, tổng 171 phút**; 21/12 vào 06:54, đúng giờ |
-| (Nếu khách hỏi) gõ **`nguyễn văn`** có dấu hoặc không dấu | Ra 3 người; **NV010 Nguyễn Văn Nam**: 14 ngày làm, 0 lần trễ — nhân viên mẫu mực |
+| Enter | Mở lịch sử **NV019** (người trong "Hay đi trễ"): 08/12 → 21/12, đi làm 14 ngày, **trễ 7 lần, tổng 171 phút**; 21/12 vào 06:54, đúng giờ |
+| (Nếu khách hỏi) gõ **`nguyễn văn`** có dấu hoặc không dấu | Ra 3 người; **NV010 Nguyễn Văn Nam**: đi làm 14 ngày, 0 lần trễ — nhân viên mẫu mực |
 | Gõ **`CN03`** | Ra 2 dòng: **Xem kinh doanh** (Enter mở trang doanh thu của CN03) và **Xem chấm công** (bấm vào mở danh sách người của CN03 trong ngày) |
 | Bấm nút mặt trời / mặt trăng ở **góc dưới thanh bên** | Đổi sáng / tối; mở lần đầu là **Tối** |
 | Bấm nút thu gọn cạnh logo (hoặc **⌘B / Ctrl+B**) | Thanh bên thu về biểu tượng, nhường chỗ cho bảng số; bấm lại nút đó để mở |
+| (nếu khách hỏi về điện thoại) Thu hẹp cửa sổ trình duyệt, hoặc mở link trên điện thoại | Có thanh dưới: Tổng quan, Kinh doanh, Chấm công, Khách hàng; các mục khác ở nút menu góc phải trên. Bảng thành từng khối, không phải kéo ngang |
 
 **Nếu khách hỏi "có người mới / nghỉ việc / chuyển chi nhánh thì sao" hoặc "máy chấm công có tự gửi được không"** (chỉ mở xem, **không bấm Lưu**: số trong kịch bản sẽ đổi):
 
@@ -195,6 +197,7 @@ Chỉ có khi máy demo đã chạy `pnpm --filter api db:migrate`, có `OPENAI_
 | Bấm nút nhỏ **Trễ, vắng** phía trên ô gõ | Hiện **tên người**; bấm tên → lịch sử chấm công |
 | Bấm nút nhỏ **Giảm nhiều** | Một câu trả lời và **thanh ngang** các chi nhánh giảm; bấm một dòng → mở chi nhánh đó ở Kinh doanh |
 | Gõ **`CN10 dạo này bán thế nào?`** | Có biểu đồ cột kỳ này cạnh kỳ trước |
+| Bấm **micro**, chờ hiện **“Mời anh/chị nói…”** rồi nói **“Chi nhánh nào giảm nhiều nhất?”**, rồi ngừng nói | Chữ hiện trong ô, đếm “Tự gửi sau 2 giây” rồi tự gửi. Muốn sửa chữ thì chạm vào ô. **Thử trước trên đúng máy demo**, lần đầu trình duyệt hỏi cho phép dùng micro. Chỗ ồn thì bấm nút gửi |
 | Gõ **`Lợi nhuận tháng này bao nhiêu?`** | Trả lời là chưa có số liệu, không đoán |
 
 > Nói: "AI chỉ hiểu câu hỏi và viết câu trả lời. Số do phần mềm tính, giống hệt số trên trang. Chưa có số thì nó nói chưa có."
@@ -242,9 +245,10 @@ Xem chi tiết: <link trang Tổng quan>
 
 ## 8. Giai đoạn sau (1 phút)
 
-> "Giai đoạn sau: gửi báo cáo tự động qua **Zalo**, **tính lương**, thêm **báo cáo**, đưa lên mạng. Chi phí hạ tầng giai đoạn đầu khoảng **$10–15/tháng**."
+> "Giai đoạn sau: gửi báo cáo tự động qua **Zalo**, thêm **báo cáo**, tự lấy chấm công từ máy. Chi phí hạ tầng giai đoạn đầu khoảng **$10–15/tháng**."
 
-Hỏi khách thứ tự ưu tiên: **tính lương** (cần công thức lương) và **báo cáo** (cần loại nào, gửi lúc mấy giờ) là hai phần khách đã nêu mà chưa có.
+**Bảng lương** đã có (menu Xem → Bảng lương), máy này có lương giả tháng 12/2026 cho 152 người. Chỉ cho khách: khung trên cùng nói **còn phải trả bao nhiêu** và vì sao (tổng lương, trừ tạm ứng, BHXH, chuyển khoản), ngay dưới là việc cần làm tiếp. Bấm một chi nhánh để mở ra từng người, bấm tên một người để xem cách tính. **Tạm ứng, thưởng** gõ cho mọi người một lần. Nút **Thêm** có Nhập từ file, In phiếu lương và **Cách tính lương** (quy tắc chung). Ô **Tất cả chi nhánh** chọn được cả một thương hiệu: số, Excel và phiếu lương đi theo. File Excel có dòng tổng từng chi nhánh. Đừng mở bảng lương thật của khách khi có người ngoài trong phòng.
+Hỏi khách về lương: đi trễ một lần phạt bao nhiêu, văn phòng và kho tính công chuẩn thế nào. Hỏi về **báo cáo**: cần loại nào, gửi lúc mấy giờ (phần khách đã nêu mà chưa có).
 
 > Nói thêm: "**Báo cáo chi nhánh** là phần tài liệu 17/12 muốn đọc từ file Excel, PDF, Word và ảnh chụp sổ. Phần đó chưa có
 > trong bản này. Anh còn cần không, chi nhánh hiện gửi báo cáo dạng gì?"
@@ -255,7 +259,7 @@ Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, 
 
 | Làm | Kỳ vọng thấy | Nói |
 | --- | --- | --- |
-| Mở **Kinh doanh**, tìm dòng **CN01** | Cạnh tên ghi **chưa có sổ** và ngày | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
+| Mở **Kinh doanh**, mục **Chi nhánh nào đang chậm?**, tìm dòng của CN01 (danh sách ghi địa chỉ, không ghi mã; không thấy thì bấm **Xem** ở nhóm **Kịp KPI**) | Cạnh tên ghi **chưa có sổ** và ngày | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
 | Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét tất cả chi nhánh** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi ở Duyệt sổ thu." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
 | **Duyệt sổ thu** → trang CN01 | Dòng 4 nằm **trên cùng**: **Khác số tiền trên hóa đơn (950.000)**; 7 dòng kia **✓ Đã tính** | "Sổ ghi 850, hóa đơn ghi 950, lệch 100 nghìn. App không đoán, nó dừng lại hỏi." |
 | Bấm dòng 4 → xem hai ảnh → sửa thành **950.000** (gõ 950 cũng được) → duyệt | Dòng thành **✓ Đã tính**; bảng cộng ghi **"Khác tổng ghi trong sổ"**, lệch 100.000 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
@@ -271,20 +275,21 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 
 | Chỉ vào | Nói |
 | --- | --- |
-| Chữ **Có số liệu mẫu** cạnh ngày ở đầu trang | "Phần lớn số ở đây là **mẫu**. Chỉ các dòng vừa đọc từ ảnh là số từ giấy." |
+| Dòng **Dữ liệu mẫu** trên cùng của app | "Phần lớn số ở đây là **mẫu**. Chỉ các dòng vừa đọc từ ảnh là số từ giấy." |
 | ⚠ **Số Kinh doanh đổi theo ngày reset** — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8,57 tỷ**. | |
-| Khối đầu trang: doanh thu tháng (trên KPI **8,57 tỷ**), câu tóm tắt, **mỗi ngày cần** bao nhiêu, đường từng ngày | "Đường cam là đã thu. Nét đứt là mức cần đạt mỗi ngày còn lại để kịp KPI. Câu này máy tự viết theo quy tắc, không phải AI." Rê chuột (hoặc chạm) vào một ngày để xem số. |
-| Dòng ▲/▼ **so với cùng kỳ tháng trước** ngay dưới doanh thu tháng (Tổng quan cũng có; tháng trước là **số mẫu**) | "Từ đầu tháng đến hôm qua so với đúng những ngày đó của tháng trước: biết ngay đang tăng hay giảm, chênh bao nhiêu tiền." |
-| 3 thẻ: **Doanh thu hôm qua**, **Số lượt khách hôm qua** (một dòng sổ thu = một lượt), **Chi nhánh đang chậm** | "Doanh thu giảm mà lượt khách vẫn đều là do mỗi khách chi ít hơn; lượt cũng giảm là do ít khách. Ảnh sổ gửi cuối ngày nên app xem **ngày gần nhất đã xong**. Hôm qua được so với cùng thứ tuần trước, chỉ tính chi nhánh có đủ sổ cả hai ngày." |
-| Thẻ so sánh, tên đổi theo tab (mở sẵn **Tháng này so với cùng kỳ tháng trước**, ví dụ 01–22/12 so với 01–22/11): 3 ngày, 7 ngày, tháng, quý, năm (kỳ trước là **số mẫu**) | "Nhìn một chỗ là biết đang tăng hay giảm. App so **cùng số ngày**, và chỉ tính những ngày chi nhánh có sổ ở cả hai kỳ, nên thiếu một trang sổ không bị hiểu nhầm là bán giảm." Bấm **7 ngày** hay **Năm** cho khách thấy hai cột cam (kỳ này) và xám (kỳ trước); bên phải là chi nhánh tăng, giảm nhiều nhất. |
+| Khối đầu trang: doanh thu tháng, chữ **Vượt** hoặc **Thiếu**, thanh KPI (trên **8,57 tỷ**) có **vạch đứng** | "Vạch đứng là mức cần đạt đến hôm đó để kịp KPI. Thanh cam qua vạch là đang vượt, chưa tới vạch là đang thiếu." |
+| Dòng ▲/▼ **so với cùng kỳ tháng trước** dưới thanh KPI (Tổng quan cũng có; tháng trước là **số mẫu**; không hiện khi tháng trước thiếu sổ) | "Từ đầu tháng đến hôm qua so với đúng những ngày đó của tháng trước: biết ngay đang tăng hay giảm." |
+| Bên phải khối đầu: **Doanh thu** và **Lượt khách** của ngày mới nhất (một dòng sổ thu = một lượt) | "Ảnh sổ gửi cuối ngày nên app xem **ngày gần nhất đã xong**. Ngày đó được so với cùng thứ tuần trước, chỉ tính chi nhánh có đủ sổ cả hai ngày." |
 | Nút lọc thương hiệu ở góc phải trên | "Bấm một thương hiệu là cả trang chỉ còn thương hiệu đó." |
-| Bảng 22 chi nhánh, 3 nhóm **Chậm nhiều**, **Hơi chậm**, **Kịp**; cột **Đạt KPI**, dòng trên bảng ghi hôm đó phải đạt bao nhiêu % | "Chậm nhất nằm trên cùng. Mức chậm hơn 10% để vào nhóm Chậm nhiều là em tạm đặt, anh/chị chốt." |
-| Cột **Còn thiếu**, **Cần mỗi ngày** | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu và mỗi ngày cần thu bao nhiêu**." |
+| **Doanh thu từng ngày**: mỗi ngày một cột có ghi số | "Ngày nào chưa có sổ thì ghi thẳng là chưa có sổ. Nét đứt là mức mỗi ngày còn lại cần thu." |
+| **So với trước đây**: 3 ngày, 7 ngày, tháng, quý, năm (kỳ trước là **số mẫu**) | "App so **cùng số ngày**, chỉ tính những ngày có sổ ở cả hai bên, nên thiếu một trang sổ không bị hiểu nhầm là bán giảm. Chỗ nào chưa đủ sổ để so thì app nói rõ." |
+| **Chi nhánh nào đang chậm?**: nhóm **Chậm nhiều**, **Hơi chậm**, **Kịp KPI** (nhóm này đóng sẵn, bấm **Xem**) | "Chậm nhất nằm trên cùng. Mức chậm hơn 10% để vào nhóm Chậm nhiều là em tạm đặt, anh/chị chốt." |
+| Cột **Còn thiếu** | "Không chỉ biết chậm, mà biết **thiếu bao nhiêu tiền**. Mỗi ngày cần thu bao nhiêu thì bấm vào chi nhánh." |
 | Bấm dòng **CN10** (chi nhánh chậm nhất) → trang của chi nhánh | "Đang thu trung bình bao nhiêu, muốn kịp thì mỗi ngày cần bao nhiêu (đọc số trên màn hình)." Bấm **Chép lời nhắn cho chi nhánh** rồi dán vào Zalo. |
-| Vẫn ở trang CN10: ▲/▼ so với **tháng trước** và **cùng tháng năm trước** (đều là **số mẫu**); bấm **Theo tháng**, rồi bấm một tháng cũ | "Mỗi chi nhánh một trang, xem lại được tháng cũ, so với năm ngoái." Tháng trước 12/2026 không có hóa đơn mẫu, đừng mở phần Hóa đơn ở đó. |
-| Bấm ô **Từ ngày – Đến ngày** → **7 ngày gần nhất** | Doanh thu 7 ngày, so với 7 ngày trước đó | "Muốn xem lại ngày nào, tuần nào thì chọn đúng ngày đó." |
-| Quay lại tháng 12, bấm một ngày → **Hóa đơn** của ngày đó → bấm một hóa đơn; bấm **Xuất Excel** | "Hóa đơn chỉ để đối chiếu, không cộng vào doanh thu. Cần gửi kế toán thì bấm một nút là có file." |
-| Quay lại Tổng quan → "Cần chú ý" dòng **Chậm KPI** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy. Bấm Xem mở thẳng chi nhánh đó." |
+| Vẫn ở trang CN10: **So với trước đây** có thêm **cùng tháng năm trước** (đều là **số mẫu**); bấm **Theo tháng**, rồi bấm một tháng cũ | "Mỗi chi nhánh một trang, xem lại được tháng cũ, so với năm ngoái." Tháng trước 12/2026 không có hóa đơn mẫu, đừng mở phần Hóa đơn ở đó. |
+| Bấm **Thêm** → ô **Từ ngày – Đến ngày** → **7 ngày gần nhất** | Doanh thu 7 ngày, so với 7 ngày trước đó. "Muốn xem lại ngày nào, tuần nào thì chọn đúng ngày đó." |
+| Bấm **Về tháng 12/2026**, bấm một cột ngày → **Xem hóa đơn ngày …** → bấm một hóa đơn; bấm **Thêm → Xuất Excel** | "Hóa đơn chỉ để đối chiếu, không cộng vào doanh thu. Cần gửi kế toán thì bấm một nút là có file." |
+| Quay lại Tổng quan → "Cần chú ý" dòng **… chi nhánh chậm KPI nhiều** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy." Bấm dòng đó ra danh sách, chậm nhất ở trên; bấm một chi nhánh là mở thẳng chi nhánh đó. |
 | **Thiết lập → Chỉ tiêu KPI**: một bảng, mỗi chi nhánh một số | "Đây là số mẫu, anh/chị cho số thật thì gõ vào đây." |
 | Sửa CN10 280 → **200**, Enter: "Đã lưu CN10: 200 tr" | "Gõ là lưu, có báo ngay." Cột Đạt của CN10 tăng; Kinh doanh và Tổng quan đổi theo. |
 | Chọn tháng **01/2027**: CN10 cũng là **200** | "Đặt một lần là dùng tiếp cho tháng sau. Tháng nào muốn khác thì sửa tháng đó, tháng trước không đổi." |
@@ -305,7 +310,7 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 | # | Câu hỏi | Trả lời |
 | --- | --- | --- |
 | 1 | Ai xem dashboard, mỗi người cần gì? Cần đăng nhập/phân quyền? | |
-| 2 | Ngưỡng "Cần chú ý" (trễ ≥ 3 lần / 7 ngày)? | |
+| 2 | Ngưỡng "Hay đi trễ" (từ 3 lần trong 7 ngày)? | |
 | 3 | 22 chi nhánh đúng chưa? Số nhân viên thật? Xem trên điện thoại hay máy tính? | |
 | 4 | Nguồn dữ liệu chấm công (máy/phần mềm), xuất file hay API? | |
 | 5 | Mấy giờ có dữ liệu mỗi ngày? Ai gửi? | |

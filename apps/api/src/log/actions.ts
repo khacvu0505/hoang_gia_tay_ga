@@ -78,6 +78,8 @@ const onLine: Look<string> = async (db, { id, body }) => {
 const named = (row: Row | null) => (row ? `${row.Mã} ${row.Tên}` : '');
 const login = (row: Row | null) => row?.['Tên đăng nhập'] ?? '';
 const off = (row: Row | null) => (row ? `${row['Chi nhánh']}, ${row['Từ ngày']} đến ${row['Đến ngày']}` : '');
+/** "2026-11" → 11/2026. */
+const monthOf = (v: unknown) => str(v).split('-').reverse().join('/');
 const inOut = (v: unknown) => (v === 'in' ? 'Vào' : 'Ra');
 
 export const ACTIONS: Record<string, Action> = {
@@ -145,6 +147,12 @@ export const ACTIONS: Record<string, Action> = {
   'POST /customers/:id/bikes': { about: customer, say: (c) => `thêm xe cho khách ${c.about ?? ''}` },
   'DELETE /customers/:id': { about: customer, say: (c) => `xóa khách ${c.about ?? ''}` },
 
+  // Never an amount: the log is read by whoever looks for a fault.
+  'PUT /payroll/:month/lines': { say: (c) => (c.result.name ? `sửa lương tháng ${monthOf(c.p.month)} của ${str(c.result.name)}` : `nhập bảng lương tháng ${monthOf(c.p.month)}, ${str(c.result.people) || 0} người`) },
+  'PUT /payroll/:month/rule': { say: (c) => `sửa cách tính lương từ tháng ${monthOf(c.p.month)}` },
+  'POST /payroll/:month/close': { say: (c) => `chốt lương tháng ${monthOf(c.p.month)}` },
+  'DELETE /payroll/:month/close': { say: (c) => `mở lại lương tháng ${monthOf(c.p.month)}` },
+
   'PUT /reports/settings': { row: report, say: 'sửa thông báo Zalo' },
   'POST /reports/receivers/code': { say: 'tạo mã nối người nhận Zalo' },
   'DELETE /reports/receivers/:id': { about: async (db, { id }) => (await db.reportReceiver.findUnique({ where: { id }, select: { name: true } }))?.name ?? null, say: (c) => `bỏ người nhận Zalo ${c.about ?? ''}` },
@@ -152,10 +160,10 @@ export const ACTIONS: Record<string, Action> = {
 };
 
 /** Requests that are not a GET but change nothing a person decided (a login too; a failed one is still written, see log.http.ts), or are listed elsewhere (what machines send: "Nhật ký nhận dữ liệu"). */
-export const NOT_LOGGED = ['POST /auth/login', 'POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /rules/preview', 'POST /assistant/ask', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
+export const NOT_LOGGED = ['POST /auth/login', 'POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /payroll/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /assistant/listen', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
-export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
+export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /assistant/listen', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /payroll/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
 
 export function changesOf(was: Row | null, now: Row | null): Change[] {
   return Object.keys({ ...was, ...now })

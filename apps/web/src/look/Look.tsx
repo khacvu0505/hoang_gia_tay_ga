@@ -1,28 +1,38 @@
 // The small parts every page is made of: page, header, buttons in a row, loading, stripes, up and down.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { pct1 } from '../sales/sales';
+import { useWaited } from './clock';
 
-/** One page. Its blocks rise one after the other the first time it is shown, then never again. `ready`: wait for the numbers. */
-export function Page({ children, ready = true, narrow }: { children: ReactNode; ready?: boolean; narrow?: boolean }) {
+/**
+ * One page. Its blocks rise one after the other the first time it is shown, then never again. `ready`: wait for the numbers.
+ * `waiting`: the numbers belong to another day or month than the one chosen. They fade; a text says what is coming, `true` only fades (the new ones could not be loaded).
+ */
+export function Page({ children, ready = true, narrow, waiting = false }: { children: ReactNode; ready?: boolean; narrow?: boolean; waiting?: string | boolean }) {
   const [enter, setEnter] = useState(true);
+  const clock = useWaited();
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => setEnter(false), 1700);
     return () => clearTimeout(t);
   }, [ready]);
   return (
-    <div className={enter ? 'hg-page hg-enter' : 'hg-page'} style={narrow ? { maxWidth: 640 } : undefined}>
+    <div className={`hg-page${enter ? ' hg-enter' : ''}${waiting ? ' old' : ''}`} aria-busy={typeof waiting === 'string' || undefined} style={{ ...(enter && clock), ...(narrow && { maxWidth: 640 }) }}>
+      {typeof waiting === 'string' && (
+        <div className="hg-fetch" role="status">
+          <span><Loading small /> {waiting}</span>
+        </div>
+      )}
       {children}
     </div>
   );
 }
 
-export function PageHead({ title, children, actions, above }: { title: ReactNode; children?: ReactNode; actions?: ReactNode; above?: ReactNode }) {
+export function PageHead({ title, children, actions, above, beside }: { title: ReactNode; children?: ReactNode; actions?: ReactNode; above?: ReactNode; /** a link to the sister page, on the line of the title */ beside?: ReactNode }) {
   return (
     <header className="hg-head">
       <div>
         {above}
-        <h1>{title}</h1>
+        {beside ? <div className="hg-h1l"><h1>{title}</h1>{beside}</div> : <h1>{title}</h1>}
         {children && <div className="hg-lb">{children}</div>}
       </div>
       {actions && <div className="hg-acts">{actions}</div>}
@@ -65,11 +75,15 @@ export function Seg<T extends string>({ value, onChange, options, label, swipe }
   );
 }
 
-/** Progress as the stripes of a dial, 0..1. The number is always written next to it. */
-export function TickBar({ share, grow }: { share: number; grow?: boolean }) {
-  const p = `${Math.min(100, Math.max(0, share * 100))}%`;
-  const style: CSSProperties = { background: `linear-gradient(90deg, var(--col2) ${p}, var(--dim) ${p})`, ...(grow ? { flex: 1 } : {}) };
-  return <span aria-hidden className="hg-bar hg-stripes" style={style} />;
+/** Progress as a solid bar, 0..1. The number is always written next to it. `need`: a mark where it should be by now; what is past the mark is green. */
+export function TickBar({ share, need }: { share: number; need?: number }) {
+  const at = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
+  const [end, mark] = [at(share), at(Math.min(share, need ?? share))];
+  return (
+    <span aria-hidden className="hg-bar" style={{ background: `linear-gradient(90deg, var(--col) ${mark}, var(--up) ${mark} ${end}, var(--dim) ${end})` }}>
+      {need !== undefined && <i style={{ left: at(need) }} />}
+    </span>
+  );
 }
 
 /** ▲ 5,0% / ▼ 3,2% / bằng nhau. As shown, with one decimal: 0,04% is "bằng nhau". null = nothing to compare with. */

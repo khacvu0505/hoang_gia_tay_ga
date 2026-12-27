@@ -32,6 +32,8 @@ export const PAGE_LINK: Partial<Record<string, { page: PageKey; label: string }>
   attendance: { page: 'attendance', label: 'Xem Chấm công' },
 };
 
+/** The longest question, the same as on the server. */
+export const MAX_QUESTION = 500;
 const BEFORE = 6;
 /** What was said so far, for "còn CN10 thì sao?". A question without an answer is left out with its failure. */
 export function before(said: Said[]): { role: 'user' | 'assistant'; content: string }[] {
@@ -57,13 +59,21 @@ export function linesOf(text: string, people: People): { item: boolean; parts: P
     });
 }
 
+const COUNT = /((?<![\p{L}\d/.,-])\d+(?:[.,]\d+)*(?:\/\d+)?(?:%|\s?(?:tỷ|triệu|tr|đ|lượt|lần|phút|giờ|nhân viên|người|chi nhánh|câu hỏi|đi trễ|trễ|vắng)(?!\p{L})))/u;
+/** Cuts a text so that amounts and counts can be shown bold: odd places are the numbers. Dates and branch codes stay plain. */
+export const cutNumbers = (text: string) => text.split(COUNT);
+
 /** Whether to show the button: only for the owner, and only when it is set up on the server. */
+const WAS_ON = 'hg.ask'; // the last answer: the menu starts with it, so its lines do not move down when the answer comes
 export function useAssistantOn(owner: boolean): boolean {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(() => owner && localStorage.getItem(WAS_ON) === '1');
   useEffect(() => {
     if (!owner) return setOn(false);
     api<{ on?: boolean }>('/assistant')
-      .then((s) => setOn(s.on === true))
+      .then((s) => {
+        setOn(s.on === true);
+        localStorage.setItem(WAS_ON, s.on === true ? '1' : '0');
+      })
       .catch(() => setOn(false));
   }, [owner]);
   return on;

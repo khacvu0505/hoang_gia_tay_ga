@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BranchDay } from './attendanceDay';
-import { dayInRange, filterPeople, problemsFirst, readAttendanceLink, type Person } from './dayLists';
+import { dayInRange, dayOf, filterPeople, filtersFor, problemsFirst, readAttendanceLink, troubleFirst, type Person } from './dayLists';
 
 const person = (code: string, p: Partial<Person>): Person => ({
   staffId: 1, code, name: code, branchCode: 'CN01', status: 'on_time', firstIn: '07:00', lastOut: '17:40', lateMin: 0, earlyMin: 0, missingOut: false, ...p,
@@ -29,6 +29,24 @@ describe('people lists', () => {
     ['early', ['lateEarly']],
     ['missingOut', ['noOut']],
   ] as const)('%s', (key, codes) => expect(filterPeople(people, key).map((p) => p.code)).toEqual(codes));
+  it('buttons only for groups with somebody, and the one a link asked for', () => {
+    expect(filtersFor(people, 'all').map((f) => `${f.label} ${f.count}`)).toEqual(['Tất cả 6', 'Vắng 1', 'Trễ 2', 'Về sớm 1', 'Không chấm ra 1', 'Đúng giờ 2', 'Nghỉ 1']);
+    expect(filtersFor([person('ok', {})], 'all')).toEqual([]);
+    expect(filtersFor([person('ok', {})], 'late').map((f) => f.key)).toEqual(['all', 'late', 'on_time']);
+  });
+  it('trouble first, days off last, the given list stays', () => {
+    expect(troubleFirst([...people, person('later', { status: 'late', lateMin: 30 }), person('early', { earlyMin: 3 })]).map((p) => p.code)).toEqual(['gone', 'later', 'lateEarly', 'late', 'early', 'noOut', 'ok', 'free']);
+    expect(people[0].code).toBe('ok');
+  });
+  it('says the day of a person', () => {
+    const said = (p: Partial<Person>) => { const d = dayOf(person('x', p)); return `${d.times}: ${d.what.join(', ')}`; };
+    expect(said({})).toBe('vào 07:00, ra 17:40: Đúng giờ');
+    expect(said({ status: 'late', lateMin: 5, earlyMin: 9 })).toBe('vào 07:00, ra 17:40: Trễ 5 phút, Về sớm 9 phút');
+    expect(said({ lastOut: null, missingOut: true })).toBe('vào 07:00, không chấm ra: Đúng giờ');
+    expect(said({ status: 'absent', firstIn: null, lastOut: null })).toBe('không chấm công: Vắng');
+    expect(said({ firstIn: null, lastOut: null })).toBe('không có giờ chấm: Có đi làm');
+    expect(said({ firstIn: null })).toBe('không chấm vào, ra 17:40: Đúng giờ');
+  });
 });
 
 describe('branches', () => {

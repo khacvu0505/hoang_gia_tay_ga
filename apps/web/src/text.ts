@@ -18,3 +18,9 @@ export const TIME_DAY_FORMATS = TIME_FORMATS.flatMap((t) => DAY_FORMATS.map((d) 
 
 /** A typed number the Vietnamese way, as text a computer reads: "1.234" and "1.234,5" have thousands dots, "12,5" and "12.5" a decimal. */
 export const plainNumber = (typed: string) => typed.replace(/\s/g, '').replace(/\.(?=\d{3}(?!\d))/g, '').replace(',', '.');
+
+/** Tổng quan starts with it. By the time in Vietnam. */
+export function greeting() {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
+  return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+}

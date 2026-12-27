@@ -32,7 +32,7 @@ export const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86
 export const address = (name: string) => name.split(' · ').at(-1)!;
 
 const MOST_NAMES = 5;
-/** What is missing on the newest day. The same sentences as `bookGaps` in apps/web/src/sales/view.ts: Tổng quan, Kinh doanh and Zalo must say the same. */
+/** What is missing on the newest day, for the Zalo message. */
 export function bookGaps(noBook: string[], waits: string[], date: string): string[] {
   const line = (names: string[], what: string) => {
     const more = names.length - MOST_NAMES;

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Drawer, Grid } from 'antd';
 import { CopyOutlined } from '@ant-design/icons';
 import { PAGE_LABELS } from '../App';
-import { Loading } from '../look/Look';
+import { GhostRows } from '../look/Waiting';
 import { type Detail, forDev, KIND, loadProblem, time } from './log';
 
 export const pageName = (key: string) => PAGE_LABELS.find((p) => p.key === key)?.label ?? key;
@@ -59,7 +59,7 @@ export function ProblemDrawer({ code, onClose }: { code: string | null; onClose:
       }
     >
       {err && <Alert type="error" showIcon title={err} />}
-      {!d && !err && <Loading small />}
+      {!d && !err && <GhostRows n={8} />}
       {d && (
         <div style={{ display: 'grid', gap: 20, overflowWrap: 'anywhere' }}>
           <div>

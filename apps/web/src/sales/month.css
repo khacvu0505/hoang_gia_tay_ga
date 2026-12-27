@@ -1,0 +1,12 @@
+/* Revenue of a month against its KPI, and its days as columns: shared by Tổng quan, Kinh doanh and the page of a branch. The names start with ov- because Tổng quan had them first. */
+.ov-top { display: flex; justify-content: space-between; gap: 24px; } .ov-top .hg-big { margin-bottom: 0; }
+.ov-day { text-align: right; } .ov-day .hg-n { display: block; font-size: 30px; line-height: 1.25; }
+.ov-pace { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: var(--ink2); } .ov-pace b { font-weight: 600; color: var(--ink); } .ov-pace b.hg-up { color: var(--up); } .ov-pace b.hg-down { color: var(--down); }
+.ov-bar { position: relative; margin-top: 12px; padding-top: 28px; } .ov-bar .hg-bar { width: 100%; height: 14px; border-radius: 7px; }
+.ov-bar .at { position: absolute; top: 0; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--ink); }
+.ov-under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 9px 0 14px; } .ov-under b { font-weight: 600; color: var(--ink); } .ov-under .hg-mb { margin: 0; min-height: 0; }
+.ov-key { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink2); } .ov-key b { font-weight: 600; color: var(--ink); } .ov-key .need::before { content: ''; display: inline-block; width: 22px; margin-right: 7px; vertical-align: 4px; border-top: 2px dashed var(--ink2); }
+.ov-rail { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+.ov-days text { fill: var(--ink2); } .ov-days text.amt { font-size: 11.5px; } .ov-days text.hot { fill: var(--ink); } .ov-days text.no { fill: var(--acc); font-weight: 600; } .ov-days text.gap { fill: var(--ink); } .ov-days text.thin, .ov-days text.wk { font-size: 11px; }
+
+@media (max-width: 767px) { .ov-top { gap: 14px; } .ov-top .hg-big { font-size: 46px; } .ov-top .hg-lb { white-space: nowrap; } .ov-day .hg-n { font-size: 24px; } .ov-pace { font-size: 15px; } }

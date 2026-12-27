@@ -2,7 +2,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { toXlsx } from '../sales/xlsx';
 import { readAttendanceLink } from './dayLists';
-import { awayText, dayRanges, monthSheets, type MonthData } from './month';
+import { awayFirst, dayRanges, monthSheets, placesOf, type MonthData } from './month';
 
 const data: MonthData = {
   month: '2026-10', emptyDays: ['2026-10-30', '2026-10-31'],
@@ -11,10 +11,16 @@ const data: MonthData = {
 };
 
 describe('báo cáo tháng', () => {
-  it('days at other branches say where', () => {
-    expect(awayText(data.people[0])).toBe('7 (CN10)');
-    expect(awayText({ away: 9.5, awayAt: [{ code: 'CN10', days: 7 }, { code: 'CN04', days: 2.5 }] })).toBe('9,5 (CN10: 7, CN04: 2,5)');
-    expect(awayText({ away: 0, awayAt: [] })).toBe('');
+  it('branches are named by their street', () => {
+    const streets = new Map([['CN01', '394 Nguyễn Chí Thanh'], ['CN05', '702 Nguyễn Đình Chiểu']]);
+    expect(placesOf('CN01', streets)).toBe('394 Nguyễn Chí Thanh');
+    expect(placesOf('CN01, CN05', streets)).toBe('394 Nguyễn Chí Thanh và 702 Nguyễn Đình Chiểu');
+    expect(placesOf('CN99', streets)).toBe('CN99');
+  });
+  it('only the people who worked elsewhere, the longest first; the list itself keeps its order', () => {
+    const one = data.people[0], people = [{ ...one, staffId: 1, away: 2.5 }, { ...one, staffId: 2, away: 0 }, { ...one, staffId: 3, away: 14 }];
+    expect(awayFirst(people).map((p) => p.staffId)).toEqual([3, 1]);
+    expect(people.map((p) => p.staffId)).toEqual([1, 2, 3]);
   });
   it('days in a row are one range', () => {
     expect(dayRanges(['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-07'])).toBe('01/10 đến 03/10, 07/10');

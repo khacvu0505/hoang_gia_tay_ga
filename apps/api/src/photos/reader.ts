@@ -6,8 +6,9 @@ import type { PhotoKind } from '../generated/prisma/client.js';
 export const MODEL = 'gpt-6.2-sol'; // best of four in the trial of 22/12, see the plan
 /** Only says which paper a photo shows. Sorted 8 of 8 on 23/12, on a small copy of the photo. */
 export const SORT_MODEL = 'gpt-6-luna';
-/** USD per 1 million tokens, in and out, read directly (developers.openai.com/api/docs/pricing, 22/12/2026). */
-const PRICE: Record<string, [number, number]> = { 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [0.1, 0.5] };
+/** USD per 1 million tokens, in and out, read directly (developers.openai.com/api/docs/pricing, 22/12/2026).
+    gpt-transcribe is paid by the length: its "tokens in" are seconds, $0.0045 a minute (same page, 26/12/2026). */
+const PRICE: Record<string, [number, number]> = { 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [0.1, 0.5], 'gpt-transcribe': [75, 0] };
 export const costUsd = (model: string, tokensIn: number, tokensOut: number) => {
   const [i, o] = PRICE[model] ?? [10, 50]; // an unknown model counts as expensive, so the limit is never passed unseen
   return (tokensIn * i + tokensOut * o) / 1e6;

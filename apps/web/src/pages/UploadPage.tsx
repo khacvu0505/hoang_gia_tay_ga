@@ -2,6 +2,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Collapse, Form, Select, Space, Table, Tag, Typography, Upload } from 'antd';
 import { Page, PageHead } from '../look/Look';
+import { phoneRows } from '../look/phoneRows';
+import { GhostRows } from '../look/Waiting';
 import { CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
@@ -57,7 +59,7 @@ export function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [files, setFiles] = useState<FileRow[]>([]);
+  const [files, setFiles] = useState<FileRow[] | null>(null); // null = not there yet
   const [days, setDays] = useState<ReceivedDay[] | null>(null);
   const [openFile, setOpenFile] = useState<number | null>(null);
   const [drawerUsed, setDrawerUsed] = useState(false);
@@ -90,7 +92,10 @@ export function UploadPage() {
   const load = useCallback(() => {
     api<FileRow[]>('/uploads')
       .then(setFiles)
-      .catch((e: Error) => setProblem({ type: 'error', text: `Không tải được danh sách file: ${e.message}` }));
+      .catch((e: Error) => {
+        setFiles((f) => f ?? []);
+        setProblem({ type: 'error', text: `Không tải được danh sách file: ${e.message}` });
+      });
     loadDays()
       .then(setDays)
       .catch(() => setDays(null)); // only the reminder line is missing then
@@ -238,7 +243,7 @@ export function UploadPage() {
           />
         )}
 
-        <Suspense fallback="Đang mở bảng công…">
+        <Suspense fallback={<GhostRows />}>
           {step === 1 && grid && file && (
             <MonthReview
               key={savedSheets.length}
@@ -257,7 +262,7 @@ export function UploadPage() {
           {saved && <MonthDone result={saved} sheets={(grid?.sheets ?? []).filter((s) => !savedSheets.includes(s))} onSheet={(s) => void nextSheet(s)} onAgain={restart} onDetail={() => showFile(saved.fileId)} />}
         </Suspense>
 
-        {step === 2 && result && <Done result={result} now={files.find((f) => f.id === result.fileId)} onAgain={restart} onDetail={() => showFile(result.fileId)} />}
+        {step === 2 && result && <Done result={result} now={files?.find((f) => f.id === result.fileId)} onAgain={restart} onDetail={() => showFile(result.fileId)} />}
       </Card>
 
       {step !== 1 && <WaitingRows key={version} fileId={rowsOf} onAllFiles={() => setRowsOf(undefined)} jump={jump} onChanged={load} />}
@@ -267,14 +272,15 @@ export function UploadPage() {
           <Table<FileRow>
             size="small"
             rowKey="id"
-            dataSource={files}
-            scroll={{ x: 'max-content' }}
+            loading={files === null}
+            dataSource={files ?? []}
             locale={{ emptyText: 'Chưa nhập file nào' }}
             onRow={(f) => ({ onClick: () => showFile(f.id), style: { cursor: 'pointer' } })}
             pagination={{ defaultPageSize: 25, hideOnSinglePage: true, showSizeChanger: false }}
-            columns={[
-              { title: 'Lúc nhập', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
+            {...phoneRows<FileRow>([
+              { phone: 'left', title: 'Lúc nhập', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
               {
+                phone: 'wide',
                 title: 'File',
                 dataIndex: 'filename',
                 render: (v: string, f) => (
@@ -285,8 +291,9 @@ export function UploadPage() {
                   </>
                 ),
               },
-              { title: 'Lượt chấm đã nhận', dataIndex: 'punches', align: 'right', render: (n: number, f) => (f.kind === 'month_grid' ? '' : num(n)) },
+              { phone: ['left', 'Lượt chấm đã nhận'], title: 'Lượt chấm đã nhận', dataIndex: 'punches', align: 'right', render: (n: number, f) => (f.kind === 'month_grid' ? '–' : num(n)) },
               {
+                phone: ['right', 'Cần xử lý'],
                 title: 'Cần xử lý',
                 dataIndex: 'errorsOpen',
                 align: 'right',
@@ -304,7 +311,7 @@ export function UploadPage() {
                     <Typography.Text type="success">✓ Không còn</Typography.Text>
                   ),
               },
-            ]}
+            ])}
           />
         </Card>
       )}

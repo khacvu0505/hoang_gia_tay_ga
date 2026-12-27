@@ -91,7 +91,7 @@ function Days({ title, list, other, otherText, branches, choices, onChoose, busy
         <Typography.Text strong style={{ marginRight: 'auto' }}>{title}</Typography.Text>
         {list.length > 1 && (
           <>
-            <Button disabled={busy} onClick={() => every('sheet')}>Chọn hết theo sheet</Button>
+            <Button disabled={busy} onClick={() => every('sheet')}>Chọn hết theo file này</Button>
             <Button disabled={busy} onClick={() => every(other)}>{otherText}</Button>
           </>
         )}

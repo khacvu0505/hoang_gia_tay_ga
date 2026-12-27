@@ -52,6 +52,13 @@ export function kpiOutlook(revenueMonth: number, target: number, date: string): 
 }
 export type PaceStatus = 'ahead' | 'near' | 'behind';
 
+/** The three groups of branches, the slowest first, with their names everywhere in the app. */
+export const GROUPS: { status: PaceStatus; name: string }[] = [
+  { status: 'behind', name: 'Chậm nhiều' },
+  { status: 'near', name: 'Hơi chậm' },
+  { status: 'ahead', name: 'Kịp KPI' },
+];
+
 /** Brand = the part of the branch name before " · " (e.g. "Nồi Tay Ga · 140 Lê Văn Sỹ"). */
 export const brandOf = (name: string) => name.split(' · ')[0].trim();
 
@@ -132,14 +139,6 @@ export function branchMonth(
       ...kpiOutlook(revenueMonth, target, date),
     };
   });
-}
-
-/** The branches furthest behind KPI ("Chậm" only), worst first, at most `limit`: for "Cần chú ý" on Tổng quan. */
-export function behindBranches(month: BranchMonth[], limit = 3): BranchMonth[] {
-  return month
-    .filter((m) => m.status === 'behind')
-    .sort((a, b) => a.reached - b.reached)
-    .slice(0, limit);
 }
 
 /** Percent with one decimal, Vietnamese comma: 0.6129 → "61,3%". Used where reached and pace sit close together. */

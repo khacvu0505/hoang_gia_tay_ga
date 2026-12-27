@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Table, Tag, Typography } from 'antd';
 import { REASON_LABEL, type Field } from '../api';
+import { phoneRows } from '../look/phoneRows';
 import { showTime, showType } from '../plainText';
 import type { ErrorRow } from './FixRowModal';
 
@@ -22,13 +23,12 @@ export function RowsTable({ rows, loading, actions }: { rows: ErrorRow[]; loadin
       loading={loading}
       dataSource={rows}
       pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
-      scroll={{ x: 'max-content' }}
       locale={{ emptyText: 'Không có dòng nào' }}
-      columns={[
-        { title: 'Vấn đề', key: 'reason', render: (_, r) => <Tag title={r.reasonText}>{REASON_LABEL[r.reason] ?? r.reason}</Tag> },
-        ...FIELDS.map((f) => ({ title: COLUMN_TITLE[f], key: f, render: (_: unknown, r: ErrorRow) => cell(f, r) })),
-        { title: '', key: 'act', fixed: 'right' as const, align: 'right' as const, render: (_, r) => actions(r) },
-      ]}
+      {...phoneRows<ErrorRow>([
+        { phone: 'left', title: 'Vấn đề', key: 'reason', render: (_, r) => <Tag title={r.reasonText}>{REASON_LABEL[r.reason] ?? r.reason}</Tag> },
+        ...FIELDS.map((f) => ({ phone: ['wide', COLUMN_TITLE[f]] as ['wide', string], title: COLUMN_TITLE[f], key: f, render: (_: unknown, r: ErrorRow) => cell(f, r) })),
+        { phone: 'right', title: '', key: 'act', align: 'right' as const, render: (_, r) => actions(r) },
+      ])}
     />
   );
 }

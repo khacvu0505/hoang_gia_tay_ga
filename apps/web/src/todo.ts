@@ -37,13 +37,17 @@ export function usePhotoHealth(): Health | null {
   return h;
 }
 
+const HAD_PHOTOS = 'hg.ledger'; // the last answer: the menu starts with it, so its lines do not move when the answer comes
 /** Sổ thu pages (not lines) waiting on Duyệt sổ thu. `any` = false: no photo was read yet, so the menu does not show the page. */
 export function useLedgerCount(): { todo: number; any: boolean } {
-  const [c, setC] = useState({ todo: 0, any: false });
+  const [c, setC] = useState(() => ({ todo: 0, any: localStorage.getItem(HAD_PHOTOS) === '1' }));
   useEffect(() => {
     const load = () =>
       api<{ todo: number; any: boolean }>('/ledger/count')
-        .then((x) => setC({ todo: x.todo ?? 0, any: x.any === true }))
+        .then((x) => {
+          setC({ todo: x.todo ?? 0, any: x.any === true });
+          localStorage.setItem(HAD_PHOTOS, x.any === true ? '1' : '0');
+        })
         .catch(() => {}); // keep the last answer: the menu item must not come and go with the network
     void load();
     // Photos are read in the background on the server, also at night: ask again on every page change and on coming back to the tab.

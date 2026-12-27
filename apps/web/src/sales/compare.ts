@@ -54,28 +54,14 @@ export function compareLines(periods: Period[], keep?: Set<string>): CompareLine
   });
 }
 
+/** "86%": how much of the days could be compared. The days of all branches are added up, so "300/330 ngày" fits no calendar. Never 100% while a day is missing. */
+export const comparedShare = (l: Pick<CompareLine, 'days' | 'matched'>) => `${Math.floor((l.matched / l.days) * 100)}%`;
+
 /** The difference in words: "tháng này ít hơn 100,4 tr". */
 export function gapWords(now: number, before: number, words = { these: 'tháng này', both: 'hai tháng' }): string {
   const gap = now - before;
   if (Math.abs(gap) < 50_000) return `${words.both} bằng nhau`; // less than 0,1 tr
   return `${words.these} ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} ${money(Math.abs(gap))}`;
-}
-
-/** The columns of one period, for the same branches as the totals. */
-export const compareBars = (p: Period, keep?: Set<string>) =>
-  p.bars.map((bar, i) => {
-    const mine = p.branches.filter((b) => !keep || keep.has(b.code));
-    return { ...bar, now: mine.reduce((a, b) => a + b.bars[i][0], 0), before: mine.reduce((a, b) => a + b.bars[i][1], 0) };
-  });
-
-/** Up and down the most, only branches with enough days on both sides. */
-export function movers(p: Period, keep: Set<string>, limit: number) {
-  const all = [...keep]
-    .map((code) => ({ code, change: compareLines([p], new Set([code]))[0].change }))
-    .filter((m): m is { code: string; change: number } => m.change !== null)
-    .sort((a, b) => b.change - a.change);
-  const shown = (m: { change: number }) => Math.round(m.change * 1000);
-  return { up: all.filter((m) => shown(m) > 0).slice(0, limit), down: all.filter((m) => shown(m) < 0).slice(-limit).reverse() };
 }
 
 /** Asked again for another day; the old numbers stay until the new ones are there. */

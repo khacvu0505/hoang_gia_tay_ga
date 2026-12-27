@@ -6,6 +6,7 @@ import { ApiError } from '../api';
 import { fmt, isTempCode, loadBranches, loadStaff, type Branch, type Staff } from '../catalog/catalog';
 import { go } from '../App';
 import { useAskBeforeLeaving } from '../leave';
+import { GhostRows } from '../look/Waiting';
 import { addressOf, foldSearch } from '../text';
 import { MonthCompare } from './MonthCompare';
 import { askBranches, askPerson, branchIdOf, changeColor, clash, dateOffers, firstAnswers, isPlain, likely, listedAt, markKey, monthText, moveOffers, NEW, notInGrid, openQuestions, personOf, previewMonth, saveMonth, startAnswers, startChoices, totalOf, workText, type Answers, type Choice, type MonthChange, type MonthPreview, type MonthQuestion, type MonthResult, type MonthRow } from './month';
@@ -96,7 +97,7 @@ export function MonthReview({ file, first, onBack, onSaved }: Props) {
         <div>{back}</div>
       </Shell>
     );
-  if (!lists) return <Shell title={`Bảng công tháng ${monthText(p.month)}`} file={file.name}>{problem ?? 'Đang tải danh sách nhân viên…'}<div>{back}</div></Shell>;
+  if (!lists) return <Shell title={`Bảng công tháng ${monthText(p.month)}`} file={file.name}>{problem || <GhostRows />}<div>{back}</div></Shell>;
 
   const { staff, branches } = lists;
   const staffOptions = staff.map((s) => ({ value: s.id, label: `${s.code} – ${s.name} (${s.branch.code})` }));

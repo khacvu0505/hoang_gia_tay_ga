@@ -126,16 +126,16 @@ describe('month review', () => {
     const labels = (x: MonthQuestion) => choicesOf(x, 'CN01').map((c) => c.label);
 
     it('each choice says what the day becomes', () => {
-      expect(labels(q({ why: 'off', machine: at }))).toEqual(['Theo sheet: nghỉ', 'Theo máy: có đi làm']);
-      expect(labels(q({ why: 'no_punch', sheet: '0,5' }))).toEqual(['Theo sheet: nửa ngày', 'Theo máy: vắng']);
-      expect(labels(q({ why: 'branch', machine: at, sheet: 'CN05', old: '1' }))).toEqual(['Theo sheet: làm ở CN05', 'Theo máy: làm ở CN02', 'Giữ số cũ: làm ở CN01']);
-      expect(labels(q({ sheet: null, old: '07:35' }))).toEqual(['Theo sheet: để trống', 'Giữ số cũ: vào 07:35']);
-      expect(labels(q({ old: 'OFF', oldChoice: 'machine', sheet: '1' }))).toEqual(['Theo sheet: cả ngày', 'Giữ số cũ: theo máy']);
+      expect(labels(q({ why: 'off', machine: at }))).toEqual(['Theo file này: nghỉ', 'Theo máy: có đi làm']);
+      expect(labels(q({ why: 'no_punch', sheet: '0,5' }))).toEqual(['Theo file này: nửa ngày', 'Theo máy: vắng']);
+      expect(labels(q({ why: 'branch', machine: at, sheet: 'CN05', old: '1' }))).toEqual(['Theo file này: làm ở CN05', 'Theo máy: làm ở CN02', 'Giữ số cũ: làm ở CN01']);
+      expect(labels(q({ sheet: null, old: '07:35' }))).toEqual(['Theo file này: để trống', 'Giữ số cũ: vào 07:35']);
+      expect(labels(q({ old: 'OFF', oldChoice: 'machine', sheet: '1' }))).toEqual(['Theo file này: cả ngày', 'Giữ số cũ: theo máy']);
     });
 
     it('the branch is named when it is what differs', () => {
-      expect(labels(q({ why: 'branch', machine: at, sheet: '1' }))).toEqual(['Theo sheet: làm ở CN01', 'Theo máy: làm ở CN02']);
-      expect(labels(q({ why: 'branch', machine: at, sheet: '0,5' }))[0]).toBe('Theo sheet: nửa ngày ở CN01');
+      expect(labels(q({ why: 'branch', machine: at, sheet: '1' }))).toEqual(['Theo file này: làm ở CN01', 'Theo máy: làm ở CN02']);
+      expect(labels(q({ why: 'branch', machine: at, sheet: '0,5' }))[0]).toBe('Theo file này: nửa ngày ở CN01');
       expect(labels(q({ sheet: '1', old: '0,5', oldAt: 'CN04' }))[1]).toBe('Giữ số cũ: nửa ngày ở CN04');
     });
 
@@ -160,7 +160,7 @@ describe('month review', () => {
     });
 
     it('says what the machine has', () => {
-      expect([machineText(q({ machine: at })), machineText(q())]).toEqual(['Máy: 07:20 – ? ở CN02', 'Máy: không có lượt chấm']);
+      expect([machineText(q({ machine: at })), machineText(q())]).toEqual(['Máy chấm công: vào 07:20, không chấm ra, ở CN02', 'Máy chấm công: không có lượt nào']);
     });
 
     it('starts at the sheet; a choice stays only while that day still has it', () => {

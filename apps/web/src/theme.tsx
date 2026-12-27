@@ -1,5 +1,5 @@
 // Light/dark theme. Dark unless this person chose light; the choice is saved in this browser.
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ConfigProvider, theme as antTheme, type ThemeConfig } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import '@fontsource/be-vietnam-pro/400.css';
@@ -8,8 +8,10 @@ import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource-variable/saira/standard.css';
 import './look/look.css';
+import './look/phone.css';
 import { Loading } from './look/Look';
 import { still } from './look/motion';
+import { TOUCH, useMedia } from './look/screen';
 
 // The same colours as the variables in look/look.css, for the antd parts. Brand red stays on the logo only.
 const SYSTEM_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
@@ -19,7 +21,7 @@ const LIGHT: typeof DARK = { bg: '#eef2f1', card: '#ffffff', up: '#ffffff', line
 /** A click beside a window must not throw away what was typed in it. Huỷ, × and Esc still close it. */
 const KEEP_OPEN = { mask: { closable: false } };
 
-function antdTheme(dark: boolean, phone = false): ThemeConfig {
+function antdTheme(dark: boolean, touch: boolean): ThemeConfig {
   const c = dark ? DARK : LIGHT;
   const chosen = dark ? '#1a2629' : '#e9efee';
   const main = { colorPrimary: c.acc, colorPrimaryHover: c.accUp, colorPrimaryActive: c.acc };
@@ -27,7 +29,7 @@ function antdTheme(dark: boolean, phone = false): ThemeConfig {
     algorithm: dark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
     token: {
       motion: !still(),
-      ...(phone ? { controlHeight: 44, controlHeightSM: 44, controlHeightLG: 48 } : { controlHeight: 36 }),
+      ...(touch ? { controlHeight: 44, controlHeightSM: 44, controlHeightLG: 48 } : { controlHeight: 36 }),
       borderRadius: 9,
       borderRadiusLG: 14,
       fontFamily: `'Be Vietnam Pro', ${SYSTEM_FONT}`,
@@ -65,7 +67,7 @@ function antdTheme(dark: boolean, phone = false): ThemeConfig {
     },
     components: {
       Button: { ...main, primaryColor: c.onAcc, primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none' },
-      DatePicker: { cellHeight: phone ? 34 : 26 },
+      DatePicker: { cellHeight: touch ? 34 : 26, ...(touch ? { timeCellHeight: 40 } : {}) },
       Drawer: { motionDurationSlow: '0.28s', colorBgElevated: c.bg },
       Table: { headerBg: 'transparent', headerColor: c.ink2, headerSplitColor: 'transparent', rowHoverBg: chosen, headerSortActiveBg: 'transparent', headerSortHoverBg: chosen, bodySortBg: 'transparent' },
       Card: { headerBg: 'transparent' },
@@ -74,12 +76,6 @@ function antdTheme(dark: boolean, phone = false): ThemeConfig {
     },
   };
 }
-
-const PHONE = window.matchMedia('(max-width: 767px)');
-const onPhone = (changed: () => void) => {
-  PHONE.addEventListener('change', changed);
-  return () => PHONE.removeEventListener('change', changed);
-};
 
 export type ThemeMode = 'light' | 'dark';
 const KEY = 'hg.theme';
@@ -108,8 +104,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }),
     [dark],
   );
-  const phone = useSyncExternalStore(onPhone, () => PHONE.matches);
-  const theme = useMemo(() => antdTheme(dark, phone), [dark, phone]);
+  const touch = useMedia(TOUCH);
+  const theme = useMemo(() => antdTheme(dark, touch), [dark, touch]);
 
   return (
     <ThemeCtx.Provider value={ctx}>

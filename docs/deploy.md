@@ -79,6 +79,8 @@ Dùng khi link phải giống hệt máy bạn, có cả ảnh từ Drive. Đây
 4. 🔴 `pnpm cloud:copy`: **xóa sạch database trên Railway**, chép dữ liệu máy này lên. Lỗi giữa chừng thì Railway giữ nguyên như cũ.
 5. 🔴 Tắt lại Public Access. Mọi người phải đăng nhập lại bằng mật khẩu `CLOUD_OWNER_PASSWORD`.
 
+**Cách gọn, thay cho bước 2–4 (26/12):** bật Public Access và bấm Deploy, điền `.env.cloud` ở thư mục gốc (không lên git), rồi chạy `pnpm cloud:sync --dry-run` để so, `pnpm cloud:sync` để sao lưu Railway vào `~/hoanggia-backup` và chép. Các dòng cần có: `CLOUD_API_URL`, `CLOUD_DB_HOST`, `CLOUD_DB_PORT`, `CLOUD_DB_USER`, `CLOUD_DB_NAME`, `CLOUD_DB_PASSWORD` (`POSTGRES_PASSWORD` trên Railway), `CLOUD_OWNER_PASSWORD`. Host và cổng đổi mỗi lần bật lại Public Access.
+
 Hai máy cùng quét một thư mục Drive: ảnh mới sẽ được đọc (và tính tiền) hai lần. Muốn tránh thì đặt `PHOTO_READ_LIMIT_USD=0` ở một bên.
 
 ## 4. Sau đó

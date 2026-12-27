@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Card, Divider, Modal, Radio, Space, Switch, Tag, Typography } from 'antd';
 import { Loading, Page, PageHead } from '../look/Look';
+import { PageFrame } from '../look/Waiting';
 import { TimeBox } from '../look/TimeBox';
 import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -56,7 +57,7 @@ export function NotificationsPage() {
     }
   }
 
-  if (!data) return err ? <Alert type="error" showIcon title={`Không tải được: ${err}`} /> : <Loading />;
+  if (!data) return err ? <Alert type="error" showIcon title={`Không tải được: ${err}`} /> : <PageFrame page="notifications" title="Thông báo" />;
   const problem = blocker(data);
   const setTime = (i: number, t: string) => {
     if (t === data.times[i]) return;

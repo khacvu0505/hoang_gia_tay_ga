@@ -69,7 +69,7 @@ Xem chi tiết: https://example.com`);
   });
   it('some days without a partner: says on how many it compares; equal is not a drop', () => {
     const text = morningText({ ...quiet, sales: { ...month, branches: [shop('A', 40e6, 40e6, { matched: 20, total: 50e6 })] } });
-    expect(text).toMatch(/Thu 50 tr\nKhông đổi so với 01–23\/11 \(40 tr\)\nSo trên 20\/23 ngày sổ có ở cả hai tháng$/);
+    expect(text).toMatch(/Thu 50 tr\nKhông đổi so với 01–23\/11 \(40 tr\)\nChỉ so được 86% số ngày, các ngày còn lại tháng trước chưa có sổ thu$/);
   });
 
   it('on the 2nd the month is one day', () => {

@@ -15,6 +15,17 @@ export const newestFrom = (lastDate: string) => dayjs(lastDate).subtract(NEWEST 
 /** The month to open so that this day is in the list; empty when it is among the newest days. */
 export const monthToOpen = (date: string, lastDate: string) => (date >= newestFrom(lastDate) ? '' : date.slice(0, 7));
 
+/** Where the person helped out in these days, the longest first; half a day counts 0,5, as in Bảng công tháng. */
+export function awayOf(days: Day[]): { code: string; days: number; dates: string[] }[] {
+  const by = new Map<string, { code: string; days: number; dates: string[] }>();
+  for (const d of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (!d.at || (d.status !== 'on_time' && d.status !== 'late')) continue;
+    const x = by.get(d.at) ?? { code: d.at, days: 0, dates: [] };
+    by.set(d.at, { ...x, days: x.days + (d.mark === 'half' ? 0.5 : 1), dates: [...x.dates, d.date] });
+  }
+  return [...by.values()].sort((a, b) => b.days - a.days);
+}
+
 export type Kind = 'full' | 'half' | 'off' | 'absent';
 export type Typed = { kind: Kind | null; /** Code of the branch. */ branch: string; at: string | null };
 

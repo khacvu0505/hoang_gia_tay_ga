@@ -145,7 +145,7 @@ describe('kế toán', () => {
   it('is refused every part of the settings, also to make or change an account', async () => {
     const cookie = await as('ketoan', 'mat-khau-kt');
     for (const path of ['/users', '/rules', '/sources/keys', '/photos/folders', '/reports/settings', '/assistant', '/log/status', '/log/problems', '/log/actions', '/summary/range']) await http().get(path).set('Cookie', cookie).expect(403);
-    for (const path of ['/users', '/users/2/password', '/users/2/lock', '/rules', '/rules/preview', '/sources/keys', '/summary/rebuild', '/assistant/ask', '/reports/test']) await http().post(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
+    for (const path of ['/users', '/users/2/password', '/users/2/lock', '/rules', '/rules/preview', '/sources/keys', '/summary/rebuild', '/assistant/ask', '/assistant/listen', '/reports/test']) await http().post(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
     for (const path of ['/users/2', '/photos/folders/1', '/reports/settings']) await http().put(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
     expect(fake.users[1].role).toBe('accountant');
   });
@@ -188,6 +188,8 @@ it('the routes open to others than the owner are exactly these', () => {
     'GET /customers', 'GET /customers/:id', 'GET /customers/plate/:plate', 'POST /customers', 'PUT /customers/:id', 'POST /customers/:id/bikes', 'DELETE /customers/:id',
     'POST /catalog/branches', 'PUT /catalog/branches/:id', 'DELETE /catalog/branches/:id', 'PUT /catalog/staff/:id', 'DELETE /catalog/staff/:id', 'DELETE /catalog/staff/:id/move', 'DELETE /catalog/aliases/:id',
     'POST /closures', 'PUT /closures/:id', 'DELETE /closures/:id', 'DELETE /errors/words/:word', 'PUT /photos/:id/kind', 'POST /photos/scan',
+    // Bảng lương; opening a closed month again is for the owner
+    'GET /payroll/:month', 'POST /payroll/preview', 'PUT /payroll/:month/lines', 'PUT /payroll/:month/rule', 'POST /payroll/:month/close',
     // the daily work
     'GET /auth/me', 'GET /branches', 'GET /catalog/branches', 'GET /catalog/staff', 'GET /closures', 'GET /dashboard/branches', 'GET /dashboard/days',
     'GET /dashboard/meta', 'GET /dashboard/month', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/health', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /ledger/uploads', 'GET /search',

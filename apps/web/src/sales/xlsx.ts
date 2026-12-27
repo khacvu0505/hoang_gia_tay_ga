@@ -1,10 +1,10 @@
 // Writes a small .xlsx file: a few sheets of text, amounts and days. Only what the reports need, on top of fflate (zip).
 import { strToU8, zipSync } from 'fflate';
 
-export type Cell = string | number | null | { day: string } | { bold: string };
+export type Cell = string | number | null | { day: string } | { bold: string | number };
 export type SheetData = { name: string; widths: number[]; rows: Cell[][] };
 
-const STYLE = { bold: 1, amount: 2, day: 3 };
+const STYLE = { bold: 1, amount: 2, day: 3, sum: 4 };
 // Characters XML does not allow at all would make Excel refuse the file.
 // eslint-disable-next-line no-control-regex
 const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -17,8 +17,9 @@ function cell(c: Cell, ref: string): string {
   // The amount style has no decimals: half a day would show as a whole one.
   if (typeof c === 'number') return `<c r="${ref}"${Number.isInteger(c) ? ` s="${STYLE.amount}"` : ''}><v>${c}</v></c>`;
   if (typeof c === 'object' && 'day' in c) return `<c r="${ref}" s="${STYLE.day}"><v>${excelDay(c.day)}</v></c>`;
+  if (typeof c === 'object' && typeof c.bold === 'number') return `<c r="${ref}" s="${Number.isInteger(c.bold) ? STYLE.sum : STYLE.bold}"><v>${c.bold}</v></c>`;
   // Always as text: a phone keeps its first 0, and nothing written on a paper can run as a formula.
-  const [text, style] = typeof c === 'string' ? [c, ''] : [c.bold, ` s="${STYLE.bold}"`];
+  const [text, style] = typeof c === 'string' ? [c, ''] : [c.bold as string, ` s="${STYLE.bold}"`];
   return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(text)}</t></is></c>`;
 }
 
@@ -32,7 +33,7 @@ const sheet = ({ widths, rows }: SheetData) =>
     .map((r, y) => `<row r="${y + 1}">${r.map((c, x) => cell(c, `${column(x)}${y + 1}`)).join('')}</row>`)
     .join('')}</sheetData></worksheet>`;
 
-const STYLES = `${HEAD}<styleSheet xmlns="${MAIN}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+const STYLES = `${HEAD}<styleSheet xmlns="${MAIN}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`;
 
 export function toXlsx(sheets: SheetData[]): Uint8Array<ArrayBuffer> {
   const files: Record<string, string> = {

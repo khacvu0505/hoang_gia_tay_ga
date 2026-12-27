@@ -134,7 +134,7 @@ export class Facts {
               change: change(share),
               difference: money(Math.abs(all.now - all.before)),
               // Only the days with a sổ thu on both sides are compared, so this can be less than the revenue above.
-              ...(all.matched < all.days ? { compared_part_of_revenue: money(all.now), compared_days: `${all.matched} trong ${all.days} ngày sổ` } : {}),
+              ...(all.matched < all.days ? { compared_part_of_revenue: money(all.now), compared_days: `${Math.floor((all.matched / all.days) * 100)}% số ngày, các ngày còn lại kỳ trước chưa có sổ thu` } : {}),
             },
       ...(only
         ? { branch: only.code, name: only.name, revenue_rank: `${rank(only)}/${ranked.length}` }

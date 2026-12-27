@@ -62,7 +62,7 @@ export function choicesOf(q: MonthQuestion, own: string): { value: 'sheet' | 'ma
   };
   const machine = q.why === 'no_punch' ? 'vắng' : q.why === 'branch' ? `làm ở ${q.machine!.branch}` : 'có đi làm';
   return [
-    { value: 'sheet', label: `Theo sheet: ${cell(q.sheet, own)}` },
+    { value: 'sheet', label: `Theo file này: ${cell(q.sheet, own)}` },
     ...(q.why ? [{ value: 'machine' as const, label: `Theo máy: ${machine}` }] : []),
     ...(q.old !== null ? [{ value: 'old' as const, label: `Giữ số cũ: ${q.oldChoice === 'machine' ? 'theo máy' : cell(q.old, q.oldAt ?? own)}` }] : []),
   ];
@@ -85,7 +85,7 @@ export function outcome(q: MonthQuestion, c: Choice, codeOf: (branchId: number) 
 }
 
 /** What the machine has of that day, in words. */
-export const machineText = (q: MonthQuestion) => (q.machine ? `Máy: ${q.machine.in ?? '?'} – ${q.machine.out ?? '?'} ở ${q.machine.branch}` : 'Máy: không có lượt chấm');
+export const machineText = (q: MonthQuestion) => (q.machine ? `Máy chấm công: ${q.machine.in ? `vào ${q.machine.in}` : 'không chấm vào'}, ${q.machine.out ? `ra ${q.machine.out}` : 'không chấm ra'}, ở ${q.machine.branch}` : 'Máy chấm công: không có lượt nào');
 
 /** Every day starts at the sheet. What was chosen before stays, when that day is still asked and still has that choice. */
 export const startChoices = (questions: MonthQuestion[], before: Record<string, Choice> = {}): Record<string, Choice> =>

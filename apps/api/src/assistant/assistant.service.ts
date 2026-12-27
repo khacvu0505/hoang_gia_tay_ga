@@ -2,11 +2,13 @@ import { BadRequestException, HttpException, Injectable, Logger } from '@nestjs/
 import { costUsd } from '../photos/reader.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnToday } from '../sales/sales.service.js';
-import { Ai, type Message } from './ai.js';
+import { Ai, AUDIO, LISTEN_MODEL, type Message } from './ai.js';
 import { answer } from './answer.js';
 import type { Chart } from './chart.js';
 import { STAFF } from './check.js';
 import { Facts } from './facts.js';
+import { asWritten } from './spoken.js';
+import { address } from './words.js';
 
 const DEFAULT_LIMIT_USD = 5;
 const MAX_QUESTION = 500;
@@ -55,12 +57,27 @@ export class AssistantService {
   }
 
   async ask(userId: number, messages: Message[]): Promise<Reply> {
-    if (!this.ai.configured || this.limitUsd === 0) throw new HttpException('Trợ lý chưa được bật.', 503);
-    if ((await this.spentUsd()) >= this.limitUsd) throw new HttpException('Trợ lý đã dùng hết mức chi của tháng này. Hãy xem số trên các trang.', 429);
+    await this.mayUse();
     const a = await answer(this.ai, this.facts, messages, ({ tokensIn, tokensOut }) => this.prisma.assistantUse.create({ data: { userId, model: this.ai.model, tokensIn, tokensOut } }));
     // Not the question or the answer: they can hold names. Which numbers were refused is enough to look into it.
     if (!a.sure) this.log.warn(`No sure answer (asked: ${a.called.join(', ') || 'nothing'}; not in the data: ${a.strange.join(', ') || '-'})`);
     return { text: a.text, pages: a.pages, people: await this.people(a), chart: a.chart };
+  }
+
+  /** The words of a recording, for the text box. The recording is not kept: no file, no DB, no log. */
+  async listen(userId: number, file: { buffer: Buffer; mimetype: string }): Promise<{ text: string }> {
+    const type = file.mimetype.split(';')[0].trim();
+    if (!(type in AUDIO) || !file.buffer.length) throw new BadRequestException('Không nghe được bản ghi âm này. Anh/chị thử lại, hoặc gõ câu hỏi.');
+    await this.mayUse();
+    const streets = [...new Set((await this.facts.branches()).map((b) => address(b.name).replace(/^\d+\S*\s+/, '')))];
+    const { text, seconds } = await this.ai.hear(file.buffer, type, streets);
+    await this.prisma.assistantUse.create({ data: { userId, model: LISTEN_MODEL, tokensIn: seconds, tokensOut: 0 } }); // seconds, see PRICE
+    return { text: asWritten(text, streets).slice(0, MAX_QUESTION) };
+  }
+
+  private async mayUse(): Promise<void> {
+    if (!this.ai.configured || this.limitUsd === 0) throw new HttpException('Trợ lý chưa được bật.', 503);
+    if ((await this.spentUsd()) >= this.limitUsd) throw new HttpException('Trợ lý đã dùng hết mức chi của tháng này. Hãy xem số trên các trang.', 429);
   }
 
   /** Names for the codes in an answer and its chart, looked up here so they never go to the AI. */

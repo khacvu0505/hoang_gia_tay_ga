@@ -2,6 +2,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Alert, App, Button, Card, Col, Collapse, DatePicker, Row, Space, Table, Tag, theme, Typography } from 'antd';
 import { Page, PageHead } from '../look/Look';
+import { phoneRows } from '../look/phoneRows';
+import { GhostRows } from '../look/Waiting';
 import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
 import { api } from '../api';
@@ -57,7 +59,7 @@ export function SourcesPage() {
               {lastDay ? `Có số liệu đến ngày ${fmt(lastDay.date)}.` : 'Không có số liệu trong 14 ngày gần đây.'}
             </>
           ) : (
-            !loading && !err && 'Chưa nhập file nào.'
+            loading ? <GhostRows n={2} d={22} /> : !err && 'Chưa nhập file nào.'
           )}{' '}
           <a onClick={() => go('upload')}>Nhập chấm công ›</a>
         </SourceCard>
@@ -71,7 +73,7 @@ export function SourcesPage() {
       </Row>
 
       <Card size="small" title="Chấm công 14 ngày gần đây">
-        <DayStrip days={days} today={today} />
+        {loading ? <GhostRows n={2} /> : <DayStrip days={days} today={today} />}
       </Card>
 
       <Card size="small" title="Nhật ký nhận dữ liệu" extra={<Typography.Text type="secondary">bấm để xem</Typography.Text>}>
@@ -80,7 +82,6 @@ export function SourcesPage() {
           rowKey="id"
           loading={loading}
           dataSource={files}
-          scroll={{ x: 'max-content' }}
           pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
           locale={{ emptyText: 'Chưa nhận dữ liệu nào' }}
           onRow={(f) => ({
@@ -90,12 +91,13 @@ export function SourcesPage() {
             },
             style: { cursor: 'pointer' },
           })}
-          columns={[
-            { title: 'Lúc nhận', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
-            { title: 'Cách gửi', dataIndex: 'method', render: (m: FileRow['method']) => (m === 'api' ? <Tag>Máy tự gửi</Tag> : <Tag>Nhập file</Tag>) },
-            { title: 'Tên', dataIndex: 'filename', render: (v: string) => <a>{v}</a> },
-            { title: 'Lượt chấm', dataIndex: 'punches', align: 'right' },
+          {...phoneRows<FileRow>([
+            { phone: 'left', title: 'Lúc nhận', dataIndex: 'uploadedAt', render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
+            { phone: 'right', title: 'Cách gửi', dataIndex: 'method', render: (m: FileRow['method']) => (m === 'api' ? <Tag>Máy tự gửi</Tag> : <Tag>Nhập file</Tag>) },
+            { phone: 'wide', title: 'Tên', dataIndex: 'filename', render: (v: string) => <a>{v}</a> },
+            { phone: ['left', 'Lượt chấm'], title: 'Lượt chấm', dataIndex: 'punches', align: 'right' },
             {
+              phone: ['right', 'Cần xử lý'],
               title: 'Cần xử lý',
               dataIndex: 'errorsOpen',
               align: 'right',
@@ -113,7 +115,7 @@ export function SourcesPage() {
                   0
                 ),
             },
-          ]}
+          ])}
         />
       </Card>
 

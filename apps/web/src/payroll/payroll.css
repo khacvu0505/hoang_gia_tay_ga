@@ -1,0 +1,82 @@
+/* Bảng lương. The box on top: what is left to pay, how it comes about, what to do next. */
+.hg-panel.hg-paytop { padding-block: 18px; }
+.hg-paytop .sums { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px 40px; } .hg-paytop .hg-big { margin: 4px 0 0; font-size: 46px; }
+.hg-paytop dl { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 0; } .hg-paytop dd { margin: 0; font-size: 20px; line-height: 1.5; }
+.hg-paytop .pill { display: inline-block; margin-left: 6px; padding: 1px 10px; border-radius: 9px; font-weight: 600; white-space: nowrap; color: var(--ink2); background: color-mix(in srgb, var(--old) 18%, var(--card)); }
+.hg-paytop > .hg-lb { margin-top: 6px; }
+.hg-next:not(:first-child) { margin-top: 16px; } .hg-next ul { margin: 8px 0 0; padding: 0; list-style: none; } .hg-next b, .hg-next h2 { font-weight: 600; } .hg-next ul:first-child { margin-top: 0; }
+.hg-next .head, .hg-next li { display: flex; align-items: center; gap: 8px 12px; } .hg-next .head > div, .hg-next li > div { flex: 1 1 0; min-width: 0; }
+.hg-next h2 { margin: 0; font-size: 16px; line-height: 1.5; } .hg-next .head p { margin: 2px 0 0; } .hg-next .ok { margin-right: 8px; color: var(--up); }
+.hg-next .todo { display: grid; gap: 8px; } .hg-next .todo li { min-height: 44px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--col) 9%, var(--card)); }
+.hg-next .todo .hg-lb { display: block; } .hg-next .todo li > .anticon { font-size: 22px; color: var(--acc); }
+.hg-next .notes li { min-height: 32px; padding: 4px 14px; font-size: 14px; color: var(--ink2); } .hg-next .notes li > .anticon { width: 22px; justify-content: center; font-size: 16px; color: var(--ink3); }
+@media (max-width: 767px) {
+  .hg-paytop .pill { display: table; margin: 4px 0 0; } .hg-paytop .hg-big { font-size: 36px; } .hg-paytop .sums > * { width: 100%; } .hg-paytop dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); } .hg-paytop dd { font-size: 17px; }
+  .hg-next .head, .hg-next li { flex-wrap: wrap; } .hg-next .head > div { flex-basis: 100%; } .hg-next li > div { flex-basis: calc(100% - 40px); } .hg-next .ant-btn { width: 100%; }
+  .hg-next .notes li { align-items: flex-start; padding: 4px 0; } .hg-next .notes li > .anticon { margin-top: 3px; }
+}
+
+/* The list: a row for each branch, its people below it. */
+.hg-paycard .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 8px; }
+.hg-paycard .acts { display: flex; flex-wrap: wrap; gap: 10px; } .hg-paycard .acts > * { height: 44px; } .hg-paycard .acts > .ant-input-affix-wrapper { width: 230px; }
+.hg-more .ant-dropdown-menu-item { min-height: 44px; font-size: 15px !important; gap: 4px; }
+.hg-paylist { width: calc(100% + 24px); max-width: none; margin-left: -12px; } /* the tint of an open branch stands around its words */
+.hg-paylist .ant-table-tbody > tr.ant-table-row { cursor: pointer; } .hg-paylist .ant-table-cell { padding-inline: 14px 0 !important; } .hg-paylist .ant-table-cell:first-child { padding-left: 12px !important; } .hg-paylist .ant-table-cell:last-child { padding-right: 12px !important; }
+.hg-paylist .ant-table-tbody .ant-table-cell { padding-block: 2px !important; height: 46px; box-sizing: border-box; } .hg-paylist .ant-table-thead .ant-table-cell { white-space: nowrap; font-weight: 400; }
+.hg-paylist .hg-b { padding-block: 10px; margin: 0 8px 0 0; line-height: 22px; font-weight: 600; } .hg-paylist .about { display: inline-block; } .hg-paylist b { font-weight: 600; } .hg-paylist .branch .anticon { width: 22px; justify-content: flex-start; font-size: 12px; color: var(--ink2); }
+.hg-paylist .hg-name { text-decoration-color: transparent; } .hg-paylist .branch { display: inline-flex; } .hg-paylist .of-person .ant-table-cell:first-child { padding-left: 34px !important; }
+.hg-paylist .of-branch.open > .ant-table-cell { background: var(--up2) !important; } .hg-paylist .says { margin: -8px 0 8px; } .hg-paylist .of-branch .says { padding-left: 22px; }
+@media (max-width: 767px) {
+  .hg-paycard .acts { width: 100%; } .hg-paycard .acts > .ant-input-affix-wrapper { width: 100%; } .hg-paycard .acts > .ant-btn { flex: 1; }
+  .hg-paylist .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; } .hg-paylist .line .says { grid-column: 1 / -1; }
+  .hg-paylist .hg-b { padding-block: 11px; margin: 0; } .hg-paylist .of-person .ant-table-cell:first-child { padding-left: 12px !important; }
+}
+
+.hg-quick-head, .hg-quick-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(var(--boxes, 4), minmax(112px, 1fr)) minmax(100px, .9fr); gap: 0 10px; align-items: center; }
+.hg-quick-top { position: sticky; top: 0; z-index: 2; background: var(--ant-color-bg-elevated); } /* the search and the names of the columns stay */
+.hg-quick-head { padding: 12px 0 10px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.hg-quick-head span:last-child, .hg-quick-row .net { text-align: right; }
+.hg-quick-row { padding: 8px 0; border-bottom: 1px solid var(--line); } .hg-quick-row label > .hg-lb { display: none; }
+@media (max-width: 899px) {
+  .hg-quick-head { display: none; } .hg-quick-top { padding-bottom: 8px; }
+  .hg-quick-row { grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 14px 0; } .hg-quick-row label > .hg-lb { display: block; margin-bottom: 2px; }
+  .hg-quick-row .who { order: -2; } .hg-quick-row .net { order: -1; }
+}
+
+/* One choice for each person (PayChoice). */
+.hg-choice { display: flex; align-items: center; gap: 6px 16px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--line); }
+.hg-choice .who { flex: 1 1 0; min-width: 0; } .hg-choice .off { width: 110px; } .hg-choice .net { width: 110px; text-align: right; } .hg-choice .hg-seg button { min-height: 40px; }
+@media (max-width: 767px) {
+  .hg-choice .hg-seg button { min-height: 44px; }
+  .hg-choice { flex-wrap: wrap; } .hg-choice:has(.off) .who { flex-basis: calc(100% - 126px); } .hg-choice:has(.off) .net { order: 1; } .hg-choice .off { order: 2; flex: 1; } .hg-choice > div:has(> .hg-seg) { order: 3; }
+}
+
+/* The window of everything here (PayWindow). It never grows out of the screen: its middle scrolls. */
+.hg-pay .ant-modal-container { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); } .hg-pay.tall .ant-modal-container { height: calc(100dvh - 32px); }
+.hg-pay .ant-modal-header { margin-bottom: 18px; } .hg-pay .ant-modal-body { flex: 1; min-height: 0; overflow-y: auto; } .hg-pay .ant-modal-body:has(.hg-quick-top) { scroll-padding: 110px 0 12px; }
+.hg-pay-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+@media (max-width: 767px) {
+  .ant-modal.hg-pay { top: 0; margin: 0; max-width: 100vw; padding: 0; }
+  .hg-pay .ant-modal-container, .hg-pay.tall .ant-modal-container { height: 100dvh; max-height: none; border-radius: 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 500px) { .hg-quick-top { position: static; } .hg-pay .ant-modal-body:has(.hg-quick-top) { scroll-padding: 12px 0; } }
+
+/* One person: boxes on the left, the calculation on the right. */
+.hg-pay-two { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.hg-pay-four { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; align-items: start; }
+.hg-pay-sum { position: sticky; top: 0; padding: 14px 18px; border-radius: 14px; background: var(--bg); }
+.hg-pay :is(input:disabled, .ant-input-number-disabled .ant-input-number-suffix, .ant-checkbox-wrapper-disabled .ant-checkbox-label) { color: var(--ink2) !important; } /* a closed month is still read */
+@media (max-width: 767px) {
+  .hg-pay-two { grid-template-columns: minmax(0, 1fr); gap: 20px; } .hg-pay-sum { position: static; }
+}
+
+/* The rule: one line each, the words on the left, the box on the right. */
+.hg-rule { margin: 14px 0; border-top: 1px solid var(--line); }
+.hg-rule label { display: grid !important; grid-template-columns: minmax(0, 1fr) 160px; align-items: center; gap: 0 16px; min-height: 64px; padding: 8px 0; box-sizing: border-box; border-bottom: 1px solid var(--line); }
+.hg-rule label > span:first-child { margin: 0 !important; } .hg-rule label > .ant-input-number { grid-area: 1 / 2 / span 2; } .hg-rule label > .hg-lb { align-self: start; }
+.hg-rule label:not(:has(> .hg-lb)) > span:first-child { grid-row: 1 / span 2; }
+.hg-rule label:nth-child(2) { border-bottom: 0; } /* one sentence with the line under it */
+
+/* Boxes side by side. Words, box and hint each share a line with their neighbours, so a label of two lines does not push its box down. */
+.hg-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); gap: 0 16px; }
+.hg-fields > label { display: grid !important; grid-row: span 3; grid-template-rows: subgrid; padding-bottom: 14px; } .hg-fields > label > span:first-child { align-self: end; }

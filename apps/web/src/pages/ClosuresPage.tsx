@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App, AutoComplete, Button, Card, Col, DatePicker, Form, Radio, Row, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { Page, PageHead } from '../look/Look';
+import { phoneRows } from '../look/phoneRows';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
 import { foldSearch, DAY_FORMATS } from '../text';
@@ -159,7 +160,7 @@ export function ClosuresPage() {
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} closable onClose={() => setErr(null)} />}
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} lg={10}>
+        <Col xs={24} xl={10}>
           <Card title={editing ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'} size="small">
             <Form form={form} layout="vertical" requiredMark={false} initialValues={{ scope: 'all', branchIds: [], reason: '' }}>
               <Form.Item name="scope" label="Chi nhánh">
@@ -223,7 +224,7 @@ export function ClosuresPage() {
           </Card>
         </Col>
 
-        <Col xs={24} lg={14}>
+        <Col xs={24} xl={14}>
           <Card
             title="Danh sách ngày nghỉ"
             size="small"
@@ -258,11 +259,11 @@ export function ClosuresPage() {
               loading={loading}
               dataSource={shown}
               pagination={shown.length > 20 ? { pageSize: 20, showSizeChanger: false } : false}
-              scroll={{ x: true }}
               locale={{ emptyText: show === 'upcoming' ? 'Chưa có ngày nghỉ sắp tới' : 'Không có ngày nghỉ nào' }}
               rowClassName={(c) => (editing?.id === c.id ? 'ant-table-row-selected' : '')}
-              columns={[
+              {...phoneRows<Closure>([
                 {
+                  phone: 'left',
                   title: 'Chi nhánh',
                   key: 'branch',
                   render: (_: unknown, c: Closure) =>
@@ -275,6 +276,7 @@ export function ClosuresPage() {
                     ),
                 },
                 {
+                  phone: 'wide',
                   title: 'Ngày',
                   key: 'dates',
                   render: (_: unknown, c: Closure) => {
@@ -287,8 +289,9 @@ export function ClosuresPage() {
                     );
                   },
                 },
-                { title: 'Lý do', dataIndex: 'reason' },
+                { phone: 'wide', title: 'Lý do', dataIndex: 'reason' },
                 {
+                  phone: 'right',
                   title: '',
                   key: 'actions',
                   align: 'right',
@@ -299,7 +302,7 @@ export function ClosuresPage() {
                     </Space>
                   ),
                 },
-              ]}
+              ])}
             />
           </Card>
         </Col>
