@@ -1,5 +1,5 @@
 // Chấm công: who came to work on one day, which branch needs a call, and whether late and absent go up or down.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, DatePicker, Drawer, Empty, Space, Table, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
@@ -9,17 +9,18 @@ import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
 import { useAttendanceVersion } from '../attendance';
 import { companyClosedReason, loadClosures, type Closure } from '../closures/closures';
 import { brandQuery, buildAttention, D, loadAttendanceDay, type BranchDay, type DayRow, type Meta, type TopLate } from '../dashboard/attendanceDay';
-import { BranchDayTable } from '../dashboard/BranchDayTable';
+import { BranchDayBoard } from '../dashboard/BranchDayBoard';
 import { dayInRange, filterPeople, PEOPLE_FILTERS, readAttendanceLink, type PeopleFilter, type Person } from '../dashboard/dayLists';
 import { DayPanel, dayTotals } from '../dashboard/DayPanel';
 import { dayPresets, rangePresets } from '../dashboard/datePresets';
 import { MonthReport } from '../dashboard/MonthReport';
 import { AttendanceNoteLine, AttentionList } from '../dashboard/parts';
 import { MIN_WEEKS, trendPoints } from '../dashboard/trend';
-import { BrandFilter, Loading, Page, PageHead, Seg } from '../look/Look';
-import { still } from '../look/motion';
+import { BrandFilter, Page, PageHead, Seg } from '../look/Look';
+import { phoneRows } from '../look/phoneRows';
+import { AttendanceFrame, FrameBody } from '../look/Waiting';
 import { brandOf } from '../sales/sales';
-import { dm, weekday, weekdayIn } from '../sales/view';
+import { dm, weekday } from '../sales/view';
 import { monthToOpen } from '../search/day';
 import { StaffLink, StaffMonthCtx } from '../search/staffLink';
 import { StaffSearch } from '../search/StaffSearch';
@@ -41,16 +42,17 @@ export function DashboardPage() {
   // The chosen day. `loaded` = the day the numbers belong to: they stay until the new ones are here, then move together.
   const [days14, setDays14] = useState<DayRow[]>([]);
   const [branches, setBranches] = useState<BranchDay[]>([]);
-  const [everyone, setEveryone] = useState<Person[]>([]); // the people of that day: names in the table, lists in the drawer
+  const [everyone, setEveryone] = useState<Person[]>([]); // the people of that day: names beside the branches, lists in the drawer
   const [openErrors, setOpenErrors] = useState(0);
   const [loaded, setLoaded] = useState<string | null>(null);
+  const [loadedBrand, setLoadedBrand] = useState<string | null>(null);
 
   // "Trễ và vắng" over a range.
   const [range, setRange] = useState<[string, string] | null>(null);
   const [grain, setGrain] = useState<'day' | 'week'>('day');
   const [trend, setTrend] = useState<DayRow[]>([]);
   const [top, setTop] = useState<TopLate[]>([]);
-  const table = useRef<HTMLHeadingElement>(null);
+  const [trendOf, setTrendOf] = useState(''); // the range and brand these two belong to
 
   // Drill-down: the people of one branch (a table row) or of all shown branches (a number). null = drawer shut.
   const version = useAttendanceVersion(); // a day was changed in somebody's list
@@ -74,6 +76,7 @@ export function DashboardPage() {
   useEffect(() => {
     if (!date) return;
     let stale = false;
+    setErr(null); // of the day asked for before
     Promise.all([loadAttendanceDay(date, brand), api<Person[]>(`/dashboard/people?date=${date}`)])
       .then(([day, all]) => {
         if (stale) return;
@@ -82,7 +85,7 @@ export function DashboardPage() {
         setEveryone(all);
         setOpenErrors(day.openErrors);
         setLoaded(date);
-        setErr(null);
+        setLoadedBrand(brand);
       })
       .catch((e: Error) => !stale && setErr(e.message));
     return () => {
@@ -101,6 +104,7 @@ export function DashboardPage() {
         if (stale) return;
         setTrend(t);
         setTop(tp);
+        setTrendOf(`${range}|${brand}`);
       })
       .catch((e: Error) => !stale && setErr(e.message));
     return () => {
@@ -136,7 +140,7 @@ export function DashboardPage() {
   const shownGrain = grain === 'week' && weekOk ? 'week' : 'day';
   const points = useMemo(() => trendPoints(trend, shownGrain), [trend, shownGrain]);
 
-  if (meta === undefined && !err) return <Loading />;
+  if (meta === undefined && !err) return <AttendanceFrame />;
   if (meta === null) {
     return (
       <Page>
@@ -150,8 +154,7 @@ export function DashboardPage() {
     );
   }
 
-  const views = <Seg label="Xem" value={view} onChange={setView} options={[{ value: 'day', label: 'Từng ngày' }, { value: 'month', label: 'Bảng công tháng' }]} />;
-  if (view === 'month' && meta) return <MonthReport key={month} meta={meta} first={month} views={views} />;
+  if (view === 'month' && meta) return <MonthReport key={month} meta={meta} first={month} onDays={() => setView('day')} />;
 
   const brands = [...new Set(branches.map((b) => brandOf(b.name)))];
   const mine = brand === null ? branches : branches.filter((b) => brandOf(b.name) === brand);
@@ -173,10 +176,12 @@ export function DashboardPage() {
     setPeopleFilter(f);
     setDrawer('company');
   };
-  const toTable = () => {
-    table.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' });
-    table.current?.focus({ preventScroll: true });
+  const openBranch = (b: BranchDay) => {
+    setPeopleFilter('all');
+    setDrawer(b);
   };
+  const behind = loaded !== null && (loaded !== date || loadedBrand !== brand);
+  const oldTrend = trendOf !== '' && trendOf !== `${range}|${brand}`;
   const openMonth = meta && date ? monthToOpen(date, meta.lastDate) : ''; // a name opens the days around the day on the page
   const tip = (i: number) => {
     const p = points[i];
@@ -202,13 +207,13 @@ export function DashboardPage() {
 
   return (
     <StaffMonthCtx.Provider value={openMonth}>
-    <Page ready={loaded !== null}>
+    <Page ready={loaded !== null} waiting={behind && (err ? true : `Đang lấy số liệu ${loaded !== date ? `ngày ${dm(date!)}` : (brand ?? 'tất cả chi nhánh')}…`)}>
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       <PageHead
         title="Chấm công"
+        beside={<button type="button" className="hg-b hg-lk" onClick={() => setView('month')}>Xem bảng công tháng</button>}
         actions={
           <>
-            {views}
             <DatePicker
               aria-label="Ngày xem"
               prefix="Ngày"
@@ -220,6 +225,7 @@ export function DashboardPage() {
               onChange={(d) => d && setDate(d.format(D))}
               style={{ height: 44, width: 190 }}
             />
+            {loaded === null && !err && <i className="hg-room row" style={{ width: 512 }} />}
             {brands.length > 1 && <BrandFilter value={brand} onChange={setBrand} brands={brands} />}
           </>
         }
@@ -232,96 +238,86 @@ export function DashboardPage() {
           </>
         )}
       </PageHead>
-      <StaffSearch month={openMonth} />
+      <StaffSearch month={openMonth} branches={branches} onBranch={openBranch} />
 
       {loaded === null || !date ? (
-        !err && <Loading />
+        !err && <FrameBody kind="day" />
       ) : totals.total === 0 && totals.notSent === 0 ? (
         <section className="hg-panel" style={{ padding: 32 }}>
           <Empty description={closedReason ? `Ngày ${fmt(date)}: cả công ty nghỉ (${closedReason}).` : `Ngày ${fmt(date)} không có dữ liệu.`} />
         </section>
       ) : (
-        <DayPanel totals={totals} date={loaded} average={average} onList={openList} onBranches={mine.length > 1 ? toTable : undefined} />
+        <DayPanel totals={totals} date={loaded} average={average} onList={openList} />
       )}
 
-      <section className="hg-duo" style={{ marginTop: 0 }}>
-        <div className="hg-card">
-          <div className="hg-head" style={{ alignItems: 'flex-start' }}>
-            <div>
-              <h2 className="hg-h">Trễ và vắng</h2>
-              <p className="hg-lb">{shownGrain === 'day' ? 'Số người mỗi ngày. Bấm vào một ngày để xem cả trang của ngày đó.' : 'Tổng số lượt trễ, lượt vắng của cả tuần.'}</p>
+      {loaded !== null && mine.length > 0 && <BranchDayBoard branches={mine} people={everyone} onOpen={openBranch} onList={openList} />}
+
+      {loaded !== null && trendOf !== '' && (
+        <section className={oldTrend && !behind ? 'hg-duo hg-old' : 'hg-duo'} aria-busy={oldTrend} style={{ marginTop: 0 }}>
+          <div className="hg-card">
+            <div className="hg-head" style={{ alignItems: 'flex-start' }}>
+              <div>
+                <h2 className="hg-h">Trễ và vắng</h2>
+                <p className="hg-lb">{shownGrain === 'day' ? 'Số người mỗi ngày. Bấm vào một ngày để xem cả trang của ngày đó.' : 'Tổng số lượt trễ, lượt vắng của cả tuần.'}</p>
+              </div>
+              <div className="hg-acts">
+                <DatePicker.RangePicker
+                  aria-label="Khoảng ngày"
+                  allowClear={false}
+                  format={DAY_FORMATS}
+                  disabledDate={disabledDate}
+                  presets={meta ? rangePresets(meta) : undefined}
+                  value={range ? [dayjs(range[0]), dayjs(range[1])] : null}
+                  onChange={(v) => v?.[0] && v[1] && setRange([v[0].format(D), v[1].format(D)])}
+                  style={{ height: 44, maxWidth: 260 }}
+                />
+                <Seg
+                  label="Xem theo"
+                  value={shownGrain}
+                  onChange={setGrain}
+                  options={[
+                    { value: 'day', label: 'Theo ngày' },
+                    { value: 'week', label: 'Theo tuần', disabled: !weekOk, title: weekOk ? undefined : `Cần số liệu của ít nhất ${MIN_WEEKS} tuần` },
+                  ]}
+                />
+              </div>
             </div>
-            <div className="hg-acts">
-              <DatePicker.RangePicker
-                aria-label="Khoảng ngày"
-                allowClear={false}
-                format={DAY_FORMATS}
-                disabledDate={disabledDate}
-                presets={meta ? rangePresets(meta) : undefined}
-                value={range ? [dayjs(range[0]), dayjs(range[1])] : null}
-                onChange={(v) => v?.[0] && v[1] && setRange([v[0].format(D), v[1].format(D)])}
-                style={{ height: 44, maxWidth: 260 }}
-              />
-              <Seg
-                label="Xem theo"
-                value={shownGrain}
-                onChange={setGrain}
-                options={[
-                  { value: 'day', label: 'Theo ngày' },
-                  { value: 'week', label: 'Theo tuần', disabled: !weekOk, title: weekOk ? undefined : `Cần số liệu của ít nhất ${MIN_WEEKS} tuần` },
-                ]}
-              />
+            {points.length === 0 ? (
+              <Empty style={{ padding: 40 }} description="Không có số liệu trong khoảng này" />
+            ) : (
+              <LateAbsent points={points} grain={shownGrain} selected={shownGrain === 'day' ? points.findIndex((p) => p.date === date) : -1} onPick={shownGrain === 'day' ? (i) => points[i].date && setDate(points[i].date!) : undefined} tip={tip} />
+            )}
+            <div className="hg-lg">
+              <span><i className="hg-key" style={{ background: STATUS_COLOR.late }} />Trễ</span>
+              <span><i className="hg-key" style={{ background: STATUS_COLOR.absent }} />Vắng</span>
             </div>
           </div>
-          {points.length === 0 ? (
-            <Empty style={{ padding: 40 }} description="Không có số liệu trong khoảng này" />
-          ) : (
-            <LateAbsent points={points} grain={shownGrain} selected={shownGrain === 'day' ? points.findIndex((p) => p.date === date) : -1} onPick={shownGrain === 'day' ? (i) => points[i].date && setDate(points[i].date!) : undefined} tip={tip} />
-          )}
-          <div className="hg-lg">
-            <span><i className="hg-key" style={{ background: STATUS_COLOR.late }} />Trễ</span>
-            <span><i className="hg-key" style={{ background: STATUS_COLOR.absent }} />Vắng</span>
-          </div>
-        </div>
-        <div className="hg-mv">
-          <h2 className="hg-h" style={{ padding: '0 10px' }}>Trễ nhiều nhất</h2>
-          <h3>{range ? `${dm(range[0])} đến ${dm(range[1])}` : ''}</h3>
-          <ul>
-            {top.map((t) => (
-              <li key={t.staffId} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <StaffLink id={t.staffId} month={meta && range ? monthToOpen(range[1], meta.lastDate) : ''}>{t.name}</StaffLink>
-                  <div className="hg-lb">
-                    {t.branchCode} {t.branchName.split(' · ').at(-1)}, tổng {t.lateMin} phút
+          <div className="hg-mv">
+            <h2 className="hg-h" style={{ padding: '0 10px' }}>Trễ nhiều nhất</h2>
+            <h3>{range ? `${dm(range[0])} đến ${dm(range[1])}` : ''}</h3>
+            <ul>
+              {top.map((t) => (
+                <li key={t.staffId} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 10px' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <StaffLink id={t.staffId} month={meta && range ? monthToOpen(range[1], meta.lastDate) : ''}>{t.name}</StaffLink>
+                    <div className="hg-lb">
+                      {t.branchCode} {t.branchName.split(' · ').at(-1)}, tổng {t.lateMin} phút
+                    </div>
                   </div>
-                </div>
-                <span className="hg-n">{t.lateDays} lần</span>
-              </li>
-            ))}
-            {top.length === 0 && <li className="hg-lb" style={{ padding: '8px 10px' }}>Không ai đi trễ trong khoảng này.</li>}
-          </ul>
-        </div>
-      </section>
+                  <span className="hg-n">{t.lateDays} lần</span>
+                </li>
+              ))}
+              {top.length === 0 && <li className="hg-lb" style={{ padding: '8px 10px' }}>Không ai đi trễ trong khoảng này.</li>}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {loaded !== null && attention.length > 0 && (
         <section className="hg-card">
           <h2 className="hg-h" style={{ marginBottom: 6 }}>Cần chú ý</h2>
           <AttentionList items={attention} />
         </section>
-      )}
-
-      {loaded !== null && mine.length > 0 && (
-        <BranchDayTable
-          branches={mine}
-          people={everyone}
-          brands={brands}
-          title={`${brand ? `${brand}, ` : ''}${mine.length} chi nhánh, ${weekdayIn(loaded)} ${dm(loaded)}`}
-          head={table}
-          onOpen={(b) => {
-            setPeopleFilter('all');
-            setDrawer(b);
-          }}
-        />
       )}
 
       <Drawer
@@ -365,14 +361,14 @@ export function DashboardPage() {
           loading={listed === null}
           dataSource={shownPeople}
           pagination={false}
-          scroll={{ x: 'max-content' }}
           locale={{ emptyText: listed === null ? ' ' : 'Không có ai' }}
-          columns={[
-            { title: 'Mã', dataIndex: 'code', width: 80, responsive: ['sm'] },
-            { title: 'Tên', key: 'name', render: (_: unknown, p: Person) => <StaffLink id={p.staffId}>{p.name}</StaffLink> },
+          {...phoneRows<Person>([
+            { phone: 'none', title: 'Mã', dataIndex: 'code', width: 80 },
+            { phone: 'left', title: 'Tên', key: 'name', render: (_: unknown, p: Person) => <StaffLink id={p.staffId}>{p.name}</StaffLink> },
             ...(drawer === 'company'
               ? [
                   {
+                    phone: 'left' as const,
                     title: 'Chi nhánh',
                     dataIndex: 'branchCode',
                     render: (v: string) => (
@@ -389,16 +385,17 @@ export function DashboardPage() {
             // Every row of a one-status list says the same thing: leave the column out, so the minutes fit on a phone.
             ...(peopleFilter === 'late' || peopleFilter === 'absent' || peopleFilter === 'off' || peopleFilter === 'on_time'
               ? []
-              : [{ title: 'Trạng thái', dataIndex: 'status', render: (s: StatusKey) => <StatusDot status={s} /> }]),
+              : [{ phone: 'right' as const, title: 'Trạng thái', dataIndex: 'status', render: (s: StatusKey) => <StatusDot status={s} /> }]),
             // Minutes come before the times so they show on a phone; a column with nothing in it is left out.
             ...minuteColumns.filter((c) => shownPeople.some((p) => p[c.dataIndex] > 0)),
-            { title: 'Vào', dataIndex: 'firstIn', render: (v: string | null) => v ?? '—' },
+            { phone: ['left', 'Vào'], title: 'Vào', dataIndex: 'firstIn', render: (v: string | null) => v ?? '—' },
             {
+              phone: ['right', 'Ra'],
               title: 'Ra',
               key: 'out',
-              render: (_: unknown, p: Person) => (p.missingOut ? <Tag color="warning">Thiếu</Tag> : (p.lastOut ?? '—')),
+              render: (_: unknown, p: Person) => (p.missingOut ? <Tag color="warning" style={{ whiteSpace: 'normal' }}>Không chấm</Tag> : (p.lastOut ?? '—')),
             },
-          ]}
+          ])}
         />
       </Drawer>
     </Page>
@@ -408,8 +405,8 @@ export function DashboardPage() {
 
 const minutes = (v: number) => (v ? `${v} phút` : '');
 const minuteColumns = [
-  { title: 'Trễ', dataIndex: 'lateMin' as const, align: 'right' as const, render: minutes },
-  { title: 'Về sớm', dataIndex: 'earlyMin' as const, align: 'right' as const, render: minutes },
+  { phone: ['right', 'Trễ'] as ['right', string], title: 'Trễ', dataIndex: 'lateMin' as const, align: 'right' as const, render: minutes },
+  { phone: ['right', 'Về sớm'] as ['right', string], title: 'Về sớm', dataIndex: 'earlyMin' as const, align: 'right' as const, render: minutes },
 ];
 
 function StatusDot({ status }: { status: StatusKey }) {

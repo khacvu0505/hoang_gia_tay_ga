@@ -52,7 +52,7 @@ export function PasteLink({ disabled, onFile }: { disabled: boolean; onFile: (f:
           title={err.text}
           description={err.share && (
             <Space orientation="vertical" size={4}>
-              <span>Mở bảng công, bấm Chia sẻ, thêm email dưới đây với quyền Người xem, rồi bấm Đọc lại:</span>
+              <span>Mở bảng đó trên Google, bấm Chia sẻ, thêm email dưới đây với quyền Người xem, rồi bấm Đọc lại:</span>
               <Typography.Text code copyable={{ icon: ['Sao chép', 'Đã chép'].map((t) => <span key={t} style={{ display: 'inline-block', padding: '15px 8px' }}>{t}</span>), tooltips: false }} style={{ wordBreak: 'break-all' }}>{account}</Typography.Text>
             </Space>
           )}

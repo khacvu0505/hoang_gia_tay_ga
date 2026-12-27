@@ -17,6 +17,7 @@ import {
   Typography,
 } from 'antd';
 import { Page, PageHead } from '../look/Look';
+import { phoneRows } from '../look/phoneRows';
 import { TimeBox } from '../look/TimeBox';
 import dayjs, { type Dayjs } from 'dayjs';
 import { api } from '../api';
@@ -339,20 +340,20 @@ export function RulesPage() {
           rowKey="id"
           dataSource={rules}
           pagination={false}
-          scroll={{ x: true }}
-          columns={[
-            { title: 'Áp dụng cho', key: 's', render: (_: unknown, r: Rule) => (r.branch ? r.branch.code : 'Tất cả') },
-            { title: 'Trễ sau', dataIndex: 'lateAfter' },
-            { title: 'Cho phép', dataIndex: 'graceMin', render: (v: number) => `${v} phút` },
-            { title: 'Về sớm trước', dataIndex: 'earlyBefore' },
-            { title: 'Từ ngày', dataIndex: 'validFrom', render: fmt },
-            { title: 'Đến ngày', dataIndex: 'validTo', render: (v: string | null) => (v ? fmt(v) : '—') },
+          {...phoneRows<Rule>([
+            { phone: 'left', title: 'Áp dụng cho', key: 's', render: (_: unknown, r: Rule) => (r.branch ? r.branch.code : 'Tất cả') },
+            { phone: ['left', 'Trễ sau'], title: 'Trễ sau', dataIndex: 'lateAfter' },
+            { phone: ['left', 'Cho phép trễ thêm'], title: 'Cho phép', dataIndex: 'graceMin', render: (v: number) => `${v} phút` },
+            { phone: ['left', 'Về sớm trước'], title: 'Về sớm trước', dataIndex: 'earlyBefore' },
+            { phone: ['right', 'Từ'], title: 'Từ ngày', dataIndex: 'validFrom', render: fmt },
+            { phone: ['right', 'Đến'], title: 'Đến ngày', dataIndex: 'validTo', render: (v: string | null) => (v ? fmt(v) : '—') },
             {
+              phone: 'right',
               title: '',
               key: 'st',
               render: (_: unknown, r: Rule) => (later.includes(r) ? <Space size={8}><Tag style={{ marginInlineEnd: 0 }}>Sắp tới</Tag><a onClick={() => drop(r)}>Xoá</a></Space> : <Tag>{current.includes(r) ? 'Đang dùng' : 'Cũ'}</Tag>),
             },
-          ]}
+          ])}
         />
       </Card>
     </Page>

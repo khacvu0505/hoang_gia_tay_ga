@@ -25,7 +25,7 @@ export const PEOPLE_FILTERS = [
   { key: 'absent', label: 'Vắng', test: (p: Person) => p.status === 'absent' },
   { key: 'off', label: 'Nghỉ', test: (p: Person) => p.status === 'off' },
   { key: 'early', label: 'Về sớm', test: (p: Person) => p.earlyMin > 0 },
-  { key: 'missingOut', label: 'Thiếu giờ ra', test: (p: Person) => p.missingOut },
+  { key: 'missingOut', label: 'Không chấm ra', test: (p: Person) => p.missingOut },
 ] as const;
 export type PeopleFilter = (typeof PEOPLE_FILTERS)[number]['key'];
 

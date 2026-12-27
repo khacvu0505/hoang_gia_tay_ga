@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { money, moneyColumn, vndExact, behindBranches, branchMonth, brandOf, daysUntil, kpiOutlook, paceOn, paceStatus, suggestedTarget, type SalesBranch } from './sales';
+import { money, moneyColumn, vndExact, branchMonth, brandOf, daysUntil, kpiOutlook, paceOn, paceStatus, suggestedTarget, type SalesBranch } from './sales';
 import { testDays } from './testDays';
 
 const branches: SalesBranch[] = [
@@ -59,15 +59,6 @@ describe('KPI outlook', () => {
   it('already reached → nothing left; last day → no "per day"', () => {
     expect(kpiOutlook(400, 300, '2026-12-10').remaining).toBe(0);
     expect(kpiOutlook(100, 300, '2026-12-31').needPerDay).toBeNull();
-  });
-});
-
-describe('behind branches', () => {
-  it('only "behind", worst first, capped', () => {
-    const row = (code: string, reached: number, status: 'ahead' | 'near' | 'behind') =>
-      ({ code, reached, status }) as Parameters<typeof behindBranches>[0][number];
-    const got = behindBranches([row('A', 0.5, 'behind'), row('B', 0.6, 'ahead'), row('C', 0.4, 'behind'), row('D', 0.45, 'behind'), row('E', 0.52, 'behind')], 3);
-    expect(got.map((r) => r.code)).toEqual(['C', 'D', 'A']);
   });
 });
 

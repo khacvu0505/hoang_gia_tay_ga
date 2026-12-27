@@ -1,11 +1,14 @@
 // Pointing at a chart: mouse, touch and arrow keys all choose one column. Leaving it goes back to where it was.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent, type ReactNode } from 'react';
 
-export function usePick({ count, home, at, onPick }: { count: number; home: number; at: (x: number) => number; onPick?: (i: number) => void }) {
+export function usePick({ count, home, at, onPick }: { count: number; home: number; at: (x: number, y: number) => number; onPick?: (i: number) => void }) {
   const [hover, setHover] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const clamp = (i: number) => Math.max(0, Math.min(count - 1, i));
-  const find = (e: PointerEvent | MouseEvent) => clamp(at(e.clientX - e.currentTarget.getBoundingClientRect().left));
+  const find = (e: PointerEvent | MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return clamp(at(e.clientX - r.left, e.clientY - r.top));
+  };
   useEffect(() => {
     // A touch has no "leave": a tap anywhere else closes it.
     const out = (e: globalThis.PointerEvent) => e.pointerType !== 'mouse' && !svg.current?.contains(e.target as Node) && setHover(null);

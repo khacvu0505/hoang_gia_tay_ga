@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RULE, generate, toCsv, toSeedSql, workDays, type Options } from '../src/generate.ts';
+import { AWAY, DEFAULT_RULE, generate, toAwaySql, toCsv, toSeedSql, workDays, type Options } from '../src/generate.ts';
 
 const opts: Options = { seed: 42, from: '2026-12-07', days: 14, badRate: 0.05, daysOff: [] };
 const TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
@@ -100,6 +100,30 @@ test('truth matches the good punches under the default rule', () => {
   assert.ok(g.truth.some((t) => t.status === 'absent'));
   assert.ok(g.truth.some((t) => t.early));
   assert.ok(g.truth.some((t) => t.missingOut));
+});
+
+test('some people punch at another branch, from one day to two weeks; everybody else at their own', () => {
+  const g = generate(opts);
+  const home = new Map(g.staff.map((s) => [s.code, s.branchCode]));
+  const bad = new Set(g.errors.map((e) => e.rowNo));
+  const days = new Map<string, Set<string>>();
+  g.rows.forEach((r, i) => {
+    if (bad.has(i + 1) || r.branch_code === home.get(r.staff_code)) return;
+    const k = `${r.staff_code} ${r.branch_code}`;
+    days.set(k, (days.get(k) ?? new Set()).add(r.punch_time.slice(0, 10)));
+  });
+  assert.deepEqual(Object.fromEntries([...days].map(([k, d]) => [k, d.size]).sort()), {
+    'NV004 CN02': 3, 'NV013 CN05': 14, 'NV036 CN03': 2, 'NV058 CN12': 7, 'NV077 CN16': 6, 'NV077 CN19': 2, 'NV120 CN15': 10, 'NV139 CN14': 1,
+  });
+  for (const a of AWAY) assert.notEqual(a.to, home.get(a.staffCode));
+  // demo-reset.sh waits for 4118 punches.
+  assert.deepEqual([g.rows.length - g.errors.length, g.errors.length], [4118, 206]);
+});
+
+test('the SQL for a loaded database names the sample people and checks them first', () => {
+  const sql = toAwaySql(generate(opts).staff);
+  assert.match(sql, /\('NV013', 'Lê Minh Bình', 'CN02', 'CN05', DATE '2026-12-07', DATE '2026-12-20'\)/);
+  assert.ok(sql.indexOf('RAISE EXCEPTION') < sql.indexOf('UPDATE core.punch'));
 });
 
 test('CSV quotes fields with commas or quotes', () => {

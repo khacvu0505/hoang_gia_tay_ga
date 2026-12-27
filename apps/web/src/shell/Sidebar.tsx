@@ -4,7 +4,7 @@ import type { PageKey } from '../App';
 import { AccountMenu } from '../auth/AccountMenu';
 import { mayOpen, type Role } from '../auth/auth';
 import { useThemeMode } from '../theme';
-import { IcAsk, IcBook, IcClock, IcDown, IcFold, IcHome, IcMoon, IcPeople, IcSearch, IcSet, IcShop, IcSun, IcUnfold, IcUpload } from './icons';
+import { IcAsk, IcBook, IcClock, IcDown, IcFold, IcHome, IcMoon, IcPay, IcPeople, IcSearch, IcSet, IcShop, IcSun, IcUnfold, IcUpload } from './icons';
 
 type Item = { key: PageKey; label: string; icon: ReactNode; count?: number };
 export type Counts = { upload: number; ledger: { todo: number; any: boolean } };
@@ -12,9 +12,13 @@ export type Counts = { upload: number; ledger: { todo: number; any: boolean } };
 const VIEW: Item[] = [
   { key: 'overview', icon: <IcHome />, label: 'Tổng quan' },
   { key: 'attendance', icon: <IcClock />, label: 'Chấm công' },
+  { key: 'payroll', icon: <IcPay />, label: 'Bảng lương' },
   { key: 'sales', icon: <IcShop />, label: 'Kinh doanh' },
   { key: 'customers', icon: <IcPeople />, label: 'Khách hàng' },
 ];
+/** On a phone money comes right after the overview (user, 26/12), in the bottom bar and in the menu sheet. */
+const PHONE_ORDER: PageKey[] = ['overview', 'sales', 'attendance', 'payroll', 'customers'];
+const VIEW_PHONE = PHONE_ORDER.map((k) => VIEW.find((i) => i.key === k)!);
 /** What is set up once: closed until it is needed. */
 const SETTINGS: { key: PageKey; label: string }[] = [
   { key: 'users', label: 'Người dùng' },
@@ -74,7 +78,7 @@ export function Sidebar({ page, role, counts, folded, canFold, foldKey, onFold, 
           </button>
         )}
         <h3>Xem</h3>
-        {group(VIEW)}
+        {group(canFold ? VIEW : VIEW_PHONE)}
         <h3>Làm mỗi ngày</h3>
         {group(daily(counts))}
         <div className="hg-set">
@@ -120,7 +124,8 @@ export function Sidebar({ page, role, counts, folded, canFold, foldKey, onFold, 
 export function TabBar({ page, onGo }: { page: PageKey; onGo: (k: PageKey) => void }) {
   return (
     <nav className="hg-tabbar" aria-label="Menu nhanh">
-      {VIEW.map((i) => (
+      {/* Once a month: not among the four under the thumb. */}
+      {VIEW_PHONE.filter((i) => i.key !== 'payroll').map((i) => (
         <button key={i.key} type="button" className={`hg-b${i.key === page ? ' on' : ''}`} aria-current={i.key === page ? 'page' : undefined} onClick={() => onGo(i.key)}>
           {i.icon}
           {i.label}

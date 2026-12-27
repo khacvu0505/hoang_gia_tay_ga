@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { generate, toCsv, toSeedSql, type Options } from './generate.ts';
+import { generate, toAwaySql, toCsv, toSeedSql, type Options } from './generate.ts';
 import { generateHistory, generateSales, toHistorySql, toSalesSql } from './sales.ts';
 
 const { values } = parseArgs({
@@ -47,6 +47,7 @@ const history = generateHistory(values['sales-to']);
 const files: Record<string, string> = {
   'sales.sql': toSalesSql(sales),
   'sales-history.sql': toHistorySql(history),
+  'away.sql': toAwaySql(main.staff),
   'seed.sql': toSeedSql(main.branches, main.staff, '2026-01-01'),
   [mainName]: toCsv(main.rows),
   [nextName]: toCsv(next.rows),

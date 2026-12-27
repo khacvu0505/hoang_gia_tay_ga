@@ -15,9 +15,10 @@ export type MonthData = { month: string; people: MonthPerson[]; helpers: Helper[
 
 export const vnNumber = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 export const monthLabel = (month: string) => month.split('-').reverse().join('/');
-/** "7 (CN10)", "9 (CN10: 7, CN04: 2)". '' when the person never helped out. */
-export const awayText = (p: Pick<MonthPerson, 'away' | 'awayAt'>) =>
-  p.away === 0 ? '' : `${vnNumber(p.away)} (${p.awayAt.length === 1 ? p.awayAt[0].code : p.awayAt.map((a) => `${a.code}: ${vnNumber(a.days)}`).join(', ')})`;
+/** "CN01, CN05" (moved during the month) → "394 Nguyễn Chí Thanh và 702 Nguyễn Đình Chiểu". A code nobody knows stays a code. */
+export const placesOf = (codes: string, streets: Map<string, string>) => codes.split(', ').map((c) => streets.get(c) ?? c).join(' và ');
+/** Who worked at another branch, the longest first. */
+export const awayFirst = (people: MonthPerson[]) => people.filter((p) => p.away > 0).sort((a, b) => b.away - a.away);
 
 /** 2026-10-01, 02, 03, 07 → "01/10 đến 03/10, 07/10". */
 export function dayRanges(days: string[]): string {

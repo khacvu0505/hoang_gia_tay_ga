@@ -6,6 +6,12 @@ import { type Args, type Fact, SALES_PERIODS } from './facts.js';
 
 /** The trial of 23/12: 20 of 20 right. gpt-6-luna is far cheaper but left out a branch and a person (18 of 20), and that cannot be checked by code. */
 export const ASSISTANT_MODEL = 'gpt-6.2-sol';
+/** Voice to text. The trial of 26/12 (plans/2026-12-26-assistant-voice.md): street names are only right with the names sent along. Silence and noise came back as no text. */
+export const LISTEN_MODEL = 'gpt-transcribe';
+/** What browsers record, and the file name OpenAI knows it by. */
+export const AUDIO: Record<string, string> = { 'audio/webm': 'a.webm', 'audio/mp4': 'a.mp4', 'audio/ogg': 'a.ogg', 'audio/wav': 'a.wav' };
+const LONGEST = 60; // seconds; the page stops recording by then
+const WORDS = ['sổ thu', 'chấm công', 'doanh thu', 'chi nhánh', 'đi trễ', 'vắng'];
 const MAX_ROUNDS = 4; // each round is one answer of the AI: a few functions, or the text
 const MAX_CALLS = 6;
 
@@ -132,17 +138,28 @@ export class Ai {
   }
 
   async send(system: string, input: unknown[], mustWrite: boolean): Promise<Response> {
+    return this.post<Response>('responses', JSON.stringify({ model: this.model, store: false, instructions: system, input, tools: TOOLS, tool_choice: mustWrite ? 'none' : 'auto', reasoning: { effort: 'low' }, max_output_tokens: 3_000 }), 45_000, { 'content-type': 'application/json' });
+  }
+
+  /** What is said in a recording; '' = no words in it. `streets`: names it would not know how to write. */
+  async hear(audio: Buffer, type: string, streets: string[]): Promise<{ text: string; seconds: number }> {
+    const form = new FormData();
+    form.append('model', LISTEN_MODEL);
+    form.append('languages[]', 'vi');
+    form.append('prompt', 'Chủ chuỗi tiệm sửa xe tay ga hỏi về doanh thu, chấm công, ai đi trễ, ai vắng, sổ thu của các chi nhánh.');
+    for (const w of [...streets, ...WORDS]) form.append('keywords[]', w);
+    form.append('file', new Blob([new Uint8Array(audio)], { type }), AUDIO[type]);
+    const body = await this.post<{ text?: string; usage?: { seconds?: number } }>('audio/transcriptions', form, 30_000);
+    return { text: body.text?.trim() ?? '', seconds: Math.ceil(body.usage?.seconds ?? LONGEST) }; // length not given: counted as the longest, so the limit is never passed unseen
+  }
+
+  private async post<T>(path: string, data: string | FormData, ms: number, headers: Record<string, string> = {}): Promise<T> {
     if (!this.configured) throw new ServiceUnavailableException('Trợ lý chưa được nối.');
     let res: globalThis.Response;
-    let body: Response;
+    let body: T;
     try {
-      res = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY!.trim()}`, 'content-type': 'application/json' },
-        signal: AbortSignal.timeout(45_000),
-        body: JSON.stringify({ model: this.model, store: false, instructions: system, input, tools: TOOLS, tool_choice: mustWrite ? 'none' : 'auto', reasoning: { effort: 'low' }, max_output_tokens: 3_000 }),
-      });
-      body = (await res.json()) as Response;
+      res = await fetch(`https://api.openai.com/v1/${path}`, { method: 'POST', headers: { ...headers, authorization: `Bearer ${process.env.OPENAI_API_KEY!.trim()}` }, signal: AbortSignal.timeout(ms), body: data });
+      body = (await res.json()) as T;
     } catch {
       throw new ServiceUnavailableException('Trợ lý chưa trả lời được, hãy thử lại sau ít phút.');
     }

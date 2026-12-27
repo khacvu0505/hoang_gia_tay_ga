@@ -1,7 +1,7 @@
 // One customer: who, which bikes, and every visit with its hóa đơn, newest first.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Card, Drawer, Empty, Form, Input, Space, Tag, Typography } from 'antd';
-import { Loading } from '../look/Look';
+import { GhostRows } from '../look/Waiting';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
@@ -60,7 +60,7 @@ function Detail({ link, onClose, onChanged }: { link: string; onClose: () => voi
   }
 
   if (err) return <Alert type="error" showIcon title={`Không mở được khách hàng: ${err}`} />;
-  if (!c) return <Loading />;
+  if (!c) return <GhostRows n={10} />;
   if (c.id === null) return <PlateOnly c={c} />;
   const { id, phone } = c;
 

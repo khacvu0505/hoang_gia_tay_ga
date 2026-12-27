@@ -4,6 +4,7 @@ import { Alert, App, Button, Drawer, Grid, Input, Space, Table, Tag, Typography 
 import dayjs from 'dayjs';
 import { api } from '../api';
 import { go } from '../App';
+import { GhostRows } from '../look/Waiting';
 import { ledgerChanged } from '../todo';
 import { ScanHistory, useScan } from './ScanHistory';
 import { type Scan, scanResult, scanTime } from './scans';
@@ -49,7 +50,7 @@ export function PhotosCard({ card }: { card: (status: ReactNode, body: ReactNode
   const { busy, scan } = useScan(load);
 
   if (err) return card(null, `Không tải được: ${err}`);
-  if (!data) return card(null, null);
+  if (!data) return card(null, <GhostRows n={4} d={22} />);
   if (!data.configured) return card(<Tag>Chưa kết nối</Tag>, 'Sẽ đọc từ ảnh các chi nhánh gửi. Dòng đã duyệt được tính vào Kinh doanh.');
 
   const ready = data.branches.filter((b) => b.folderId).length;

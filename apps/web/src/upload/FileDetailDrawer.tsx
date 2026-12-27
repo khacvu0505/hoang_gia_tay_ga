@@ -5,6 +5,7 @@ import { Alert, Descriptions, Drawer, Grid, Segmented, Space, Table, Tag, Typogr
 import dayjs from 'dayjs';
 import { go } from '../App';
 import { api, REASON_LABEL } from '../api';
+import { type PhoneColumn, phoneRows } from '../look/phoneRows';
 import { workText } from './month';
 
 export type FileDetail = {
@@ -69,6 +70,19 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
 
   const columns = rows?.rows[0] ? Object.keys(rows.rows[0].payload) : [];
   const marks = detail?.marks;
+  const rowNo: PhoneColumn<RawRow> = { phone: ['left', 'Dòng'], title: 'Dòng', dataIndex: 'rowNo', width: 64, align: 'right' };
+  const values = columns.map((c): PhoneColumn<RawRow> => ({ phone: ['wide', c], title: c, key: c, render: (_, r) => r.payload[c] ?? '' }));
+  const result: PhoneColumn<RawRow> = {
+    phone: 'right',
+    title: 'Kết quả',
+    key: 'status',
+    render: (_, r) => (
+      <Tag color={STATUS[r.status].color} style={{ marginInlineEnd: 0 }}>
+        {STATUS[r.status].text}
+        {r.reason ? `: ${REASON_LABEL[r.reason] ?? r.reason}` : ''}
+      </Tag>
+    ),
+  };
   const errorsTotal = detail ? detail.errors.open + detail.errors.fixed + detail.errors.ignored : 0;
 
   return (
@@ -81,7 +95,7 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
     >
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} style={{ marginBottom: 16 }} />}
       <Space orientation="vertical" size={20} style={{ width: '100%' }}>
-        <Descriptions size="small" bordered column={1} styles={{ label: { width: 170 } }}>
+        <Descriptions size="small" bordered column={1} styles={{ label: { width: wide ? 170 : 112 } }}>
           <Descriptions.Item label="Lúc nhập">{detail ? dayjs(detail.uploadedAt).format('HH:mm DD/MM/YYYY') : '…'}</Descriptions.Item>
           <Descriptions.Item label="Ngày chấm công">
             {detail ? (detail.days ? `${fmt(detail.days.from)} → ${fmt(detail.days.to)}` : marks ? 'Đã được thay bằng file gửi sau' : 'Không có lượt chấm mới') : '…'}
@@ -147,7 +161,7 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
             rowKey="rowNo"
             loading={!rows}
             dataSource={rows?.rows}
-            scroll={{ x: 'max-content' }}
+            scroll={marks ? { x: 'max-content' } : undefined} // a month has 31 days side by side
             pagination={{
               current: page,
               pageSize: PAGE,
@@ -157,20 +171,7 @@ export function FileDetailDrawer({ fileId, onClose }: { fileId: number | null; o
               onChange: setPage,
               showTotal: (t) => `${t} dòng`,
             }}
-            columns={[
-              { title: 'Dòng', dataIndex: 'rowNo', width: 64, align: 'right' },
-              ...columns.map((c) => ({ title: c, key: c, render: (_: unknown, r: RawRow) => r.payload[c] ?? '' })),
-              ...(marks ? [] : [{
-                title: 'Kết quả',
-                key: 'status',
-                render: (_: unknown, r: RawRow) => (
-                  <Tag color={STATUS[r.status].color} style={{ marginInlineEnd: 0 }}>
-                    {STATUS[r.status].text}
-                    {r.reason ? `: ${REASON_LABEL[r.reason] ?? r.reason}` : ''}
-                  </Tag>
-                ),
-              }]),
-            ]}
+            {...(marks ? { columns: [rowNo, ...values] } : phoneRows<RawRow>([rowNo, ...values, result]))}
           />
         </div>
       </Space>

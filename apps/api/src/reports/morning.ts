@@ -67,7 +67,7 @@ function salesText({ from, to, beforeFrom, beforeTo, noBook, waits, branches }: 
       ? []
       : [
           `${upper(change(share))} so với ${days(beforeFrom, beforeTo)} (${money(all.before)})`,
-          ...(all.matched < all.days ? [`So trên ${all.matched.toLocaleString('vi-VN')}/${all.days.toLocaleString('vi-VN')} ngày sổ có ở cả hai tháng`] : []),
+          ...(all.matched < all.days ? [`Chỉ so được ${Math.floor((all.matched / all.days) * 100)}% số ngày, các ngày còn lại tháng trước chưa có sổ thu`] : []),
           ...(down.length ? ['Giảm nhiều nhất:', ...down.map((b) => `• ${b.name}: ${change(b.share)}`)] : []),
         ]),
     ...bookGaps(noBook, waits, to),

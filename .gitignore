@@ -6,3 +6,9 @@ dist
 .DS_Store
 .dev-tools/
 *.tsbuildinfo
+
+.claude
+AGENTS.md
+plans
+portable-manifest.json
+CLAUDE.md

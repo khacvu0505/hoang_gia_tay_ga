@@ -1,0 +1,48 @@
+/* Waiting. Two cases: a page without numbers yet (grey blocks, a light runs over them) and numbers of another day than the one chosen (faded). */
+
+/* ---- grey blocks; --waited: how long this person has waited already (Waiting.tsx) ---- */
+.hg-frame { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; }
+.hg-frame > * { min-width: 0; }
+.hg-sk, .hg-ghost { background: linear-gradient(90deg, var(--dim) 0 35%, color-mix(in srgb, var(--acc) 55%, transparent) 50%, var(--dim) 65%) 0 / 300% 100%; animation: hg-sweep 1.6s linear calc(0s - var(--waited, 0ms)) infinite; }
+.hg-ghost { opacity: .6; animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear infinite; } .hg-frame .hg-ghost { background: var(--dim); animation: none; }
+.hg-sk { display: block; max-width: 100%; border-radius: 5px; }
+.hg-sk.st { border-radius: 0; -webkit-mask: repeating-linear-gradient(100deg, #000 0 4px, transparent 4px 11px); mask: repeating-linear-gradient(100deg, #000 0 4px, transparent 4px 11px); }
+
+/* Rows: three names of different length and a number on the right, cut out of the running light. --r: height of one row. */
+.hg-ghost { --r: var(--d, 37px); height: calc(var(--n) * var(--r)); }
+.hg-ghost, .ant-spin-spinning .ant-table-placeholder > td::before {
+  --a: calc(var(--r, 37px) / 2 - 5.5px); --cut: transparent var(--a), #000 var(--a) calc(var(--a) + 11px), transparent calc(var(--a) + 11px); --t: calc(3 * var(--r, 37px));
+  --rows: linear-gradient(var(--cut)) 0 0 / 46% var(--t) repeat-y, linear-gradient(var(--cut)) 0 var(--r, 37px) / 62% var(--t) repeat-y, linear-gradient(var(--cut)) 0 calc(2 * var(--r, 37px)) / 38% var(--t) repeat-y, linear-gradient(var(--cut)) 100% 0 / 44px var(--r, 37px) repeat-y;
+  -webkit-mask: var(--rows); mask: var(--rows);
+}
+.hg-late { animation: hg-late .2s linear .3s backwards; }
+
+/* A table of antd on its first load has an empty body: the same rows there. With rows in it antd fades them itself. */
+.ant-spin-spinning .ant-table-placeholder > td::before { content: ''; display: block; height: 296px; opacity: .6; background: linear-gradient(90deg, var(--dim) 0 35%, color-mix(in srgb, var(--acc) 55%, transparent) 50%, var(--dim) 65%) 0 / 300% 100%; animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear infinite; }
+.ant-spin-spinning .ant-table-placeholder > td > * { display: none; } .ant-spin-spinning .ant-table-placeholder > td { font-size: 0; } /* "Chưa có …" is not true yet */
+.ant-spin-section { transition: opacity 0s .1s; } /* antd takes it away one picture after the rows came */ .ant-spin-spinning:has(.ant-table-placeholder) > .ant-spin-section { opacity: 0; } .ant-spin-spinning:has(.ant-table-placeholder) > .ant-spin-container { opacity: 1; }
+
+.hg-pair { display: flex; gap: 10px; }
+
+/* ---- the numbers of another day: faded, and a line that says what is coming, in the middle of the screen wherever the page is scrolled to ---- */
+.hg-page.old > *:not(.hg-head, .hg-keep, .hg-fetch, .ant-alert), .hg-old { opacity: .38; transition: opacity .2s .3s; }
+.hg-fetch { position: sticky; top: 42vh; z-index: 30; align-self: center; height: 0; margin-bottom: -20px; pointer-events: none; animation: hg-late .2s linear .3s backwards; }
+.hg-fetch > span { display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 12px 18px; font-size: 15px; line-height: 1.4; color: var(--ink); background: var(--up2); border: 1px solid var(--line2); border-radius: 12px; }
+
+/* The header stood there already, in the frame: it does not come in again. A frame under a real header goes on with the wait of the one before. */
+.hg-page.hg-enter > .hg-head { animation: none; }
+/* A block that still waits does not rise; it does when its rows are there. */
+.hg-page.hg-enter > :has(.ant-spin-spinning, .hg-ghost):not(.hg-frame), .hg-page.hg-enter > :is(.ant-table-wrapper, .hg-ghost):has(.ant-spin-spinning) { animation: none; }
+.hg-page.hg-enter > .hg-ghost { animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards, hg-sweep 1.6s linear infinite; }
+.hg-page.hg-enter > .hg-frame { animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; }
+/* Room for the filters, so that the blocks do not move when these come. */
+.hg-room { display: block; height: 44px; max-width: 100%; box-sizing: border-box; opacity: .5; border-radius: 10px; background: var(--dim); animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; }
+
+@media (max-width: 767px) { :is(.hg-acts, .hg-page) > .hg-room { min-height: 44px; } .hg-acts > .hg-room.row { flex: 0 0 100%; } .hg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; } .hg-pair > .hg-room { width: auto !important; } .hg-frame { gap: 14px; } .hg-ghost { --r: var(--p, 37px); } .hg-fetch { margin-bottom: -14px; } }
+/* Less motion: nothing moves, but the 0.3 s stay, or everything would flash. */
+@media (prefers-reduced-motion: reduce) {
+  .hg-load, .hg-fetch, .hg-late, .hg-ghost, .ant-spin-spinning .ant-table-placeholder > td::before { animation: hg-late 1ms linear .3s backwards !important; }
+  .hg-frame, .hg-room, .fr-say { animation: hg-late 1ms linear calc(.3s - var(--waited, 0ms)) backwards !important; }
+  .hg-page.old > *:not(.hg-head, .hg-keep, .hg-fetch, .ant-alert), .hg-old { transition: opacity 1ms .3s !important; }
+  .hg-frame .hg-ghost { animation: none !important; } .hg-sk, .hg-ghost, .ant-spin-spinning .ant-table-placeholder > td::before { background: var(--dim); }
+}

@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Grid } from 'antd';
 
 // Each page is its own chunk, loaded the first time it is opened.
 const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const PayrollPage = lazy(() => import('./pages/PayrollPage').then((m) => ({ default: m.PayrollPage })));
 const KpiTargetsPage = lazy(() => import('./pages/KpiTargetsPage').then((m) => ({ default: m.KpiTargetsPage })));
 const CustomersPage = lazy(() => import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage })));
 const LedgerPage = lazy(() => import('./pages/LedgerPage').then((m) => ({ default: m.LedgerPage })));
@@ -19,7 +19,8 @@ const ClosuresPage = lazy(() => import('./pages/ClosuresPage').then((m) => ({ de
 import { useAssistantOn } from './assistant/assistant';
 import { ACCOUNTANT_PAGES, mayOpen, useMe } from './auth/auth';
 import { CrashGuard } from './log/CrashGuard';
-import { Loading } from './look/Look';
+import { MENU_COLUMN, useMedia } from './look/screen';
+import { AttendanceFrame, BranchFrame, OverviewFrame, PageFrame, SalesFrame } from './look/Waiting';
 import { IcAsk, IcMenu, IcSearch } from './shell/icons';
 import { Sidebar, TabBar } from './shell/Sidebar';
 import type { SearchPick } from './search/SearchPalette';
@@ -33,7 +34,7 @@ const AssistantDrawer = lazy(() => import('./assistant/AssistantDrawer').then((m
 const StaffHistoryDrawer = lazy(() => import('./search/StaffHistoryDrawer').then((m) => ({ default: m.StaffHistoryDrawer })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications', 'log'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'payroll', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications', 'log'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 const SIDER_KEY = 'hg.sider.folded';
@@ -49,6 +50,7 @@ export const go = (k: PageKey, query = '') => (window.location.hash = `/${k}${qu
 export const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'attendance', label: 'Chấm công' },
+  { key: 'payroll', label: 'Bảng lương' },
   { key: 'sales', label: 'Kinh doanh' },
   { key: 'customers', label: 'Khách hàng' },
   { key: 'upload', label: 'Nhập chấm công' },
@@ -62,6 +64,31 @@ export const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'notifications', label: 'Thông báo' },
   { key: 'log', label: 'Nhật ký hệ thống' },
 ];
+/** What stands there until the page comes. */
+function Frame({ page }: { page: PageKey }) {
+  if (page === 'overview') return <OverviewFrame />;
+  if (page === 'attendance') return <AttendanceFrame />;
+  if (page === 'sales') return window.location.hash.includes('branch=') ? <BranchFrame /> : <SalesFrame />;
+  return <PageFrame page={page} title={PAGE_LABELS.find((p) => p.key === page)?.label} />;
+}
+const SAMPLE = 'Dữ liệu mẫu — không phải số thật';
+/** The app before it is known who is there: the same places, without a menu. */
+export const AppFrame = () => (
+  <div className={`hg-app hg-late${localStorage.getItem(SIDER_KEY) === '1' ? ' folded' : ''}`}>
+    <aside className="hg-side-menu">
+      <div className="hg-logo">{localStorage.getItem(SIDER_KEY) !== '1' && <img src="/hoanggia-logo.webp" alt="" width={99} height={40} />}</div>
+    </aside>
+    <main className="hg-main">
+      <div className="hg-topbar">
+        <img src="/hoanggia-logo.webp" alt="" width={74} height={30} />
+      </div>
+      <div className="hg-sample">{SAMPLE}</div>
+      <div className="hg-in">
+        <Frame page={readHash()} />
+      </div>
+    </main>
+  </div>
+);
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function App() {
@@ -69,7 +96,7 @@ export function App() {
   const [asked, setPage] = useState<PageKey>(readHash);
   // A page this person may not open (an old link, or just the start page) becomes their first page.
   const page = mayOpen(me.role, asked) ? asked : (ACCOUNTANT_PAGES[0] as PageKey);
-  const wide = Grid.useBreakpoint().md ?? true; // same width as the phone rules in look/look.css
+  const wide = useMedia(MENU_COLUMN);
 
   // Wide screens: the user folds the menu to icons (remembered). Phones: it slides in from a button.
   const [folded, setFolded] = useState(() => localStorage.getItem(SIDER_KEY) === '1');
@@ -196,12 +223,13 @@ export function App() {
               <IcMenu />
             </button>
           </div>
-          <div className="hg-sample">Dữ liệu mẫu — không phải số thật</div>
+          <div className="hg-sample">{SAMPLE}</div>
           <div className="hg-in">
             <CrashGuard key={page}>
-            <Suspense fallback={<Loading />}>
+            <Suspense fallback={<Frame page={page} />}>
               {page === 'overview' && <OverviewPage />}
               {page === 'attendance' && <DashboardPage />}
+              {page === 'payroll' && <PayrollPage />}
               {page === 'sales' && <SalesPage />}
               {page === 'customers' && <CustomersPage />}
               {page === 'kpi-targets' && <KpiTargetsPage />}

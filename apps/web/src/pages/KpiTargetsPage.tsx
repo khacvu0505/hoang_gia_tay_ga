@@ -1,11 +1,12 @@
 // Chỉ tiêu KPI: one table, one number per branch for the chosen month. Type, Enter, saved (this browser only, no DB).
 import { useEffect, useState } from 'react';
 import { Alert, App, DatePicker, Table, theme } from 'antd';
-import { Loading, Page, PageHead, TickBar } from '../look/Look';
+import { Page, PageHead, TickBar } from '../look/Look';
+import { PageFrame } from '../look/Waiting';
+import { phoneRows } from '../look/phoneRows';
 import dayjs, { type Dayjs } from 'dayjs';
-import { GROUPS } from '../sales/BranchTable';
 import { monthTargets, setTarget, useKpiStore } from '../sales/kpiTargets';
-import { branchMonth, money, moneyColumn, pct1, SALES_FIRST_MONTH, type BranchMonth, vndExact } from '../sales/sales';
+import { branchMonth, GROUPS, money, moneyColumn, pct1, SALES_FIRST_MONTH, type BranchMonth, vndExact } from '../sales/sales';
 import { TargetInput } from '../sales/TargetInput';
 import { useSales } from '../sales/useSales';
 
@@ -25,7 +26,7 @@ export function KpiTargetsPage() {
   }, [focus, branches]);
 
   if (err) return <Alert type="error" showIcon title={`Không tải được: ${err}`} />;
-  if (!branches) return <Loading />;
+  if (!branches) return <PageFrame page="kpi-targets" title="Chỉ tiêu KPI" />;
 
   // No sổ thu yet: targets can still be set, for the real month.
   const dataMonth = (lastDate ?? dayjs().format('YYYY-MM-DD')).slice(0, 7);
@@ -64,17 +65,17 @@ export function KpiTargetsPage() {
         rowKey="code"
         dataSource={rows}
         pagination={false}
-        scroll={{ x: 'max-content' }}
         onRow={(r) => (r.code === focus ? { style: { background: token.colorPrimaryBg } } : {})}
         title={() => (
           <span title={vndExact(total)}>
             Tổng cả tháng: <b>{money(total)}</b>
           </span>
         )}
-        columns={[
-          { title: 'Chi nhánh', dataIndex: 'code', width: 100, render: (v: string) => <b>{v}</b> },
-          { title: 'Tên', dataIndex: 'name', responsive: ['md'] },
+        {...phoneRows<BranchMonth>([
+          { phone: 'left', title: 'Chi nhánh', dataIndex: 'code', width: 100, render: (v: string) => <b>{v}</b> },
+          { phone: 'wide', title: 'Tên', dataIndex: 'name' },
           {
+            phone: ['right', 'Chỉ tiêu (triệu)'],
             title: 'Chỉ tiêu (triệu)',
             dataIndex: 'target',
             // A new key when the month or the number changes, so the box starts from the right value.
@@ -82,8 +83,9 @@ export function KpiTargetsPage() {
           },
           ...(hasSales
             ? [
-                { title: 'Đã bán', dataIndex: 'revenueMonth', align: 'right' as const, render: moneyColumn },
+                { phone: ['left', 'Đã bán'] as ['left', string], title: 'Đã bán', dataIndex: 'revenueMonth', align: 'right' as const, render: moneyColumn },
                 {
+                  phone: 'right' as const,
                   title: 'Đạt',
                   dataIndex: 'reached',
                   align: 'right' as const,
@@ -96,7 +98,7 @@ export function KpiTargetsPage() {
                 },
               ]
             : []),
-        ]}
+        ])}
       />
     </Page>
   );

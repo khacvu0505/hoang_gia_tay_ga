@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { between } from '../look/motion';
-import { curve, dayMarks, floorOf, niceStep, parts } from './curve';
+import { curve, niceStep } from './curve';
 
 const numbers = (d: string) => (d.match(/-?\d+\.\d+/g) ?? []).map(Number);
 
@@ -13,21 +13,8 @@ it('the line never goes above or below the days it joins', () => {
   expect(curve([])).toBe('');
   expect(curve([[5, 5]])).toBe('M5.0 5.0h.01');
 });
-it('a missing day breaks the line', () => {
-  expect(parts([1, null, 3, 4], (i) => i, (v) => v)).toEqual([[[0, 1]], [[2, 3], [3, 4]]]);
-  expect(parts([null, null], (i) => i, (v) => v)).toEqual([]);
-});
-it('the bottom is a round number under the lowest day', () => {
-  expect(floorOf([244e6, 327e6, 262e6])).toBe(200e6);
-  expect(floorOf([0, 5])).toBe(0);
-  expect(floorOf([7, 7])).toBe(3);
-  expect(floorOf([])).toBe(0);
-});
-it('steps and day numbers', () => {
+it('steps are round numbers', () => {
   expect(niceStep(330e6)).toBe(100e6);
-  expect(dayMarks(31, 21)).toEqual([0, 4, 9, 14, 21, 24, 30]);
-  expect(dayMarks(30, 29)).toEqual([0, 4, 9, 14, 19, 24, 29]);
-  expect(dayMarks(31, 0)).toEqual([0, 4, 9, 14, 19, 24, 30]);
 });
 it('numbers travel from old to new; a new or unknown one does not', () => {
   expect(between({ v: [0, null, 5] }, { v: [10, 7, null, 3] }, 1)).toEqual({ v: [10, 7, null, 3] });

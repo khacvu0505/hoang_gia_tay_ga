@@ -8,6 +8,7 @@ app, data traps, the pre-demo checklist and the next steps. Plans are in `plans/
 `docs/demo-script.md` in step with what is on screen.
 
 Working rules:
+- If `.claude/rules/` conflicts with this file, this file wins.
 - Never run `git commit` or `git push`. Prepare the file list, a commit message and the exact commands; the user runs them.
 - Never write to any database (no INSERT/UPDATE/DELETE/DDL, no migrations, no `pnpm demo:reset`, no uploads). Give the
   user the exact command instead. Read-only SELECTs on the local DB are fine.

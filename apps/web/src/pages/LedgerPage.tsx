@@ -1,7 +1,9 @@
 // Duyệt sổ thu: the lines the software was not sure of. Lines that match count by themselves; the ones here count once a person approves them.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Card, Col, DatePicker, Row, Select, Space, Table, type TableColumnsType, Tag, theme, Typography } from 'antd';
-import { Loading, Page as Sheet, PageHead } from '../look/Look';
+import { Alert, App, Button, Card, Col, DatePicker, Row, Select, Space, Table, Tag, theme, Typography } from 'antd';
+import { Page as Sheet, PageHead } from '../look/Look';
+import { PageFrame, Room } from '../look/Waiting';
+import { type PhoneColumn, phoneRows } from '../look/phoneRows';
 import { ArrowLeftOutlined, CloudUploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '../api';
@@ -115,14 +117,14 @@ function List({ only }: { only: string | null }) {
   const removed = data?.removedBills.filter(mine) ?? [];
   const photos = unread.filter((p) => p.state === 'failed').filter(mine);
   const unsure = unread.filter((p) => p.state === 'unsure').filter(mine);
-  const branch = { title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <>{r.branch.code} <span className="hg-addr">{addressOf(r.branch.name)}</span></> };
-  const billColumns: TableColumnsType<LooseBill> = [
-    { title: 'Số', key: 'no', render: (_, b) => b.serial ?? '?' },
-    { title: 'Ngày', key: 'date', render: (_, b) => fmt(b.date) },
+  const branch = { phone: 'left' as const, title: 'Chi nhánh', key: 'branch', render: (_: unknown, r: { branch: PageRow['branch'] }) => <>{r.branch.code} <span className="hg-addr">{addressOf(r.branch.name)}</span></> };
+  const billColumns: PhoneColumn<LooseBill>[] = [
+    { phone: ['left', 'Hóa đơn số'], title: 'Số', key: 'no', render: (_, b) => b.serial ?? '?' },
+    { phone: 'right', title: 'Ngày', key: 'date', render: (_, b) => fmt(b.date) },
     branch,
-    { title: 'Biển số', key: 'plate', render: (_, b) => b.plate ?? '–' },
-    { title: 'Điện thoại', key: 'phone', render: (_, b) => b.phone ?? '–' },
-    { title: 'Tổng (đ)', key: 'total', align: 'right', render: (_, b) => dong(b.total) },
+    { phone: ['left', 'Xe'], title: 'Biển số', key: 'plate', render: (_, b) => b.plate ?? '–' },
+    { phone: 'left', title: 'Điện thoại', key: 'phone', render: (_, b) => b.phone ?? 'không có SĐT' },
+    { phone: ['right', 'Tổng'], title: 'Tổng (đ)', key: 'total', align: 'right', render: (_, b) => dong(b.total) },
   ];
   return (
     <Sheet>
@@ -163,6 +165,7 @@ function List({ only }: { only: string | null }) {
           <a onClick={() => billsBox.current?.scrollIntoView({ behavior: 'smooth' })}>{dong(only ? bills.length : data!.billsTotal)} hóa đơn chưa có trong sổ thu ›</a>
         </div>
       )}
+      {!data && !err && branches.length === 0 && <Room w={360} h={36} />}
       {branches.length > 0 && (
         <Select<string>
           aria-label="Chi nhánh"
@@ -180,17 +183,16 @@ function List({ only }: { only: string | null }) {
           rowKey="id"
           loading={!data && !err}
           dataSource={pages}
-          scroll={{ x: 'max-content' }}
           pagination={{ defaultPageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
           locale={{ emptyText: 'Chưa có trang sổ thu nào' }}
           onRow={(p) => ({ onClick: () => toPage(p.id, only), style: { cursor: 'pointer' } })}
-          columns={[
-            { title: 'Ngày', key: 'date', render: (_, p) => <a>{fmt(p.date)}</a> },
+          {...phoneRows<PageRow>([
+            { phone: 'left', title: 'Ngày', key: 'date', render: (_, p) => <a>{fmt(p.date)}</a> },
             branch,
-            { title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : p.same ? <Tag>Trùng, đã bỏ qua</Tag> : p.byHand && !p.confirmed ? <Tag color="warning">Chưa gõ dòng nào</Tag> : <Tag>{p.byHand ? '✓ Đã chốt, gõ tay' : '✓ Đã chốt'}</Tag>) },
-            { title: 'Đã tính (đ)', key: 'ok', align: 'right', render: (_, p) => dong(p.confirmedMoney) },
-            { title: 'Chờ duyệt (đ)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? dong(p.draftMoney) : '–') },
-          ]}
+            { phone: 'right', title: 'Trạng thái', key: 'todo', render: (_, p) => (p.draft ? <Tag color="warning">{p.draft} dòng chờ duyệt</Tag> : p.same ? <Tag>Trùng, đã bỏ qua</Tag> : p.byHand && !p.confirmed ? <Tag color="warning">Chưa gõ dòng nào</Tag> : <Tag>{p.byHand ? '✓ Đã chốt, gõ tay' : '✓ Đã chốt'}</Tag>) },
+            { phone: ['right', 'Đã tính'], title: 'Đã tính (đ)', key: 'ok', align: 'right', render: (_, p) => dong(p.confirmedMoney) },
+            { phone: ['right', 'Chờ duyệt'], title: 'Chờ duyệt (đ)', key: 'wait', align: 'right', render: (_, p) => (p.draftMoney ? dong(p.draftMoney) : '–') },
+          ])}
         />
       </Card>
       {data && bills.length > 0 && (
@@ -200,18 +202,17 @@ function List({ only }: { only: string | null }) {
             size="small"
             rowKey="id"
             dataSource={bills}
-            scroll={{ x: 'max-content' }}
             pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             expandable={{ expandRowByClick: true, expandedRowRender: (b) => <BillView bill={b} onSaved={load} /> }}
-            columns={[
+            {...phoneRows<LooseBill>([
               ...billColumns,
-              { title: '', key: 'act', fixed: 'right', align: 'right', render: (_, b) => (
+              { phone: 'wide', title: '', key: 'act', align: 'right', render: (_, b) => (
                 <Space size={12} onClick={(e) => e.stopPropagation()}>
                   {b.photoId !== null && <a onClick={() => isPage(b)}>Đây là sổ thu</a>}
                   <a onClick={() => drop(b)}>Bỏ</a>
                 </Space>
               ) },
-            ]}
+            ])}
           />
         </Card>
       )}
@@ -226,10 +227,9 @@ function List({ only }: { only: string | null }) {
             size="small"
             rowKey="id"
             dataSource={removed}
-            scroll={{ x: 'max-content' }}
             pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             expandable={{ expandRowByClick: true, expandedRowRender: (b) => <BillView bill={b} /> }}
-            columns={[...billColumns, { title: '', key: 'act', fixed: 'right', align: 'right', render: (_, b) => <a onClick={(e) => (e.stopPropagation(), void reopen(b))}>Mở lại</a> }]}
+            {...phoneRows<LooseBill>([...billColumns, { phone: 'wide', title: '', key: 'act', align: 'right', render: (_, b) => <a onClick={(e) => (e.stopPropagation(), void reopen(b))}>Mở lại</a> }])}
           />
         </Card>
       )}
@@ -270,7 +270,7 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
         <Alert type="error" showIcon title={`Không mở được trang sổ: ${err}`} />
       </Space>
     );
-  if (!page) return <Loading />;
+  if (!page) return <PageFrame page="ledger-page" above={back} title="Trang sổ thu" />;
 
   const after = async () => {
     ledgerChanged();
@@ -494,9 +494,10 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                 expandedRowRender: (l) => <LineEditor key={`${l.id}-${l.status}`} line={l} pageDate={page.date} freeBills={page.freeBills} onDone={after} reload={async () => void (await load())} />,
               }}
               onRow={(l) => ({ style: { cursor: 'pointer', opacity: l.status === 'removed' ? 0.5 : 1 } })}
-              columns={[
-                { title: '#', dataIndex: 'rowNo', width: 36 },
+              {...phoneRows<Line>([
+                { phone: ['left', 'Dòng'], title: '#', dataIndex: 'rowNo', width: 36 },
                 {
+                  phone: 'left',
                   title: 'Xe, khách',
                   key: 'who',
                   render: (_, l) => (
@@ -508,19 +509,20 @@ function Detail({ id, only, from }: { id: number; only: string | null; from: num
                   ),
                 },
                 {
+                  phone: 'right',
                   title: 'Tiền',
                   key: 'money',
                   align: 'right',
                   render: (_, l) => (
                     <span style={{ whiteSpace: 'nowrap' }}>
-                      {l.cash !== null && <div>TM <br className="hg-only-phone" />{dong(l.cash)}</div>}
-                      {l.transfer !== null && <div>CK <br className="hg-only-phone" />{dong(l.transfer)}</div>}
+                      {l.cash !== null && <div>TM {dong(l.cash)}</div>}
+                      {l.transfer !== null && <div>CK {dong(l.transfer)}</div>}
                       {l.cash === null && l.transfer === null && '–'}
                     </span>
                   ),
                 },
-                { title: 'Việc, trạng thái', key: 'state', render: (_, l) => <State l={l} /> },
-              ]}
+                { phone: 'wide', title: 'Việc, trạng thái', key: 'state', render: (_, l) => <State l={l} /> },
+              ])}
             />}
             {page.byHand && page.date && (
               <div style={{ marginTop: 16 }}>

@@ -1,0 +1,85 @@
+/* Phones and tablets, what is not a part of one page: tables as blocks, touch, filters, calendars, the notch of an iPhone.
+   Widths: under 768 px = phone, under 1024 px = no menu column (look.css), pointer: coarse = fingers at any width.
+   Plan: plans/2026-12-26-mobile.md */
+
+/* ---- a table row as a block (phoneRows.ts) ---- */
+@media (max-width: 767px) {
+  .hg-rows table, .hg-rows tbody { display: block; } .hg-rows thead, .hg-rows .ant-table-measure-row { display: none; }
+  .hg-rows tr.ant-table-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(56%); grid-auto-flow: row dense; align-items: baseline; gap: 4px 12px; padding: 11px 10px; border-bottom: 1px solid var(--line); }
+  .hg-rows tr.ant-table-row > td.ant-table-cell { display: block; grid-column: 1; padding: 0 !important; border: 0; text-align: left !important; overflow-wrap: anywhere; }
+  .hg-rows tr.ant-table-row > td.ph-right { grid-column: 2; text-align: right !important; } .hg-rows tr.ant-table-row > td.ph-wide { grid-column: 1 / -1; }
+  .hg-rows tr.ant-table-row > td.ph-none, .hg-rows tr.ant-table-row > td:empty, .hg-rows tr.ant-table-row > td.ant-table-row-expand-icon-cell { display: none; }
+  .hg-rows td[data-name]::before { content: attr(data-name) ' '; font-family: 'Be Vietnam Pro', sans-serif; font-size: 13px; color: var(--ink2); }
+  .hg-rows tr.ant-table-placeholder, .hg-rows tr.ant-table-placeholder > td, .hg-rows tr.ant-table-expanded-row, .hg-rows tr.ant-table-expanded-row > td { display: block; }
+  .hg-rows tr.ant-table-row > td.ant-table-cell.ant-table-cell { background: none !important; } .hg-rows tr.ant-table-row:active { background: var(--up2); }
+  .hg-rows .ant-tag { margin-inline-end: 0; white-space: normal; }
+  /* A table that fits as it is: small gaps, the sort arrows under the words. */
+  .hg-fit .ant-table-cell { padding-inline: 5px !important; } .hg-fit .ant-table-cell:first-child { padding-left: 0 !important; } .hg-fit .ant-table-cell:last-child { padding-right: 0 !important; }
+  .hg-fit .ant-table-column-sorters { flex-direction: column; align-items: inherit; gap: 0; } .hg-fit .ant-table-column-title { flex: none; } .hg-fit .ant-table-column-sorter { margin: 0 !important; align-self: center; } .hg-fit th:first-child .ant-table-column-sorter { align-self: flex-start; }
+}
+
+/* ---- filters over a page: they fill the width, two short ones side by side ---- */
+.hg-acts > .ant-select { min-width: 270px; } /* the longest address in one piece */
+@media (max-width: 767px) {
+  .hg-acts, .hg-filters { width: 100%; } .hg-acts > *, .hg-filters > * { flex: 1 1 140px; min-width: 0; max-width: none !important; }
+  .hg-acts > .ant-picker, .hg-filters > .ant-picker { width: auto !important; }
+  .hg-acts > .ant-btn:only-child { flex: none; }
+  /* Long ones get a row of their own, after the short ones. */
+  .hg-acts > .ant-select { min-width: 0 !important; } .hg-acts > .ant-select, .hg-acts > .ant-picker-range, .hg-filters > .ant-select, .hg-filters > .ant-input-search { order: 1; flex: 1 1 100%; width: 100% !important; }
+  .hg-acts > .hg-swipe { flex: 0 0 100%; } .hg-acts > div:has(> .hg-seg):not(.hg-swipe) { flex: 1 1 100%; }
+  .hg-acts .hg-seg, .hg-filters .hg-seg { box-sizing: border-box; } .hg-acts > div:not(.hg-swipe) > .hg-seg { width: 100%; } .hg-acts > div:not(.hg-swipe) > .hg-seg button { flex: 1; justify-content: center; }
+  .hg-filters > .hg-seg, .hg-filters > .ant-segmented, .hg-filters > span, .hg-filters > div:has(> .hg-seg) { flex: 0 0 auto; max-width: 100% !important; }
+  .hg-filters .hg-end { order: 2; margin: 0 !important; }
+}
+
+/* ---- fingers ---- */
+@media (max-width: 767px), (pointer: coarse) {
+  /* Under 16 px an iPhone zooms in when a box is touched, and stays zoomed in. */
+  input:not([type='checkbox'], [type='radio'], [type='file']), textarea, .ant-select .ant-select-content { font-size: 16px !important; }
+  .hg-seg button { min-height: 44px; } .hg-sq-btn { width: 44px; height: 44px; } .hg-lg .hg-b, .hg-side .hg-b { min-height: 44px; }
+  .ant-radio-wrapper:not(.ant-radio-button-wrapper), .ant-checkbox-wrapper { min-height: 44px; align-items: center; }
+  .ant-collapse .ant-collapse-header { min-height: 44px; align-items: center !important; }
+  .ant-tag .ant-tag-close-icon { padding: 16px; margin: -16px -16px -16px -8px; }
+}
+
+/* ---- windows and calendars ---- */
+@media (max-width: 767px) {
+  .ant-modal { top: 16px; padding-bottom: 16px; } /* room for the keyboard */
+}
+/* A calendar is a sheet at the bottom: beside its box it opened half out of the screen. The keyboard stays away (noKeyboard in screen.ts).
+   Not a list of hours: that one opens upwards from its box, so that "Lưu" under it stays in reach (DayForm). */
+@media (max-width: 1023px), (pointer: coarse) {
+  .ant-picker-dropdown .ant-picker-panel-layout { flex-direction: column; } .ant-picker-dropdown .ant-picker-presets { max-width: none !important; width: 100%; flex: none; height: auto; overflow: visible; } .ant-picker-dropdown .ant-picker-presets ul { flex: 1; height: auto !important; min-height: 0; display: flex; flex-wrap: wrap; gap: 4px; border-inline-end: 0; border-block-end: 1px solid var(--line); } .ant-picker-dropdown .ant-picker-presets ul li { margin: 0 !important; padding: 10px; }
+  .ant-picker-dropdown :is(.ant-picker-panels, .ant-picker-panels > .ant-picker-panel, .ant-picker-date-panel) { width: 100%; } .ant-picker-dropdown .ant-picker-date-panel .ant-picker-body { padding-inline: 8px; } .ant-picker-dropdown .ant-picker-date-panel .ant-picker-content { width: 100%; }
+  :is(.ant-picker-dropdown:not(:has(.ant-picker-time-panel)), .ant-picker-dropdown:has(.ant-picker-datetime-panel)) { position: fixed; inset: auto max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important; max-width: 480px; margin-inline: auto; padding: 0; }
+  :is(.ant-picker-dropdown:not(:has(.ant-picker-time-panel)), .ant-picker-dropdown:has(.ant-picker-datetime-panel)) .ant-picker-panel-container { box-sizing: border-box; width: 100%; max-height: calc(100dvh - 20px - env(safe-area-inset-bottom)); overflow: hidden auto; border: 1px solid var(--line2); box-shadow: 0 0 0 100vmax var(--shade); clip-path: none; } .ant-picker-dropdown .ant-picker-range-arrow { display: none; }
+  .ant-picker-dropdown :is(.ant-picker-panel, .ant-picker-month-panel, .ant-picker-year-panel, .ant-picker-quarter-panel, .ant-picker-decade-panel) { width: 100%; }
+  .ant-picker-dropdown:not(:has(.ant-picker-datetime-panel)) .ant-picker-time-panel-column { width: 76px; }
+}
+/* One month at a time: two of them and the quick choices are wider than a tablet or a small laptop. */
+@media (max-width: 1279px), (pointer: coarse) {
+  .ant-picker-dropdown .ant-picker-panels > .ant-picker-panel:nth-child(2) { display: none; }
+  .ant-picker-dropdown .ant-picker-panels > .ant-picker-panel:first-child :is(.ant-picker-header-next-btn, .ant-picker-header-super-next-btn) { visibility: visible !important; }
+}
+
+/* ---- the bars ---- */
+@media (max-width: 1023px) and (min-height: 501px) { html { scroll-padding-top: 68px; } }
+/* A phone held sideways: little height, so the top bar scrolls away and the bottom bar is one line. */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .ant-select-dropdown .ant-select-dropdown-list-holder { max-height: 160px !important; }
+  .hg-topbar { position: static; }
+  .hg-tabbar button { grid-auto-flow: column; gap: 8px; min-height: 44px; } .hg-in { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+/* The notch and the home line (viewport-fit=cover in index.html). 0 everywhere else. */
+body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+.hg-tabbar { padding-inline: calc(4px + env(safe-area-inset-left)) calc(4px + env(safe-area-inset-right)); }
+.ant-drawer .ant-drawer-section { box-sizing: border-box; padding-right: env(safe-area-inset-right); }
+.ant-drawer .ant-drawer-footer, .hg-chat-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+@media (max-width: 1023px) {
+  .hg-side-menu { box-sizing: border-box; width: calc(280px + env(safe-area-inset-left)); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .hg-topbar { box-sizing: content-box; padding-top: env(safe-area-inset-top); }
+}
+
+/* ---- words that were too pale to read ---- */
+.ant-upload-disabled .ant-upload-text.ant-upload-text, .ant-upload-disabled .ant-upload-hint.ant-upload-hint { color: var(--ink2) !important; }
+.ant-tag.ant-tag-success { color: var(--up) !important; background: var(--up2) !important; }

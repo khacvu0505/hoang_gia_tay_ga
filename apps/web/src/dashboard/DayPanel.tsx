@@ -31,7 +31,7 @@ export function dayStory(t: DayTotals, average: number | null): { text: string; 
   return out;
 }
 
-export function DayPanel({ totals: t, date, average, onList, onBranches }: { totals: DayTotals; date: string; average: number | null; onList: (f: PeopleFilter) => void; onBranches?: () => void }) {
+export function DayPanel({ totals: t, date, average, onList }: { totals: DayTotals; date: string; average: number | null; onList: (f: PeopleFilter) => void }) {
   const k = useCountUp();
   const n = useTween({ v: [t.present, t.total] });
   const part = (key: PeopleFilter, count: number, word: string, color: string) => (
@@ -54,18 +54,13 @@ export function DayPanel({ totals: t, date, average, onList, onBranches }: { tot
         </div>
         <p className="hg-say">
           {dayStory(t, average).map((p, i) => (p.strong ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
-          {onBranches && t.absent + t.late > 0 && (
-            <button type="button" className="hg-b hg-lk" onClick={onBranches}>
-              Xem từng chi nhánh
-            </button>
-          )}
         </p>
         <div className="hg-side">
           <button type="button" className="hg-b" onClick={() => onList('early')}>
             Về sớm <span className="hg-n">{t.early}</span>
           </button>
           <button type="button" className="hg-b" onClick={() => onList('missingOut')}>
-            Thiếu giờ ra <span className="hg-n">{t.missingOut}</span>
+            Không chấm ra <span className="hg-n">{t.missingOut}</span>
           </button>
         </div>
       </div>

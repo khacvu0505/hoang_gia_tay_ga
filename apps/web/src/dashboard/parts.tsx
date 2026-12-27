@@ -32,11 +32,6 @@ export function AttendanceNoteLine({ lastDate }: { lastDate?: string | null }) {
   );
 }
 
-export function greeting() {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
-  return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
-}
-
 /** What needs a look, most urgent first: the kind in a fixed column, then the sentence, then where to go. */
 export function AttentionList({ items }: { items: Attention[] }) {
   if (items.length === 0) return <p className="hg-lb">Không có gì cần chú ý.</p>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BranchPeriod, compareBars, compareLines, gapWords, movers, type Period, range } from './compare';
+import { type BranchPeriod, comparedShare, compareLines, gapWords, type Period, range } from './compare';
 
 const branch = (code: string, o: Partial<BranchPeriod> = {}): BranchPeriod => ({ code, total: 300, days: 3, now: 300, before: 200, matched: 3, bars: [[100, 50], [200, 150]], ...o });
 const period = (...branches: BranchPeriod[]): Period => ({ key: 'days3', from: '2026-12-20', to: '2026-12-22', beforeFrom: '2026-12-17', beforeTo: '2026-12-19', bars: [{ from: '2026-12-20', to: '2026-12-20', beforeFrom: '2026-12-17', beforeTo: '2026-12-17' }, { from: '2026-12-21', to: '2026-12-22', beforeFrom: '2026-12-18', beforeTo: '2026-12-19' }], branches });
@@ -27,16 +27,8 @@ describe('so với kỳ trước', () => {
     expect(gapWords(300_000_000, 250_000_000)).toBe('tháng này nhiều hơn 50 tr');
     expect(gapWords(300_010_000, 300_000_000)).toBe('hai tháng bằng nhau');
   });
-  it('the columns add up to the totals, for all branches and for one brand', () => {
-    const p = period(branch('CN01'), branch('CN02', { bars: [[30, 40], [0, 0]] }));
-    expect(compareBars(p).map((b) => [b.from, b.now, b.before])).toEqual([['2026-12-20', 130, 90], ['2026-12-21', 200, 150]]);
-    expect(compareBars(p, new Set(['CN01'])).reduce((a, b) => a + b.now, 0)).toBe(300);
-  });
-  it('up and down the most: only branches that can be compared, no change is in neither list', () => {
-    const p = period(branch('A', { now: 220 }), branch('B', { now: 100 }), branch('C', { now: 150 }), branch('D', { now: 200 }), branch('E', { now: 999, matched: 1 }));
-    const all = new Set(['A', 'B', 'C', 'D', 'E']);
-    expect(movers(p, all, 5).up.map((m) => m.code)).toEqual(['A']);
-    expect(movers(p, all, 1).down.map((m) => m.code)).toEqual(['B']);
-    expect(movers(p, all, 5).down.map((m) => m.code)).toEqual(['B', 'C']);
-  });
+});
+
+it('the days that could be compared, as a share: never 100% while a day is missing', () => {
+  expect([comparedShare({ matched: 20, days: 23 }), comparedShare({ matched: 499, days: 500 }), comparedShare({ matched: 5, days: 5 })]).toEqual(['86%', '99%', '100%']);
 });

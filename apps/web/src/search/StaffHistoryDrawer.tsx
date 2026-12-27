@@ -1,14 +1,16 @@
 // One person's days: summary on top, one row per work day (newest first).
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, App, Button, Descriptions, Drawer, Grid, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { api } from '../api';
 import { attendanceChanged } from '../attendance';
 import { nextText } from '../catalog/catalog';
-import { Loading } from '../look/Look';
+import { GhostRows } from '../look/Waiting';
 import { STATUS_COLOR, STATUS_LABEL, type StatusKey } from '../charts/palette';
-import { newestFrom, type Day } from './day';
+import { dayRanges, placesOf, vnNumber } from '../dashboard/month';
+import { addressOf } from '../text';
+import { awayOf, newestFrom, type Day } from './day';
 import { DayForm } from './DayForm';
 
 type History = { staff: { id: number; code: string; name: string; branch: { code: string; name: string }; next: { date: string; branch: { code: string } } | null }; days: Day[] };
@@ -23,7 +25,10 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
   const [range, setRange] = useState<[string, string] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null); // the day with the form open
+  const [branches, setBranches] = useState<{ code: string; name: string }[]>([]);
   const { message } = App.useApp();
+  useEffect(() => void api<{ code: string; name: string }[]>('/branches').then(setBranches, () => undefined), []); // without it the codes still show
+  const streets = useMemo(() => new Map(branches.map((b) => [b.code, addressOf(b.name)])), [branches]);
   const wide = Grid.useBreakpoint().md ?? true; // on a phone the minutes go under the status, so that "Sửa" fits
 
   useEffect(() => {
@@ -67,6 +72,10 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
   const late = days.filter((d) => d.status === 'late');
   const noData = days.filter((d) => d.status === 'no_data').length;
   const off = days.filter((d) => d.status === 'off').length;
+  const absent = days.filter((d) => d.status === 'absent').length;
+  const early = days.filter((d) => d.earlyMin > 0).length;
+  const noOut = days.filter((d) => d.missingOut).length;
+  const away = awayOf(days);
   return (
     <Drawer
       zIndex={1010} // above the branch drawer it may be opened from
@@ -76,7 +85,7 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
       title={data ? `${data.staff.code} – ${data.staff.name}` : 'Lịch sử chấm công'}
     >
       {err && <Alert type="error" showIcon title={err} />}
-      {!data && !err && <Loading />}
+      {!data && !err && <GhostRows n={12} />}
       {data && (
         <>
           <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered style={{ marginBottom: 16 }}>
@@ -84,8 +93,8 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
               {data.staff.branch.code} – {data.staff.branch.name}
               {data.staff.next && <div>{nextText(data.staff.next)}</div>}
             </Descriptions.Item>
-            <Descriptions.Item label="Khoảng">
-              {range ? `${dayjs(range[0]).format('DD/MM')} → ${dayjs(range[1]).format('DD/MM/YYYY')}` : ''} ({days.length - noData - off} ngày làm{off > 0 && `, ${off} ngày nghỉ`}{noData > 0 && `, ${noData} ngày chưa có dữ liệu`})
+            <Descriptions.Item label="Thời gian">
+              {range ? `${dayjs(range[0]).format('DD/MM')} → ${dayjs(range[1]).format('DD/MM/YYYY')}` : ''} (đi làm {days.length - noData - off - absent} ngày{off > 0 && `, nghỉ ${off} ngày`}{noData > 0 && `, ${noData} ngày chưa có dữ liệu`})
             </Descriptions.Item>
             <Descriptions.Item label="Đi trễ">
               {late.length} lần{late.length ? `, tổng ${late.reduce((a, d) => a + d.lateMin, 0)} phút` : ''}
@@ -96,13 +105,18 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
                 </Typography.Text>
               )}
             </Descriptions.Item>
-            <Descriptions.Item label="Vắng · Về sớm · Thiếu giờ ra">
-              {days.filter((d) => d.status === 'absent').length} · {days.filter((d) => d.earlyMin > 0).length} ·{' '}
-              {days.filter((d) => d.missingOut).length}
+            <Descriptions.Item label="Vắng, về sớm">
+              {[absent && `Vắng ${absent} ngày`, early && `về sớm ${early} lần`, noOut && `không chấm ra ${noOut} lần`].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Không có'}
             </Descriptions.Item>
+            {away.length > 0 && (
+              <Descriptions.Item label="Làm ở chi nhánh khác" span={{ xs: 1, sm: 2 }}>
+                {away.map((a) => <div key={a.code}><b>{vnNumber(a.days)} ngày</b> ở {placesOf(a.code, streets)}, <span style={{ whiteSpace: 'nowrap' }}>{dayRanges(a.dates)}</span></div>)}
+              </Descriptions.Item>
+            )}
           </Descriptions>
           <Table
             size="small"
+            rowClassName={(d) => (!wide && d.at ? 'hg-away' : '')}
             rowKey="date"
             dataSource={days}
             pagination={false}
@@ -132,15 +146,17 @@ export function StaffHistoryDrawer({ staffId, month, onClose }: { staffId: numbe
                       {dayLabel(d, s)}
                       {!wide && d.lateMin > 0 && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>{d.lateMin} phút</Typography.Text>}
                       {!wide && d.earlyMin > 0 && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>về sớm {d.earlyMin} phút</Typography.Text>}
-                      {d.at && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>làm ở {d.at}</Typography.Text>}
+                      {!wide && d.at && <span className="hg-at">ở {placesOf(d.at, streets)}</span>}
                       {d.mark === 'off' && s !== 'off' && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>bảng công ghi nghỉ</Typography.Text>}
                       {d.edited && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>đã sửa</Typography.Text>}
                     </span>
                   </span>
                 ),
               },
+              // Only for someone who helped out: for everybody else it would be the same street on every line.
+              { title: 'Làm ở', key: 'at', hidden: !wide || away.length === 0, render: (_: unknown, d: Day) => d.at ? <b style={{ fontWeight: 600 }}>{placesOf(d.at, streets)}</b> : d.firstIn || d.lastOut || d.mark === 'full' || d.mark === 'half' ? <Typography.Text type="secondary">{placesOf(d.home, streets)}</Typography.Text> : null },
               { title: 'Vào', dataIndex: 'firstIn', render: (v: string | null) => v ?? '—' },
-              { title: 'Ra', key: 'out', render: (_: unknown, d: Day) => (d.missingOut ? <Tag color="warning">Thiếu</Tag> : (d.lastOut ?? '—')) },
+              { title: 'Ra', key: 'out', render: (_: unknown, d: Day) => (d.missingOut ? <Tag color="warning" style={{ whiteSpace: 'normal' }}>Không chấm</Tag> : (d.lastOut ?? '—')) },
               { title: 'Trễ', dataIndex: 'lateMin', hidden: !wide, align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
               { title: 'Về sớm', dataIndex: 'earlyMin', hidden: !wide, align: 'right', render: (v: number) => (v ? `${v} phút` : '') },
               { title: '', key: 'edit', align: 'right', render: (_: unknown, d: Day) => <Button aria-label={`Sửa ngày ${dayjs(d.date).format('DD/MM')}`} aria-expanded={editing === d.date} type="link" style={{ paddingInline: 8 }} onClick={() => setEditing(editing === d.date ? null : d.date)}>Sửa</Button> },

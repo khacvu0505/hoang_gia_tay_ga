@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changed, kindsOf, monthToOpen, typedOf, type Day } from './day';
+import { changed, kindsOf, monthToOpen, typedOf, type Day, awayOf } from './day';
 
 const day = (o: Partial<Day> = {}): Day => ({ date: '2026-11-09', status: 'late', mark: null, at: null, firstIn: '07:45', lastOut: '17:40', lateMin: 15, earlyMin: 0, missingOut: false, home: 'CN01', edited: false, canBeAbsent: false, ...o });
 
@@ -33,5 +33,16 @@ describe('Sửa one day', () => {
   it('Vắng only without a punch', () => {
     expect(kindsOf(day()).map((k) => k.value)).toEqual(['full', 'half', 'off']);
     expect(kindsOf(day({ canBeAbsent: true })).map((k) => k.value)).toContain('absent');
+  });
+});
+
+describe('days at another branch', () => {
+  const d = (date: string, o: Partial<Day>): Day => ({ date, status: 'on_time', mark: null, at: null, firstIn: '07:20', lastOut: '17:40', lateMin: 0, earlyMin: 0, missingOut: false, home: 'CN11', edited: false, canBeAbsent: false, ...o });
+  it('adds up per branch, the longest first, with the dates in order', () => {
+    const days = [d('2026-12-19', { at: 'CN19', mark: 'half' }), d('2026-12-18', { at: 'CN19', status: 'late' }), d('2026-12-10', {}), d('2026-12-09', { at: 'CN16' }), d('2026-12-08', { at: 'CN16' }), d('2026-12-07', { at: 'CN16' })];
+    expect(awayOf(days)).toEqual([{ code: 'CN16', days: 3, dates: ['2026-12-07', '2026-12-08', '2026-12-09'] }, { code: 'CN19', days: 1.5, dates: ['2026-12-18', '2026-12-19'] }]);
+  });
+  it('a day off or absent is not a day there', () => {
+    expect(awayOf([d('2026-12-07', { at: 'CN16', status: 'off', mark: 'off' }), d('2026-12-08', { at: 'CN16', status: 'absent' }), d('2026-12-09', { at: null })])).toEqual([]);
   });
 });

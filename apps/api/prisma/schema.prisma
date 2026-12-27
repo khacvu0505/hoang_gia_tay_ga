@@ -201,6 +201,7 @@ model Staff {
   aliases CodeAlias[]
   moves   StaffMove[]
   marks   DayMark[]
+  pay     PayLine[]
 
   @@map("staff")
   @@schema("core")
@@ -593,6 +594,69 @@ model ReviewLog {
   @@index([lineId])
   @@index([billId])
   @@map("review_log")
+  @@schema("core")
+}
+
+// ---------- tính lương ----------
+
+// How pay is calculated, from this month until the next row. No row: the defaults in payroll.service.ts.
+// See plans/2026-12-26-payroll.md
+model PayRule {
+  month    DateTime @id @db.Date // the 1st
+  stdDays  Int      @map("std_days")
+  freeOff  Float    @map("free_off") // more unpaid days off than this count `factor` times
+  factor   Float
+  lateFine Int?     @map("late_fine") // đồng for one time late; null = not known yet
+
+  @@map("pay_rule")
+  @@schema("core")
+}
+
+// What was typed for one person in one month. A month without a row starts with the pay of the newest row before it.
+// The result is never stored here: it is calculated from this, the rule and the attendance, until the month is closed.
+model PayLine {
+  staffId   Int      @map("staff_id")
+  month     DateTime @db.Date // the 1st
+  title     String   @default("") // chức vụ
+  stdDays   Int?     @map("std_days") // another công chuẩn than the rule
+  noExtra   Boolean  @default(false) @map("no_extra") // "miễn x1,5"
+  base      Int
+  duty      Int      @default(0)
+  diligence Int      @default(0)
+  allowance Int      @default(0)
+  dinner    Int      @default(0)
+  lunch     Int      @default(0)
+  stay      Int      @default(0)
+  manager   Int      @default(0)
+  // Only for this month
+  paidLeave Float    @default(0) @map("paid_leave")
+  overtime  Float    @default(0)
+  bonus     Int      @default(0)
+  insurance Int      @default(0)
+  advance   Int      @default(0)
+  transfer  Int      @default(0)
+  // Typed instead of what the attendance says; null = the attendance
+  off       Float?
+  late      Int?
+  work      Float?
+  note      String   @default("")
+
+  staff Staff @relation(fields: [staffId], references: [id])
+
+  @@id([staffId, month])
+  @@index([month])
+  @@map("pay_line")
+  @@schema("core")
+}
+
+// A closed month ("Chốt lương"): its numbers as they were, so a later change of attendance does not touch them.
+model PayMonth {
+  month    DateTime @id @db.Date // the 1st
+  closedAt DateTime @default(now()) @map("closed_at") @db.Timestamptz
+  closedBy String   @map("closed_by")
+  data     Json
+
+  @@map("pay_month")
   @@schema("core")
 }
 

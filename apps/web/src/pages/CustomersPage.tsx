@@ -1,7 +1,8 @@
 // Khách hàng: find a customer by phone, plate or name, open the history, or add one. Most customers come by themselves from approved sổ thu lines.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Grid, Input, Pagination, Table, Typography } from 'antd';
-import { Loading, Page, PageHead } from '../look/Look';
+import { Page, PageHead } from '../look/Look';
+import { GhostRows } from '../look/Waiting';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { go } from '../App';
@@ -71,9 +72,9 @@ export function CustomersPage() {
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
       {phone ? (
         loading && !data ? (
-          <Loading />
+          <GhostRows n={12} />
         ) : (
-          <div className="hg-list">
+          <div className={loading ? 'hg-list hg-old' : 'hg-list'} aria-busy={loading}>
             {data?.customers.map((c) => (
               <button key={keyOf(c)} type="button" className="hg-b" onClick={() => open(keyOf(c))}>
                 <b>{c.name ?? (c.phone ? phoneText(c.phone) : `Xe ${c.plates[0]}`)}</b>
@@ -96,7 +97,6 @@ export function CustomersPage() {
         rowKey={keyOf}
         loading={loading}
         dataSource={data?.customers}
-        scroll={{ x: 'max-content' }}
         locale={{ emptyText: nobody }}
         pagination={paging}
         onRow={(c) => ({ onClick: () => open(keyOf(c)), style: { cursor: 'pointer' } })}

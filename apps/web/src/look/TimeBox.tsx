@@ -10,5 +10,5 @@ const timeDone = () => (
 );
 
 export function TimeBox(props: TimePickerProps) {
-  return <TimePicker format={TIME_FORMATS} needConfirm={false} allowClear={false} showNow={false} renderExtraFooter={timeDone} {...props} />;
+  return <TimePicker className="hg-time" format={TIME_FORMATS} needConfirm={false} allowClear={false} showNow={false} renderExtraFooter={timeDone} {...props} />;
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, App, Button, Collapse, Input, Modal, Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { createKey, EXAMPLE, loadKeys, PUSH_URL, revokeKey, type ApiKey } from './sources';
+import { phoneRows } from '../look/phoneRows';
 
 const at = (d: string) => dayjs(d).format('HH:mm DD/MM/YYYY');
 
@@ -68,15 +69,14 @@ export function KeysPanel() {
         loading={loading}
         dataSource={keys}
         pagination={{ defaultPageSize: 5, hideOnSinglePage: true, showSizeChanger: false }}
-        scroll={{ x: 'max-content' }}
         locale={{ emptyText: 'Chưa có khoá nào' }}
-        columns={[
-          { title: 'Tên', dataIndex: 'name' },
-          { title: 'Khoá', key: 'key', render: (_, k) => <code>…{k.lastChars}</code> },
-          { title: 'Tạo lúc', key: 'at', render: (_, k) => at(k.createdAt) },
-          { title: 'Dùng gần nhất', key: 'used', render: (_, k) => (k.lastUsedAt ? at(k.lastUsedAt) : <Typography.Text type="secondary">chưa dùng</Typography.Text>) },
-          { title: '', key: 'act', fixed: 'right', align: 'right', render: (_, k) => (k.revokedAt ? <Tag style={{ marginInlineEnd: 0 }}>Đã tắt</Tag> : <a onClick={() => revoke(k)}>Tắt</a>) },
-        ]}
+        {...phoneRows<ApiKey>([
+          { phone: 'left', title: 'Tên', dataIndex: 'name' },
+          { phone: ['left', 'Khoá'], title: 'Khoá', key: 'key', render: (_, k) => <code>…{k.lastChars}</code> },
+          { phone: ['wide', 'Tạo lúc'], title: 'Tạo lúc', key: 'at', render: (_, k) => at(k.createdAt) },
+          { phone: ['wide', 'Dùng gần nhất'], title: 'Dùng gần nhất', key: 'used', render: (_, k) => (k.lastUsedAt ? at(k.lastUsedAt) : <Typography.Text type="secondary">chưa dùng</Typography.Text>) },
+          { phone: 'right', title: '', key: 'act', align: 'right', render: (_, k) => (k.revokedAt ? <Tag style={{ marginInlineEnd: 0 }}>Đã tắt</Tag> : <a onClick={() => revoke(k)}>Tắt</a>) },
+        ])}
       />
       <Collapse
         size="small"

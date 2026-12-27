@@ -11,6 +11,9 @@ export const Public = () => SetMetadata(ACCESS, 'public' satisfies Access);
 /** A kế toán may call it too, for every branch. */
 export const AlsoAccountant = () => SetMetadata(ACCESS, 'accountant' satisfies Access);
 
+/** Inside a controller that is open to a kế toán: this one is not. */
+export const OwnerOnly = () => SetMetadata(ACCESS, 'owner' satisfies Access);
+
 type WithUser = Request & { user?: Me };
 const userOf = (ctx: ExecutionContext) => ctx.switchToHttp().getRequest<WithUser>().user!;
 

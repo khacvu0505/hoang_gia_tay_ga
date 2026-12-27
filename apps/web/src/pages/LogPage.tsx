@@ -6,7 +6,8 @@ import type { Dayjs } from 'dayjs';
 import { loadUsers } from '../auth/auth';
 import { type Action, type Filter, KIND, loadActions, loadProblems, loadStatus, type Problem, refused, sizeOf, type State, time } from '../log/log';
 import { pageName, ProblemDrawer } from '../log/ProblemDrawer';
-import { Loading, Page, PageHead, Seg } from '../look/Look';
+import { Page, PageHead, Seg } from '../look/Look';
+import { GhostRows } from '../look/Waiting';
 import { foldSearch, DAY_FORMATS } from '../text';
 
 const ICON: Record<State['state'], string> = { ok: '✓', bad: '✕', off: '–' };
@@ -69,7 +70,7 @@ export function LogPage() {
       {err && <Alert type="error" showIcon title={`Không tải được: ${err}`} description="Nếu cả trang đều lỗi, xem log của máy chủ." />}
 
       <section className="hg-card" aria-label="Hệ thống lúc này" style={{ display: 'grid', gap: '10px 28px', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
-        {states.length === 0 && <Loading small />}
+        {states.length === 0 && !err && <GhostRows n={2} />}
         {states.map((s) => (
           <div key={s.name} style={{ overflowWrap: 'anywhere' }}>
             <b>
@@ -80,7 +81,7 @@ export function LogPage() {
         ))}
       </section>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+      <div className="hg-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
         <Seg<Tab> label="Xem" value={tab} onChange={setTab} options={[{ value: 'problems', label: 'Lỗi' }, { value: 'actions', label: 'Thao tác' }]} />
         <Select allowClear showSearch={foldSearch} aria-label="Người dùng" placeholder="Mọi người" value={who} onChange={setWho} style={{ width: 150 }} options={logins.map((l) => ({ value: l, label: l }))} />
         <DatePicker aria-label="Ngày" placeholder="Mọi ngày" format={DAY_FORMATS} value={day} onChange={setDay} style={{ width: 150 }} />
@@ -90,7 +91,7 @@ export function LogPage() {
       <section className="hg-card">
         {tab === 'problems' ? (
           <>
-            {problems === null && !err && <Loading small />}
+            {problems === null && !err && <GhostRows />}
             {problems?.length === 0 && 'Không có lỗi nào.'}
             {problems?.map((p, i) => (
               <button key={p.code} type="button" className="hg-b" onClick={() => setCode(p.code)} style={{ ...ROW, borderTop: i ? '1px solid var(--line)' : undefined }}>
@@ -110,7 +111,7 @@ export function LogPage() {
           </>
         ) : (
           <>
-            {actions === null && !err && <Loading small />}
+            {actions === null && !err && <GhostRows />}
             {actions?.rows.length === 0 && 'Không có thao tác nào.'}
             {actions?.rows.map((a, i) => (
               <div key={a.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '0 14px', padding: '8px 0', borderTop: i ? '1px solid var(--line)' : undefined }}>

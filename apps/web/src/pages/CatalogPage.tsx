@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Input, Segmented, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
 import { Page, PageHead } from '../look/Look';
+import { phoneRows } from '../look/phoneRows';
 import { PlusOutlined } from '@ant-design/icons';
 import { BranchModal, type BranchTarget } from '../catalog/BranchModal';
 import {
@@ -89,7 +90,7 @@ export function CatalogPage() {
 
   const staffTab = (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="hg-filters" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <Input.Search allowClear placeholder="Tìm tên hoặc mã" style={{ width: 220 }} value={filter.text} onChange={(e) => setFilter((f) => ({ ...f, text: e.target.value }))} />
         <Select
           allowClear
@@ -119,13 +120,13 @@ export function CatalogPage() {
         rowKey="id"
         loading={loading}
         dataSource={shown}
-        scroll={{ x: 'max-content' }}
         pagination={{ defaultPageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
         locale={{ emptyText: filter.show !== 'all' && filterStaff(staff, { ...filter, show: 'all' }, today).length ? `Không có ai ở mục này. Người bạn tìm ở mục "${filter.show === 'working' ? 'Đã nghỉ việc' : 'Đang làm'}".` : 'Không có ai khớp' }}
-        columns={[
-          { title: 'Mã', dataIndex: 'code', sorter: (a, b) => a.code.localeCompare(b.code) },
-          { title: 'Họ tên', key: 'name', sorter: (a, b) => a.name.localeCompare(b.name, 'vi'), render: (_, s) => <StaffLink id={s.id}>{s.name}</StaffLink> },
+        {...phoneRows<Staff>([
+          { phone: 'left', title: 'Mã', dataIndex: 'code', sorter: (a, b) => a.code.localeCompare(b.code) },
+          { phone: 'left', title: 'Họ tên', key: 'name', sorter: (a, b) => a.name.localeCompare(b.name, 'vi'), render: (_, s) => <StaffLink id={s.id}>{s.name}</StaffLink> },
           {
+            phone: 'left',
             title: 'Chi nhánh',
             key: 'branch',
             sorter: (a, b) => a.branch.code.localeCompare(b.branch.code),
@@ -138,6 +139,7 @@ export function CatalogPage() {
             ),
           },
           {
+            phone: 'left',
             title: 'Thời gian làm',
             key: 'days',
             render: (_, s) => {
@@ -156,11 +158,11 @@ export function CatalogPage() {
               );
             },
           },
-          { title: 'Mã khác', key: 'aliases', render: (_, s) => <Codes codes={s.aliases} /> },
+          { phone: ['wide', 'Mã khác'], title: 'Mã khác', key: 'aliases', render: (_, s) => s.aliases.length > 0 && <Codes codes={s.aliases} /> },
           {
             title: '',
             key: 'act',
-            fixed: 'right', // on a phone the table is wider than the screen
+            phone: 'right',
             align: 'right',
             render: (_, s) => (
               <Space>
@@ -169,7 +171,7 @@ export function CatalogPage() {
               </Space>
             ),
           },
-        ]}
+        ])}
       />
     </Space>
   );
@@ -187,12 +189,12 @@ export function CatalogPage() {
         rowKey="id"
         loading={loading}
         dataSource={branches}
-        scroll={{ x: 'max-content' }}
         pagination={false}
-        columns={[
-          { title: 'Mã', dataIndex: 'code', render: (v: string) => <b>{v}</b> },
-          { title: 'Tên', dataIndex: 'name' },
+        {...phoneRows<Branch>([
+          { phone: 'left', title: 'Mã', dataIndex: 'code', render: (v: string) => <b>{v}</b> },
+          { phone: 'left', title: 'Tên', dataIndex: 'name' },
           {
+            phone: 'right',
             title: 'Đang làm',
             key: 'n',
             align: 'right',
@@ -209,12 +211,12 @@ export function CatalogPage() {
               </a>
             ),
           },
-          { title: 'Chấm công mới nhất', key: 'last', render: (_, b) => (b.lastDay ? fmt(b.lastDay) : <Soft>chưa nhận</Soft>) },
-          { title: 'Mã khác', key: 'aliases', render: (_, b) => <Codes codes={b.aliases} /> },
+          { phone: ['wide', 'Chấm công mới nhất'], title: 'Chấm công mới nhất', key: 'last', render: (_, b) => (b.lastDay ? fmt(b.lastDay) : <Soft>chưa nhận</Soft>) },
+          { phone: ['wide', 'Mã khác'], title: 'Mã khác', key: 'aliases', render: (_, b) => b.aliases.length > 0 && <Codes codes={b.aliases} /> },
           {
             title: '',
             key: 'act',
-            fixed: 'right', // on a phone the table is wider than the screen
+            phone: 'right',
             align: 'right',
             render: (_, b) => (
               <Space>
@@ -223,7 +225,7 @@ export function CatalogPage() {
               </Space>
             ),
           },
-        ]}
+        ])}
       />
     </Space>
   );

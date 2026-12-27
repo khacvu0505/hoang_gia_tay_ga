@@ -2,7 +2,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Divider, Form, Input, Typography } from 'antd';
 import { LOGGED_OUT } from '../api';
-import { Loading } from '../look/Look';
 import { enter, login, MeCtx, wantsLogin, type Me } from './auth';
 
 /** Logged in: without ?dev=true in the address, a reload stays in. */
@@ -10,7 +9,8 @@ const dropDev = () => {
   if (wantsLogin(window.location.search)) window.history.replaceState(null, '', window.location.pathname + window.location.hash);
 };
 
-export function LoginGate({ children }: { children: ReactNode }) {
+/** `waiting`: what stands there until it is known who this is. */
+export function LoginGate({ waiting, children }: { waiting: ReactNode; children: ReactNode }) {
   const [me, setMe] = useState<Me | null | undefined>(undefined); // undefined = asking
   const [err, setErr] = useState<string | null>(null);
 
@@ -24,7 +24,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(LOGGED_OUT, out);
   }, []);
 
-  if (me === undefined) return <Loading />;
+  if (me === undefined) return waiting;
   if (me === null) return <LoginPage problem={err} onDone={(m) => (dropDev(), setErr(null), setMe(m))} />;
   // key: another person starts with fresh pages, never with what the last one had open.
   return <MeCtx.Provider key={me.id} value={me}>{children}</MeCtx.Provider>;
@@ -53,7 +53,7 @@ function LoginPage({ problem, onDone }: { problem: string | null; onDone: (me: M
     }
   }
   return (
-    <div className="hg-enter" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16, boxSizing: 'border-box' }}>
+    <div className="hg-enter" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16, boxSizing: 'border-box' }}>
       <Card style={{ width: '100%', maxWidth: 380 }}>
         <img src="/hoanggia-logo.webp" alt="Hoàng Gia" width={99} height={40} style={{ display: 'block', marginBottom: 16 }} />
         <Typography.Title level={3} style={{ marginTop: 0 }}>

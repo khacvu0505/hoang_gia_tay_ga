@@ -62,6 +62,7 @@ function fake(o: Opts = {}) {
     dailyBranch: { deleteMany: write('dailyBranch.deleteMany') },
     staffMove: { findFirst: async () => o.lastMove ?? null, findMany: async ({ where: w }: { where: { date: { gt: Date } } }) => (o.moves ?? []).filter((m) => m.date > w.date.gt), create: write('move.create'), delete: write('move.delete'), deleteMany: write('move.deleteMany') },
     codeAlias: { findFirst: async () => o.alias ?? null, create: write('alias.create') },
+    payLine: { count: async () => o.counts?.pay ?? 0 },
   };
   const prisma = { $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
   const summary = { rebuildData: async (from: string) => (log.push(['rebuild', from]), { from, to: '2026-12-20' }) };
@@ -166,6 +167,7 @@ describe('CatalogService', () => {
     const used = fake({ counts: { punches: 0, rules: 1 } });
     await expect(used.service.removeBranch(1)).rejects.toBeInstanceOf(ConflictException);
     await expect(fake({ counts: { punches: 4 } }).service.removeStaff(1)).rejects.toBeInstanceOf(ConflictException);
+    await expect(fake({ counts: { punches: 0, pay: 1 } }).service.removeStaff(1)).rejects.toThrow('đã có lương');
     await expect(fake({ staff: null }).service.removeStaff(1)).rejects.toBeInstanceOf(NotFoundException);
     expect(used.log).toEqual([]);
   });

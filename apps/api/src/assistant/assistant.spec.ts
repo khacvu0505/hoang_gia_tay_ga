@@ -54,7 +54,7 @@ describe('facts', () => {
     ]);
   });
   it('7 days: only matching days are compared, and it says so; too few of them = no percentage', async () => {
-    expect(await facts.get('sales', { period: 'days7' })).toMatchObject({ revenue: '210 tr', comparison: { before: '164 tr', change: 'giảm 5,5%', compared_part_of_revenue: '155 tr', compared_days: '14 trong 21 ngày sổ' } });
+    expect(await facts.get('sales', { period: 'days7' })).toMatchObject({ revenue: '210 tr', comparison: { before: '164 tr', change: 'giảm 5,5%', compared_part_of_revenue: '155 tr', compared_days: '66% số ngày, các ngày còn lại kỳ trước chưa có sổ thu' } });
     expect(await facts.get('sales', { period: 'days7', branch: 'cn03' })).toMatchObject({ branch: 'CN03', revenue_rank: '3/3', revenue: '50 tr', comparison: 'Chưa đủ số liệu kỳ trước để so sánh.' });
   });
   it('what is not there is said in words', async () => {
@@ -187,6 +187,51 @@ describe('a question', () => {
     vi.stubEnv('ASSISTANT_LIMIT_USD', '');
     vi.stubEnv('OPENAI_API_KEY', '');
     expect(await build([]).service.status()).toEqual({ on: false });
+  });
+});
+
+describe('a spoken question', () => {
+  beforeEach(() => void vi.stubEnv('OPENAI_API_KEY', 'test'));
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  const clip = (mimetype = 'audio/webm;codecs=opus') => ({ buffer: Buffer.from('sound'), mimetype });
+  const openAi = (body: object, status = 200) => {
+    const send = vi.fn(async (_url: string, _init: { body: FormData }) => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal('fetch', send);
+    return send;
+  };
+
+  it('goes out with the street names, comes back as text, and its seconds are written down', async () => {
+    const send = openAi({ text: ' Đường A hôm nay thu bao nhiêu? OK. ', usage: { type: 'duration', seconds: 4 } });
+    const { service, create } = build([]);
+    expect(await service.listen(5, clip())).toEqual({ text: 'Đường A hôm nay thu bao nhiêu? OK.' });
+    const [url, { body }] = send.mock.calls[0];
+    expect(url).toBe('https://api.openai.com/v1/audio/transcriptions');
+    expect(body.getAll('keywords[]')).toEqual(expect.arrayContaining(['Đường A', 'Đường C', 'doanh thu']));
+    expect((body.get('file') as File).name).toBe('a.webm');
+    expect(create.mock.calls).toEqual([[{ data: { userId: 5, model: 'gpt-transcribe', tokensIn: 4, tokensOut: 0 } }]]);
+  });
+  it('words of the app that were heard with the wrong letters are put right', async () => {
+    openAi({ text: 'Gianh thu ngày hai lăm tháng mười hai', usage: { seconds: 3 } });
+    expect(await build([]).service.listen(5, clip())).toEqual({ text: 'Doanh thu ngày 25/12' });
+  });
+  it('nothing said = no text; a length that is not given counts as a full minute', async () => {
+    openAi({ text: '' });
+    const { service, create } = build([]);
+    expect(await service.listen(5, clip('audio/mp4'))).toEqual({ text: '' });
+    expect(create.mock.calls).toMatchObject([[{ data: { tokensIn: 60 } }]]);
+  });
+  it('another kind of file, an empty one, or a limit that is reached: nothing is sent', async () => {
+    const send = openAi({});
+    await expect(build([]).service.listen(5, clip('image/png'))).rejects.toThrow('Không nghe được');
+    await expect(build([]).service.listen(5, { buffer: Buffer.alloc(0), mimetype: 'audio/webm' })).rejects.toThrow('Không nghe được');
+    await expect(build([], [{ model: 'gpt-transcribe', _sum: { tokensIn: 70_000, tokensOut: 0 } }]).service.listen(5, clip())).rejects.toThrow('hết mức chi');
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('an error of OpenAI is said in plain words and costs nothing', async () => {
+    openAi({ error: { message: 'sk-secret' } }, 401);
+    const { service, create } = build([]);
+    await expect(service.listen(5, clip())).rejects.toThrow('Khóa của trợ lý không đúng');
+    expect(create).not.toHaveBeenCalled();
   });
 });
 

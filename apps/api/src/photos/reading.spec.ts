@@ -641,6 +641,7 @@ describe('the OpenAI call', () => {
     expect(costUsd(SORT_MODEL, 1e6, 1e6)).toBeCloseTo(0.6);
     expect(costUsd(MODEL, 1e6, 1e6)).toBe(12);
     expect(costUsd('new-model', 1e6, 0)).toBe(10);
+    expect(costUsd('gpt-transcribe', 60, 0)).toBeCloseTo(0.0045, 6); // seconds
   });
   it('sends nothing without a key, or a picture it cannot read', async () => {
     const calls = answer(200, {});

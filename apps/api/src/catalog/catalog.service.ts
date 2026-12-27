@@ -216,6 +216,7 @@ export class CatalogService {
       const s = await tx.staff.findUnique({ where: { id }, select: { _count: { select: { punches: true, marks: true } } } });
       if (!s) throw new NotFoundException('Không tìm thấy nhân viên này.');
       if (s._count.punches > 0 || s._count.marks > 0) throw new ConflictException('Người này đã có lượt chấm hoặc bảng công nên không xoá được. Nếu đã nghỉ việc, hãy đặt ngày làm cuối.');
+      if (await tx.payLine.count({ where: { staffId: id } })) throw new ConflictException('Người này đã có lương nên không xoá được. Nếu đã nghỉ việc, hãy đặt ngày làm cuối.');
       await tx.staff.delete({ where: { id } });
     });
     return { id, rebuilt: await this.rebuild(BEGINNING) };
