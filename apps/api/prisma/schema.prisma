@@ -577,6 +577,88 @@ model Vehicle {
   @@schema("core")
 }
 
+// Nhắn tin khách: one message to one group of customers, so many days or months after the last repair. plans/2026-12-28-customer-messages.md
+enum MessageGroup {
+  repaired // vừa sửa xe xong
+  service // tới hạn bảo dưỡng
+  away // lâu chưa quay lại
+
+  @@map("message_group")
+  @@schema("core")
+}
+
+enum WaitUnit {
+  day
+  month
+
+  @@map("wait_unit")
+  @@schema("core")
+}
+
+model CustomerMessage {
+  id        Int          @id @default(autoincrement())
+  group     MessageGroup
+  waitN     Int          @map("wait_n")
+  waitUnit  WaitUnit     @map("wait_unit")
+  template  String // key of a template the app knows
+  startDay  DateTime     @map("start_day") @db.Date
+  endDay    DateTime?    @map("end_day") @db.Date // that day still sends; null = until somebody stops it
+  liveFrom  DateTime?    @map("live_from") @db.Date // null = Nháp; people whose day was before it never get the message
+  liveBy    String?      @map("live_by") // login name of who pressed Chạy: it costs money
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  sends MessageSend[]
+
+  @@map("customer_message")
+  @@schema("core")
+}
+
+enum SendState {
+  sending // written before calling Zalo; still here later = not known, never sent again
+  sent
+  delivered
+  failed
+  left_out // a person took the customer off the list of that day
+
+  @@map("send_state")
+  @@schema("core")
+}
+
+// By phone and not by customer: reopening a sổ thu line deletes the customer and approving it makes a new one.
+model MessageSend {
+  id        Int       @id @default(autoincrement())
+  messageId Int       @map("message_id")
+  phone     String
+  repairDay DateTime  @map("repair_day") @db.Date
+  sendDay   DateTime  @map("send_day") @db.Date
+  trial     Boolean // true = Chạy thử, Zalo was not called
+  state     SendState
+  reason    String? // why it failed
+  zaloId    String?   @map("zalo_id") // message_id of Zalo, to ask if it arrived
+  price     Int? // đồng, before VAT
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  message CustomerMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+
+  @@unique([messageId, phone, repairDay, trial]) // one message, one person, one repair = once
+  @@index([phone, sendDay])
+  @@index([sendDay])
+  @@map("message_send")
+  @@schema("core")
+}
+
+// "Ngừng gửi cho khách này". By phone for the same reason: the wish must outlive the customer row.
+model MessageStop {
+  phone String   @id
+  who   String // login name
+  at    DateTime @default(now()) @db.Timestamptz
+
+  @@map("message_stop")
+  @@schema("core")
+}
+
 // Who changed or approved what: money is involved, so nothing is changed without a trace.
 model ReviewLog {
   id      Int      @id @default(autoincrement())
