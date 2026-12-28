@@ -213,6 +213,8 @@ tr:hover > td > .hg-go, tr.lit > td > .hg-go, tr:focus-within > td > .hg-go { op
   .hg-side-menu { position: fixed; inset: 0 auto 0 0; z-index: 101; width: 280px; height: auto; background: var(--bg); transform: translateX(-102%); visibility: hidden; transition: transform .28s var(--ease), visibility 0s .28s; }
   .hg-side-menu .hg-it { min-height: 46px; } .hg-side-menu .hg-sq-btn { width: 44px; height: 44px; }
   .hg-veil { position: fixed; inset: 0; z-index: 100; background: var(--shade); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
+  /* The page behind the open menu stays where it is; only the list in the menu scrolls. */
+  html:has(.menu-open) { overflow: hidden; } .hg-veil, .hg-side-menu { touch-action: none; } .hg-side-menu nav { touch-action: pan-y; overscroll-behavior: contain; }
   .menu-open .hg-side-menu { transform: none; visibility: visible; transition: transform .28s var(--ease); } .menu-open .hg-veil { opacity: 1; visibility: visible; transition: opacity .2s; }
   .hg-tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line2); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
   .hg-tabbar button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 56px; line-height: 1.3; font-size: 12px; color: var(--ink2); border-radius: 9px; transition: color .15s; } .hg-tabbar .on { color: var(--ink); font-weight: 600; } .hg-tabbar .on svg { color: var(--acc); }
