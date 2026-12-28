@@ -305,6 +305,29 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 
 ---
 
+## 8c. Marketing (3 phút) — đang chạy thử, chưa có tin nào tới máy khách
+
+Cần dữ liệu mẫu có khách cũ 3, 6, 12 tháng (từ 28/12: `demo:reset`, hoặc chỉ thêm khách cũ bằng `packages/seed/out/old-visits.sql`). Số khách đổi theo ngày, **nhìn số trên màn hình, đừng đọc thuộc**.
+
+| Làm | Thấy | Nói |
+|---|---|---|
+| Menu **Marketing** | Dòng "Đang chạy thử", ô trên cùng ghi "Chưa có tin nào đang chạy", các nhóm khách theo lần sửa gần nhất | "App tự biết ai vừa sửa xong, ai tới hạn, ai lâu chưa quay lại, lấy từ sổ thu đã duyệt." |
+| **Thêm tin nhắn** → Tới hạn bảo dưỡng, 3 tháng | Hình tin bên cạnh, giá mỗi tin, giờ gửi, ngày bắt đầu và kết thúc | "Lời tin là ví dụ, Zalo phải duyệt mẫu trước khi gửi thật." |
+| **Lưu và chạy** | App hỏi lại: gửi từ khi nào, mấy khách, khoảng bao nhiêu tiền | "Bấm Chạy thì mỗi ngày app tự gửi, đúng giờ mình chọn. Để nháp thì không gửi cho ai." |
+| **Chạy** → **Xem danh sách** | Ô trên cùng hiện giờ gửi gần nhất và số khách. Trong danh sách: tên, xe, ngày sửa của từng người; bỏ dấu chọn được | "Ai không muốn gửi thì bỏ ra. Khách từ chối thì bấm Không gửi nữa." |
+| Bấm tên mẫu tin | Tin như trên điện thoại của khách | "Khách trả lời thì xem trong Zalo OA, không nằm trong app này." |
+
+- Chọn **1 ngày** thì sáng mai chưa có ai, vì sổ mẫu chỉ tới hôm qua. Dùng 3 tháng.
+- **Lịch sử gửi** trống cho tới sau giờ gửi của ngày hôm sau.
+- Demo xong: tắt công tắc để tin về nháp.
+
+**Hỏi:**
+- Công ty đã có Zalo OA chưa? Một OA chung hay mỗi thương hiệu một OA?
+- Bên giữ dữ liệu khách có API không? Mỗi trạng thái khách nghĩa là gì?
+- Khách đã đồng ý nhận tin quảng cáo chưa? Lời tin và mức giảm giá là bao nhiêu?
+
+---
+
 ## Bảng ghi câu trả lời
 
 | # | Câu hỏi | Trả lời |

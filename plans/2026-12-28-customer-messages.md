@@ -1,6 +1,6 @@
-# Nhắn tin khách: messages by days since the last repair, through Zalo OA
+# Marketing: messages by days since the last repair, through Zalo OA
 
-**Status:** approved 28/12 with three answers (see the end). Steps 1 and 2 built and committed 28/12 (`b5c6b4e`), migration run on this machine. Step 3 built 28/12, not committed. Next: step 4.
+**Status:** approved 28/12 with three answers (see the end). Steps 1 and 2 built and committed 28/12 (`b5c6b4e`), migration run on this machine. Step 3 committed (`87d9b44`). Steps 4 to 9 built 28/12, not committed; sample data loaded by the user. Migration of step 9 (`20270105000000_message_hour`) run on this machine and the API restarted by the user 28/12. Left: the user tries the page on the real API. Real sending waits for the OA.
 
 Drawing: `.dev-tools/preview/nhan-tin-zalo-3-kieu.html`, layout 1 "Theo khách" (chosen 28/12). Zalo facts, prices, error codes and sources: `docs/HANDOFF.md`, "Việc tiếp theo", first item.
 
@@ -49,10 +49,23 @@ Drawing: `.dev-tools/preview/nhan-tin-zalo-3-kieu.html`, layout 1 "Theo khách" 
    - "n khách đã quay lại" from the drawing is left out until real messages are sent: after a trial it would say nothing.
    - Phones leave the server partly hidden.
 4. **Timer and trial sender.** The sender is one small interface; the real one comes later in its place.
+   Built as `sender.ts`, `sending.service.ts`, `messages.timer.ts`:
+   - The list is fixed at 9:00: a sổ thu line approved later waits for the next day, so nobody gets a message without having been on the list first.
+   - Server off at 9:00: it sends when it is back before 12:00, else the people are on the list of the next day.
+   - Every 20 people it looks again: a message moved to Nháp, or a person who asked to stop, gets nothing more.
+   - No answer from Zalo = "Không rõ", never sent again, and a line in Nhật ký hệ thống.
 5. **Page** `#/messages`: rows by group, box "9:00 sáng mai", switch, question before running.
 6. **Windows:** form with preview, list, history, message as in Zalo. Computer and phone, loading frame.
 7. **Older sample visits** for the 3 and 6 month groups, only in the sample data script; the user runs it. `scripts/demo-reset.sh` and `cloud-reset.sh` must also empty the three new tables: they do not hang on `core.customer`.
+   Built as `generateOldVisits` + `lessVisits` in `packages/seed/src/sales.ts`: about 11 customers a day over 13 months, so 6, 9 and 12 months have people too; revenue of the old days does not change. `out/old-visits.sql` adds only these customers to a database in use, so no reset is needed.
 8. **Documents:** HANDOFF, demo script, `docs/he-thong.html`.
+
+9. **An hour for each message (user, 28/12, after seeing the page: "phải theo chiến dịch setup").** Replaces the one fixed hour.
+   - Column `send_hour`, full hours 8 to 20, default 9. Migration `20270105000000_message_hour`, only adds; the user runs it **before** the new API starts.
+   - The day's list is made for all messages together (one a day per person, shorter wait first), then each hour sends its own part. A sổ thu approved, or a message changed, after its hour waits for the next day.
+   - Server off at the hour: sends when back within 3 hours, never at 22:00 or later (Zalo's limit for promotions).
+   - The first sending stays tomorrow at the earliest.
+   - Box on top: the nearest sending of the running messages, with its hour and names. **Nothing runs: no hour and no "0 khách"**, only a sentence. The list and the question say the hour of their message.
 
 Later, own plan each: real OA sender with delivery status; import from the third party.
 
