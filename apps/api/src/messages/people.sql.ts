@@ -1,4 +1,4 @@
-// Names and bikes for the lists of Nhắn tin khách. Phones leave the server partly hidden.
+// Names and bikes for the lists of Marketing. Phones leave the server partly hidden.
 import { folded, needles } from '../customers/customers.sql.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { HistoryQuery } from './input.js';

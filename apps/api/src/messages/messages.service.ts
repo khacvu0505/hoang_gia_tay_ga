@@ -1,32 +1,29 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CustomerMessage } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { vnDay } from '../reports/schedule.js';
 import { monthStart } from '../sales/periods.js';
-import { addDays, type Due, liveFromOf, type Message, pickDue, repairRange, sendDay, stateOf, type Visitor } from './due.js';
+import { addDays, atHour, type Due, liveFromOf, type Message, pickDue, repairRange, SEND_HOURS, sendDay, stateOf, type Visitor } from './due.js';
 import { visitorsSql } from './due.sql.js';
-import type { HistoryQuery, MessageInput } from './input.js';
+import { checkEnd, type HistoryQuery, type MessageInput } from './input.js';
 import { hidePhone, historyCountsSql, historySql, lastDaysSql, type Person, personsSql, type SentRow } from './people.sql.js';
+import { asDate, columns, toMessage, ymd } from './row.js';
+import { Sender } from './sender.js';
 import { GROUPS, templateOf } from './templates.js';
 
-/** No OA yet: everything is written, nothing leaves the app. */
-export const TRIAL = true;
-/** Vietnam time. */
-export const SEND_HOUR = 9;
-
-const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
-const toMessage = (m: CustomerMessage): Message => ({ id: m.id, wait: { n: m.waitN, unit: m.waitUnit }, endDay: m.endDay && ymd(m.endDay), liveFrom: m.liveFrom && ymd(m.liveFrom) });
 const NOT_FOUND = 'Không tìm thấy tin nhắn này.';
 /** For a message that is not saved yet: last among equals, as it will be. */
 const NEW_ID = 2 ** 31 - 1;
 
-/** The day of the next sending: today until the hour comes. */
-export const nextDay = (now: number) => (now < Date.parse(`${vnDay(now)}T0${SEND_HOUR}:00:00+07:00`) ? vnDay(now) : addDays(vnDay(now), 1));
+/** The day of the next sending at `hour`: today until the hour comes. */
+export const nextDay = (now: number, hour: number) => (now < atHour(vnDay(now), hour) ? vnDay(now) : addDays(vnDay(now), 1));
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sender: Sender,
+  ) {}
 
   private async one(id: number): Promise<CustomerMessage> {
     const m = await this.prisma.customerMessage.findUnique({ where: { id } });
@@ -34,27 +31,38 @@ export class MessagesService {
     return m;
   }
 
-  private async live(): Promise<Message[]> {
-    return (await this.prisma.customerMessage.findMany({ where: { liveFrom: { not: null } } })).map(toMessage);
+  async live(): Promise<(Message & { changedAt: Date })[]> {
+    return (await this.prisma.customerMessage.findMany({ where: { liveFrom: { not: null } } })).map((m) => ({ ...toMessage(m), changedAt: m.updatedAt }));
   }
 
-  /** Who gets what on `day`. */
-  private async due(messages: Message[], day: string): Promise<Due[]> {
+  /** Who gets what on `day`, over all messages and hours: at most one for a person. Counts what was approved until `before`. `had`: what goes out earlier than that. */
+  async due(messages: Message[], day: string, before: number, had: Due[] = []): Promise<Due[]> {
     const ranges = messages.flatMap((m) => repairRange(m, day) ?? []);
     if (ranges.length === 0) return [];
-    return pickDue(messages, await this.prisma.$queryRaw<Visitor[]>(visitorsSql(ranges, day, TRIAL)), day);
+    const visitors = await this.prisma.$queryRaw<Visitor[]>(visitorsSql(ranges, day, before, this.sender.trial));
+    return pickDue(messages, had.length ? visitors.map((v) => ({ ...v, done: [...v.done, ...had.filter((h) => h.customerId === v.customerId).map((h) => h.messageId)] })) : visitors, day);
+  }
+
+  /** The next sending of each message: later today for some, tomorrow for the others. `dayOf` names the day of each. */
+  private async upcoming(messages: Message[], dayOf: (m: Message) => string): Promise<Due[]> {
+    const all: Due[] = [];
+    for (const day of [...new Set(messages.map(dayOf))].toSorted()) {
+      const mine = messages.filter((m) => dayOf(m) === day);
+      const due = await this.due(messages, day, atHour(day, Math.min(...mine.map((m) => m.hour))), all);
+      all.push(...due.filter((d) => mine.some((m) => m.id === d.messageId)));
+    }
+    return all;
   }
 
   /** Everything the page shows. */
   async overview(now = Date.now()) {
     const today = vnDay(now);
-    const day = nextDay(now);
     const [rows, days, sent] = await Promise.all([
       this.prisma.customerMessage.findMany({ orderBy: { id: 'asc' } }),
       this.prisma.$queryRaw<{ day: string; people: number }[]>(lastDaysSql(today)),
-      this.prisma.messageSend.groupBy({ by: ['messageId'], where: { trial: TRIAL, state: { in: ['sent', 'delivered'] }, sendDay: { gte: asDate(monthStart(today)) } }, _count: true }),
+      this.prisma.messageSend.groupBy({ by: ['messageId'], where: { trial: this.sender.trial, state: { in: ['sent', 'delivered'] }, sendDay: { gte: asDate(monthStart(today)) } }, _count: true }),
     ]);
-    const due = await this.due(rows.filter((m) => m.liveFrom).map(toMessage), day);
+    const due = await this.upcoming(rows.filter((m) => m.liveFrom).map(toMessage), (m) => nextDay(now, m.hour));
     const people = (fits: (last: string) => boolean) => days.reduce((n, d) => (fits(d.day) ? n + d.people : n), 0);
     /** The size of the group in words of the page: repaired in the last 7 days, due this month, not back since. */
     const size = ({ group, waitN: n, waitUnit: unit }: CustomerMessage) => {
@@ -63,13 +71,14 @@ export class MessagesService {
       return group === 'service' ? people((last) => on(last).slice(0, 7) === today.slice(0, 7)) : people((last) => on(last) <= today);
     };
     return {
-      trial: TRIAL, day, hour: SEND_HOUR, groups: GROUPS,
+      trial: this.sender.trial, hours: SEND_HOURS, groups: GROUPS,
       messages: rows.map((m) => {
         const next = due.filter((d) => d.messageId === m.id).length;
+        const nextOn = nextDay(now, m.sendHour);
         return {
-          id: m.id, group: m.group, waitN: m.waitN, waitUnit: m.waitUnit, template: templateOf(m.template),
+          id: m.id, group: m.group, waitN: m.waitN, waitUnit: m.waitUnit, template: templateOf(m.template), hour: m.sendHour, nextOn,
           startDay: ymd(m.startDay), endDay: m.endDay && ymd(m.endDay), liveFrom: m.liveFrom && ymd(m.liveFrom), liveBy: m.liveBy,
-          state: stateOf(toMessage(m), day), started: !!m.liveFrom && ymd(m.liveFrom) <= today,
+          state: stateOf(toMessage(m), nextOn), started: !!m.liveFrom && ymd(m.liveFrom) <= today,
           people: size(m), next, sentMonth: sent.find((s) => s.messageId === m.id)?._count ?? 0,
         };
       }),
@@ -120,8 +129,8 @@ export class MessagesService {
     const liveFrom = liveFromOf(input.startDay, today);
     if (input.endDay) checkEnd(input.endDay, liveFrom);
     if (liveFrom > addDays(today, 1)) return { liveFrom, people: null, cost: null };
-    const me: Message = { id: id ?? NEW_ID, wait: input.wait, endDay: input.endDay, liveFrom };
-    const due = await this.due([...(await this.live()).filter((m) => m.id !== me.id), me], liveFrom);
+    const me: Message = { id: id ?? NEW_ID, wait: input.wait, hour: input.hour, endDay: input.endDay, liveFrom };
+    const due = await this.upcoming([...(await this.live()).filter((m) => m.id !== me.id), me], (m) => (m === me ? liveFrom : nextDay(now, m.hour)));
     const people = due.filter((d) => d.messageId === me.id).length;
     return { liveFrom, people, cost: people * templateOf(input.template).price };
   }
@@ -129,33 +138,33 @@ export class MessagesService {
   // ---------- the next sending ----------
 
   async next(now = Date.now()) {
-    const day = nextDay(now);
-    const running = (await this.live()).filter((m) => stateOf(m, day) === 'running');
+    const live = await this.live();
+    const running = live.filter((m) => stateOf(m, nextDay(now, m.hour)) === 'running');
     const [due, out] = await Promise.all([
-      this.due(running, day),
-      this.prisma.messageSend.findMany({ where: { sendDay: asDate(day), trial: TRIAL, state: 'left_out', messageId: { in: running.map((m) => m.id) } }, select: { messageId: true, phone: true, repairDay: true } }),
+      this.upcoming(live, (m) => nextDay(now, m.hour)),
+      this.prisma.messageSend.findMany({ where: { trial: this.sender.trial, state: 'left_out', OR: running.map((m) => ({ messageId: m.id, sendDay: asDate(nextDay(now, m.hour)) })) }, select: { messageId: true, phone: true, repairDay: true } }),
     ]);
     const known = out.length ? await this.prisma.customer.findMany({ where: { phone: { in: out.map((o) => o.phone) } }, select: { id: true, phone: true } }) : [];
     const idOf = new Map(known.map((c) => [c.phone, c.id]));
     const all = [...due.map((d) => ({ ...d, send: true })), ...out.flatMap((o) => (idOf.has(o.phone) ? [{ messageId: o.messageId, customerId: idOf.get(o.phone)!, lastRepair: ymd(o.repairDay), send: false }] : []))];
-    const persons = all.length ? await this.prisma.$queryRaw<Person[]>(personsSql(all.map((a) => a.customerId), day)) : [];
+    const persons = all.length ? await this.prisma.$queryRaw<Person[]>(personsSql([...new Set(all.map((a) => a.customerId))], addDays(vnDay(now), 1))) : [];
     const byId = new Map(persons.map((p) => [p.id, p]));
     const people = all.toSorted((a, b) => a.customerId - b.customerId).flatMap(({ messageId, customerId, lastRepair, send }) => {
       const p = byId.get(customerId);
       return p ? [{ messageId, customerId, lastRepair, send, name: p.name, phone: hidePhone(p.phone), bike: p.bike, branch: p.branch }] : [];
     });
-    return { day, hour: SEND_HOUR, people };
+    return { people };
   }
 
   /** The tick beside a name: off = not this time, for this repair. On again only while that sending has not come. */
   async choose(id: number, customerId: number, send: boolean, now = Date.now()) {
-    const day = nextDay(now);
+    const day = nextDay(now, (await this.one(id)).sendHour);
     const customer = await this.prisma.customer.findUnique({ where: { id: customerId }, select: { phone: true } });
     if (!customer) throw new NotFoundException('Không tìm thấy khách này.');
-    const row = { messageId: id, phone: customer.phone, sendDay: asDate(day), trial: TRIAL, state: 'left_out' as const };
+    const row = { messageId: id, phone: customer.phone, sendDay: asDate(day), trial: this.sender.trial, state: 'left_out' as const };
     if (send) await this.prisma.messageSend.deleteMany({ where: row });
     else {
-      const d = (await this.due(await this.live(), day)).find((x) => x.messageId === id && x.customerId === customerId);
+      const d = (await this.upcoming(await this.live(), (m) => nextDay(now, m.hour))).find((x) => x.messageId === id && x.customerId === customerId);
       if (d) await this.prisma.messageSend.createMany({ data: [{ ...row, repairDay: asDate(d.lastRepair) }], skipDuplicates: true });
       else if (!(await this.prisma.messageSend.count({ where: row }))) throw new ConflictException('Khách này không còn trong danh sách gửi. Hãy tải lại trang.');
     }
@@ -166,10 +175,10 @@ export class MessagesService {
 
   async history(query: HistoryQuery) {
     const [rows, [counts]] = await Promise.all([
-      this.prisma.$queryRaw<SentRow[]>(historySql(query, TRIAL)),
-      this.prisma.$queryRaw<Record<HistoryQuery['show'], number>[]>(historyCountsSql(query.q, TRIAL)),
+      this.prisma.$queryRaw<SentRow[]>(historySql(query, this.sender.trial)),
+      this.prisma.$queryRaw<Record<HistoryQuery['show'], number>[]>(historyCountsSql(query.q, this.sender.trial)),
     ]);
-    return { trial: TRIAL, counts, rows: rows.map((r) => ({ ...r, phone: hidePhone(r.phone), template: templateOf(r.template).name })) };
+    return { trial: this.sender.trial, counts, rows: rows.map((r) => ({ ...r, phone: hidePhone(r.phone), template: templateOf(r.template).name })) };
   }
 
   async stops() {
@@ -186,10 +195,4 @@ export class MessagesService {
     else await this.prisma.messageStop.deleteMany({ where: { phone: customer.phone } });
     return { customerId, stop };
   }
-}
-
-const columns = (i: MessageInput) => ({ group: i.group, waitN: i.wait.n, waitUnit: i.wait.unit, template: i.template, startDay: asDate(i.startDay), endDay: i.endDay ? asDate(i.endDay) : null });
-
-function checkEnd(endDay: string, from: string) {
-  if (endDay < from) throw new BadRequestException('Ngày kết thúc đã qua hoặc trước lần gửi đầu tiên. Hãy đổi ngày kết thúc.');
 }

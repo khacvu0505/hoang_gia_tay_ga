@@ -15,9 +15,10 @@ export const DUE_TABLES: DueSources = {
 /**
  * Customers whose last approved repair is in one of `ranges` (at least one), as Visitor of due.ts. Not in it: people who asked to stop, and
  * people with a row for `day` already (sent, or taken off the list). Pages dated after `day` are misread and do not count.
+ * Lines approved from `before` (the hour of sending) on wait for the next day: the list is fixed then, also when the app restarts in the middle.
  * `trial`: trial rows and real rows do not see each other, so a trial never stops a real message.
  */
-export function visitorsSql(ranges: { from: string; to: string }[], day: string, trial: boolean, src: DueSources = DUE_TABLES): Prisma.Sql {
+export function visitorsSql(ranges: { from: string; to: string }[], day: string, before: number, trial: boolean, src: DueSources = DUE_TABLES): Prisma.Sql {
   const inRange = Prisma.join(ranges.map((r) => Prisma.sql`v.last BETWEEN ${r.from}::date AND ${r.to}::date`), ' OR ');
   return Prisma.sql`
     SELECT c.id AS "customerId", c.phone, to_char(v.last, 'YYYY-MM-DD') AS "lastRepair",
@@ -28,7 +29,7 @@ export function visitorsSql(ranges: { from: string; to: string }[], day: string,
       SELECT l.customer_id, max(p.date) AS last
       FROM ${src.line} l
       JOIN ${src.page} p ON p.id = l.page_id
-      WHERE l.status::text = 'confirmed' AND l.customer_id IS NOT NULL AND p.date <= ${day}::date
+      WHERE l.status::text = 'confirmed' AND l.customer_id IS NOT NULL AND p.date <= ${day}::date AND l.confirmed_at < ${new Date(before)}
       GROUP BY l.customer_id
     ) v
     JOIN ${src.customer} c ON c.id = v.customer_id

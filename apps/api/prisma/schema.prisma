@@ -601,6 +601,7 @@ model CustomerMessage {
   waitN     Int          @map("wait_n")
   waitUnit  WaitUnit     @map("wait_unit")
   template  String // key of a template the app knows
+  sendHour  Int          @default(9) @map("send_hour") // full hour, Vietnam time
   startDay  DateTime     @map("start_day") @db.Date
   endDay    DateTime?    @map("end_day") @db.Date // that day still sends; null = until somebody stops it
   liveFrom  DateTime?    @map("live_from") @db.Date // null = Nháp; people whose day was before it never get the message

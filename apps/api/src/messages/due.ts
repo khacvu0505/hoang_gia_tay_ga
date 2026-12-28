@@ -1,8 +1,8 @@
 // Who gets which message on which day. Counted from the last approved repair. Days are 'YYYY-MM-DD', Vietnam days.
 
 export type Wait = { n: number; unit: 'day' | 'month' };
-/** `liveFrom` is null for a Nháp. No `endDay`: runs until somebody stops it. */
-export type Message = { id: number; wait: Wait; endDay: string | null; liveFrom: string | null };
+/** `hour`: full hour, Vietnam time. `liveFrom` is null for a Nháp. No `endDay`: runs until somebody stops it. */
+export type Message = { id: number; wait: Wait; hour: number; endDay: string | null; liveFrom: string | null };
 export type MessageState = 'draft' | 'soon' | 'running' | 'ended';
 /** `done`: ids of the messages this person already had for this repair, or in the last LATE_DAYS (the day of the repair may have been corrected). */
 export type Visitor = { customerId: number; phone: string; lastRepair: string; done: number[] };
@@ -10,6 +10,11 @@ export type Due = Omit<Visitor, 'done'> & { messageId: number };
 
 /** A sổ thu approved a few days late still counts; after this many days the message makes no sense any more. */
 export const LATE_DAYS = 3;
+/** The hours the page offers. Zalo takes promotions from 7:00 to 22:00. */
+export const SEND_HOURS = Array.from({ length: 13 }, (_, i) => 8 + i);
+/** Nothing goes out from this hour on, also when the server was off before. */
+export const LAST_HOUR = 22;
+export const atHour = (day: string, hour: number) => Date.parse(`${day}T${String(hour).padStart(2, '0')}:00:00+07:00`);
 
 const DAY = 86_400_000;
 export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);

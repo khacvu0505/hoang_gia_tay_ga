@@ -4,7 +4,7 @@ import type { Me } from '../auth/auth.service.js';
 import { parseCustomerId, parseHistory, parseMessage, parseSend } from './input.js';
 import { MessagesService } from './messages.service.js';
 
-/** Nhắn tin khách. The owner and the kế toán both set it up (user, 28/12). */
+/** Marketing. The owner and the kế toán both set it up (user, 28/12). */
 @AlsoAccountant()
 @Controller('messages')
 export class MessagesController {

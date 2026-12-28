@@ -1,7 +1,7 @@
-// The dates of Nhắn tin khách. No database, nothing is sent.
+// The dates of Marketing. No database, nothing is sent.
 import { addDays, isDue, liveFromOf, type Message, pickDue, repairRange, sendDay, stateOf, type Visitor } from './due.js';
 
-const msg = (over: Partial<Message> = {}): Message => ({ id: 1, wait: { n: 6, unit: 'month' }, endDay: null, liveFrom: '2026-12-29', ...over });
+const msg = (over: Partial<Message> = {}): Message => ({ id: 1, wait: { n: 6, unit: 'month' }, hour: 9, endDay: null, liveFrom: '2026-12-29', ...over });
 const who = (customerId: number, lastRepair: string, done: number[] = []): Visitor => ({ customerId, phone: `090000000${customerId}`, lastRepair, done });
 
 describe('day to send', () => {

@@ -1,25 +1,28 @@
-// Nhắn tin khách: what may be sent in, running and stopping with a fake database, and every query once on the local DB (read-only).
+// Marketing: what may be sent in, running and stopping with a fake database, and every query once on the local DB (read-only).
 import 'dotenv/config';
 import type { PrismaService as Db } from '../prisma/prisma.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { parseCustomerId, parseHistory, parseMessage, parseSend } from './input.js';
 import { MessagesService, nextDay } from './messages.service.js';
 import { hidePhone } from './people.sql.js';
+import { TrialSender } from './sender.js';
 
 const at = (s: string) => Date.parse(`${s}:00+07:00`);
 const NOW = at('2026-12-28T14:00');
 const date = (s: string) => new Date(`${s}T00:00:00Z`);
-const body = { group: 'service', waitN: 3, waitUnit: 'month', template: 'service', startDay: '2026-12-29', endDay: null };
+const body = { group: 'service', waitN: 3, waitUnit: 'month', template: 'service', hour: 9, startDay: '2026-12-29', endDay: null };
 
 describe('what the page may send', () => {
   it('a message; numbers may come as text from the address', () => {
-    const ok = { group: 'service', wait: { n: 3, unit: 'month' }, template: 'service', startDay: '2026-12-29', endDay: null };
+    const ok = { group: 'service', wait: { n: 3, unit: 'month' }, template: 'service', hour: 9, startDay: '2026-12-29', endDay: null };
     expect(parseMessage(body)).toEqual(ok);
-    expect(parseMessage({ ...body, waitN: '3', endDay: '' })).toEqual(ok);
+    expect([8, 20].map((hour) => parseMessage({ ...body, hour }).hour)).toEqual([8, 20]);
+    expect(parseMessage({ ...body, waitN: '3', hour: '9', endDay: '' })).toEqual(ok);
     expect(parseMessage({ ...body, endDay: '2026-12-29' }).endDay).toBe('2026-12-29');
   });
   it.each([
     ['nothing', null], ['an unknown group', { ...body, group: 'never' }], ['a word every object has', { ...body, group: 'constructor' }], ['a wait of another group', { ...body, waitN: 1, waitUnit: 'day' }], ['a template of another group', { ...body, template: 'thanks' }],
+    ['no hour', { ...body, hour: undefined }], ['an hour outside the list', { ...body, hour: 21 }], ['half an hour', { ...body, hour: 9.5 }],
     ['no start', { ...body, startDay: '' }], ['a day that does not exist', { ...body, startDay: '2027-02-30' }], ['end before start', { ...body, endDay: '2026-12-28' }], ['end is no day', { ...body, endDay: 5 }],
   ])('not %s', (_n, b) => expect(() => parseMessage(b)).toThrow());
   it('the small ones', () => {
@@ -32,19 +35,19 @@ describe('what the page may send', () => {
     expect(() => parseHistory('', 'all', '0')).toThrow();
     expect(hidePhone('0900000102')).toBe('09•• ••• 102');
   });
-  it('the next sending is today until 9:00', () => {
-    expect([nextDay(at('2026-12-28T08:59')), nextDay(at('2026-12-28T09:00')), nextDay(at('2026-12-31T23:00'))]).toEqual(['2026-12-28', '2026-12-29', '2027-01-01']);
+  it('the next sending is today until the hour comes', () => {
+    expect([nextDay(at('2026-12-28T08:59'), 9), nextDay(at('2026-12-28T09:00'), 9), nextDay(at('2026-12-28T09:00'), 14), nextDay(at('2026-12-31T23:00'), 20)]).toEqual(['2026-12-28', '2026-12-29', '2026-12-28', '2027-01-01']);
   });
 });
 
 type Row = Record<string, unknown>;
-const row = (over: Row = {}): Row => ({ id: 1, group: 'service', waitN: 3, waitUnit: 'month', template: 'service', startDay: date('2026-12-01'), endDay: null, liveFrom: null, liveBy: null, ...over });
+const row = (over: Row = {}): Row => ({ id: 1, group: 'service', waitN: 3, waitUnit: 'month', template: 'service', sendHour: 9, updatedAt: date('2026-12-01'), startDay: date('2026-12-01'), endDay: null, liveFrom: null, liveBy: null, ...over });
 function setup(m: Row | null, o: { sends?: number; visitors?: Row[]; changed?: number } = {}) {
   const customerMessage = { findUnique: vi.fn(async () => m), findMany: vi.fn(async () => (m?.liveFrom ? [m] : [])), updateMany: vi.fn<(q: { where: Row; data: Row }) => Promise<unknown>>(async () => ({ count: o.changed ?? 1 })), create: vi.fn<(q: { data: Row }) => Promise<unknown>>(async () => ({ id: 8 })) };
-  const messageSend = { count: vi.fn(async () => o.sends ?? 0), createMany: vi.fn<(q: { data: Row[] }) => Promise<unknown>>(async () => ({ count: 1 })), deleteMany: vi.fn<(q: { where: Row }) => Promise<unknown>>(async () => ({ count: 1 })) };
+  const messageSend = { groupBy: vi.fn<() => Promise<Row[]>>(async () => []), count: vi.fn(async () => o.sends ?? 0), createMany: vi.fn<(q: { data: Row[] }) => Promise<unknown>>(async () => ({ count: 1 })), deleteMany: vi.fn<(q: { where: Row }) => Promise<unknown>>(async () => ({ count: 1 })) };
   const messageStop = { createMany: vi.fn<(q: unknown) => Promise<unknown>>(async () => ({})), deleteMany: vi.fn<(q: unknown) => Promise<unknown>>(async () => ({})) };
   const customer = { findUnique: vi.fn(async () => ({ phone: '0900000007' })) };
-  const service = new MessagesService({ customerMessage, messageSend, messageStop, customer, $queryRaw: vi.fn(async () => o.visitors ?? []) } as unknown as Db);
+  const service = new MessagesService({ customerMessage, messageSend, messageStop, customer, $queryRaw: vi.fn(async () => o.visitors ?? []) } as unknown as Db, new TrialSender());
   return { service, customerMessage, messageSend, messageStop };
 }
 const saved = (t: ReturnType<typeof setup>) => t.customerMessage.updateMany.mock.calls[0][0];
@@ -53,7 +56,7 @@ describe('setting up', () => {
   it('a new message is a Nháp', async () => {
     const t = setup(null);
     expect(await t.service.create(parseMessage(body))).toEqual({ id: 8 });
-    expect(t.customerMessage.create.mock.calls[0][0].data).toEqual({ group: 'service', waitN: 3, waitUnit: 'month', template: 'service', startDay: date('2026-12-29'), endDay: null });
+    expect(t.customerMessage.create.mock.calls[0][0].data).toEqual({ group: 'service', waitN: 3, waitUnit: 'month', template: 'service', sendHour: 9, startDay: date('2026-12-29'), endDay: null });
   });
   it('runs from tomorrow when the start day has passed, from the start day when it is later', async () => {
     const t = setup(row());
@@ -93,6 +96,15 @@ describe('the next sending', () => {
     expect(await t.service.first(parseMessage(body), null, NOW)).toEqual({ liveFrom: '2026-12-29', people: 1, cost: 300 });
     expect(await t.service.first(parseMessage({ ...body, startDay: '2027-01-05' }), null, NOW)).toEqual({ liveFrom: '2027-01-05', people: null, cost: null });
   });
+  it('an hour still to come sends today, 9:00 has its turn tomorrow; who gets one today can get the other tomorrow', async () => {
+    const page = async (...over: Row[]) => {
+      const t = setup(null, { visitors: [{ ...visitor, lastRepair: '2026-09-28', day: '2026-09-28', people: 1 }] });
+      t.customerMessage.findMany.mockResolvedValue(over.map((o, i) => row({ id: i + 1, liveFrom: date('2026-12-10'), ...o })));
+      return (await t.service.overview(NOW)).messages.map((m) => [m.id, m.hour, m.nextOn, m.next]);
+    };
+    expect(await page({ sendHour: 18 }, {})).toEqual([[1, 18, '2026-12-28', 1], [2, 9, '2026-12-29', 1]]);
+    expect(await page({ sendHour: 18 }, { sendHour: 20 })).toEqual([[1, 18, '2026-12-28', 1], [2, 20, '2026-12-28', 0]]); // one a day
+  });
   it('taking somebody off, and putting them back', async () => {
     const t = setup(row({ liveFrom: date('2026-12-10') }), { visitors: [visitor] });
     const where = { messageId: 1, phone: '0900000007', sendDay: date('2026-12-29'), trial: true, state: 'left_out' };
@@ -125,13 +137,14 @@ try {
 describe.skipIf(!prisma)('on the local database (read-only)', () => {
   afterAll(() => prisma?.$disconnect());
   const real = () => {
-    const rows = [row({ id: 1, group: 'repaired', waitN: 1, waitUnit: 'day', template: 'thanks', liveFrom: date('2026-12-01') }), row({ id: 2, liveFrom: date('2026-12-01') }), row({ id: 3, group: 'away', waitN: 6, template: 'voucher' })];
-    return new MessagesService({ customerMessage: { findMany: async (q: Row) => (q.where ? rows.slice(0, 2) : rows) }, messageSend: prisma!.messageSend, messageStop: prisma!.messageStop, customer: prisma!.customer, $queryRaw: prisma!.$queryRaw.bind(prisma) } as unknown as Db);
+    const rows = [row({ id: 1, group: 'repaired', waitN: 1, waitUnit: 'day', template: 'thanks', liveFrom: date('2026-12-01') }), row({ id: 2, liveFrom: date('2026-12-01'), sendHour: 18 }), row({ id: 3, group: 'away', waitN: 6, template: 'voucher' })];
+    return new MessagesService({ customerMessage: { findMany: async (q: Row) => (q.where ? rows.slice(0, 2) : rows) }, messageSend: prisma!.messageSend, messageStop: prisma!.messageStop, customer: prisma!.customer, $queryRaw: prisma!.$queryRaw.bind(prisma) } as unknown as Db, new TrialSender());
   };
   it('the numbers of the page and the list say the same', async () => {
     const now = at('2026-12-22T14:00');
     const [page, next] = await Promise.all([real().overview(now), real().next(now)]);
-    expect(page).toMatchObject({ trial: true, day: '2026-12-23', hour: 9 });
+    expect(page).toMatchObject({ trial: true, hours: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] });
+    expect(page.messages.map((m) => m.nextOn)).toEqual(['2026-12-23', '2026-12-22', '2026-12-23']);
     expect(page.messages.map((m) => [m.id, m.state, m.started])).toEqual([[1, 'running', true], [2, 'running', true], [3, 'draft', false]]);
     expect(page.messages[2].next).toBe(0);
     for (const m of page.messages) expect(next.people.filter((p) => p.messageId === m.id)).toHaveLength(m.next);
