@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import { go } from '../App';
 import { BillView } from '../ledger/LineEditor';
 import { PhotoLink } from '../ledger/Photo';
+import { ZaloChoice } from '../messages/ZaloChoice';
 import { vndExact } from '../sales/sales';
 import { BikeFields } from './BikeFields';
 import { addBike, type Customer, deleteCustomer, linkOf, loadCustomer, phoneText, renameCustomer, type Visit } from './customers';
@@ -129,6 +130,7 @@ function Detail({ link, onClose, onChanged }: { link: string; onClose: () => voi
           </Form>
         )}
       </div>
+      <ZaloChoice customerId={id} />
 
       <History c={c} />
       {!c.visits.length && (

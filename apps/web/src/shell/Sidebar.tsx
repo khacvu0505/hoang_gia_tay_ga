@@ -4,7 +4,7 @@ import type { PageKey } from '../App';
 import { AccountMenu } from '../auth/AccountMenu';
 import { mayOpen, type Role } from '../auth/auth';
 import { useThemeMode } from '../theme';
-import { IcAsk, IcBook, IcClock, IcDown, IcFold, IcHome, IcMoon, IcPay, IcPeople, IcSearch, IcSet, IcShop, IcSun, IcUnfold, IcUpload } from './icons';
+import { IcAsk, IcBook, IcClock, IcDown, IcFold, IcHome, IcMessage, IcMoon, IcPay, IcPeople, IcSearch, IcSet, IcShop, IcSun, IcUnfold, IcUpload } from './icons';
 
 type Item = { key: PageKey; label: string; icon: ReactNode; count?: number };
 export type Counts = { upload: number; ledger: { todo: number; any: boolean } };
@@ -34,6 +34,7 @@ const SETTINGS: { key: PageKey; label: string }[] = [
 const daily = (c: Counts): Item[] => [
   { key: 'upload', icon: <IcUpload />, label: 'Nhập chấm công', count: c.upload },
   ...(c.ledger.any ? [{ key: 'ledger' as const, icon: <IcBook />, label: 'Duyệt sổ thu', count: c.ledger.todo }] : []),
+  { key: 'messages', icon: <IcMessage />, label: 'Marketing' },
 ];
 
 function MenuItem({ item, on, onGo, folded }: { item: Item; on: boolean; onGo: (k: PageKey) => void; folded: boolean }) {

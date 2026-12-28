@@ -53,6 +53,13 @@ const BODY = {
       </section>
     </>
   ),
+  messages: (
+    <>
+      <section className="hg-card fr-note"><Bar w="60%" h={14} /></section>
+      <section className="hg-panel"><Box d={86} p={190}><Bar w={150} h={46} /><Bar w={330} h={18} /></Box></section>
+      <section className="hg-card"><GhostRows n={4} d={100} p={150} kind="two" /></section>
+    </>
+  ),
   branch: (
     <>
       <Money facts={2} under={[20, 65]} act />
@@ -93,6 +100,7 @@ const SHAPES: Record<string, Shape> = {
   customers: { say: <Say d={2} p={3} />, under: <Room w={340} h={36} /> },
   upload: { cards: [[5], [4]] },
   ledger: { cards: [[8]], say: <Say p={2} />, rooms: <Room w={134} h={36} />, under: <Room w={360} h={36} /> },
+  messages: { kind: 'messages', say: <Say p={3} /> },
   catalog: { say: <Say d={2} p={3} />, under: <Room w={230} h={36} /> },
   rules: { cards: [[8, 8], [3]], say: <Say d={2} p={4} /> },
   closures: { cards: [[9, 9]], say: <Say d={2} p={4} /> },

@@ -15,6 +15,7 @@ const SourcesPage = lazy(() => import('./pages/SourcesPage').then((m) => ({ defa
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })));
 const LogPage = lazy(() => import('./pages/LogPage').then((m) => ({ default: m.LogPage })));
+const MessagesPage = lazy(() => import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
 const ClosuresPage = lazy(() => import('./pages/ClosuresPage').then((m) => ({ default: m.ClosuresPage })));
 import { useAssistantOn } from './assistant/assistant';
 import { ACCOUNTANT_PAGES, mayOpen, useMe } from './auth/auth';
@@ -35,7 +36,7 @@ const AssistantDrawer = lazy(() => import('./assistant/AssistantDrawer').then((m
 const StaffHistoryWindow = lazy(() => import('./search/StaffHistoryWindow').then((m) => ({ default: m.StaffHistoryWindow })));
 
 // Pages live in the URL hash (#/upload): a refresh keeps the page and no router is needed.
-const PAGE_KEYS = ['overview', 'attendance', 'payroll', 'sales', 'customers', 'upload', 'errors', 'ledger', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications', 'log'] as const;
+const PAGE_KEYS = ['overview', 'attendance', 'payroll', 'sales', 'customers', 'upload', 'errors', 'ledger', 'messages', 'sources', 'catalog', 'rules', 'closures', 'kpi-targets', 'users', 'notifications', 'log'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
 const SIDER_KEY = 'hg.sider.folded';
@@ -56,6 +57,7 @@ export const PAGE_LABELS: { key: PageKey; label: string }[] = [
   { key: 'customers', label: 'Khách hàng' },
   { key: 'upload', label: 'Nhập chấm công' },
   { key: 'ledger', label: 'Duyệt sổ thu' },
+  { key: 'messages', label: 'Marketing' },
   { key: 'catalog', label: 'Chi nhánh, nhân sự' },
   { key: 'rules', label: 'Quy tắc chấm công' },
   { key: 'closures', label: 'Lịch nghỉ chi nhánh' },
@@ -237,6 +239,7 @@ export function App() {
               {page === 'kpi-targets' && <KpiTargetsPage />}
               {page === 'upload' && <UploadPage />}
               {page === 'ledger' && <LedgerPage />}
+              {page === 'messages' && <MessagesPage />}
               {page === 'sources' && <SourcesPage />}
               {page === 'catalog' && <CatalogPage />}
               {page === 'rules' && <RulesPage />}

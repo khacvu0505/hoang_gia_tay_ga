@@ -1,4 +1,5 @@
 /* Shapes of the frames (FrameParts.tsx). The light and the 0.3 s are in waiting.css; sizes are those of the real blocks: overview.css, sales.css, month.css, look.css. */
+.fr-note { min-height: 48px; box-sizing: border-box; padding-block: 16px !important; border-radius: 12px !important; }
 .fr-box { height: var(--d); display: flex; justify-content: space-between; gap: 8px 24px; overflow: hidden; }
 .fr-say { display: block; width: min(100%, 460px); height: calc(var(--d) * 1.45em); opacity: .5; background: var(--dim); animation: hg-late .2s linear calc(.3s - var(--waited, 0ms)) backwards; -webkit-mask: linear-gradient(transparent 22%, #000 22% 78%, transparent 78%) 0 0 / 100% 1.45em; mask: linear-gradient(transparent 22%, #000 22% 78%, transparent 78%) 0 0 / 100% 1.45em; }
 .fr-say.big { font-size: 16.5px; }

@@ -13,6 +13,7 @@ export const IcShop = () => <Svg><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0
 export const IcPeople = () => <Svg><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500" /></Svg>;
 export const IcUpload = () => <Svg><path d="M12 15V4M8 8l4-4 4 4M4 15v5h16v-5" /></Svg>;
 export const IcBook = () => <Svg><path d="M5 3h14v18H5zM9 12l2.200 2.200L15.500 10" /></Svg>;
+export const IcMessage = () => <Svg><path d="M4 5h16v11h-8l-4.500 4v-4H4zM8 9h8M8 12h5" /></Svg>;
 export const IcSet = () => <Svg><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></Svg>;
 export const IcSearch = () => <Svg><circle cx="11" cy="11" r="6.500" /><path d="M16 16l4.500 4.500" /></Svg>;
 export const IcAsk = () => <Svg><path d="M4 5h16v11h-8l-4.500 4v-4H4zM12 7.500l.9 2.100 2.100.9-2.100.9-.9 2.100-.9-2.100-2.100-.9 2.100-.9z" /></Svg>;

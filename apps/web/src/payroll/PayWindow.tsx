@@ -1,7 +1,8 @@
-// The window all of Bảng lương opens in: in the middle of the screen, on a phone the whole screen. Title and buttons stay, the middle scrolls.
+// The window of Bảng lương and Marketing: in the middle of the screen, on a phone the whole screen. Title and buttons stay, the middle scrolls.
 import type { ReactNode } from 'react';
 import { Alert, Modal } from 'antd';
 import { useMedia } from '../look/screen';
+import './payroll.css';
 
 /** The same width as in payroll.css. */
 export const usePhone = () => useMedia('(max-width: 767px)');

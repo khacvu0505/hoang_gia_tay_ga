@@ -11,7 +11,7 @@ export type NewPassword = { id: number; login: string; password: string };
 
 export const ROLE_LABEL: Record<Role, string> = { owner: 'Chủ công ty', accountant: 'Kế toán' };
 /** What a kế toán can open, for every branch; the first one is where they start. Menu, search and links all follow this list. The API checks it too. */
-export const ACCOUNTANT_PAGES: readonly string[] = ['overview', 'attendance', 'payroll', 'sales', 'customers', 'upload', 'ledger', 'catalog', 'closures'];
+export const ACCOUNTANT_PAGES: readonly string[] = ['overview', 'attendance', 'payroll', 'sales', 'customers', 'upload', 'ledger', 'messages', 'catalog', 'closures'];
 export const mayOpen = (role: Role, page: string) => role === 'owner' || ACCOUNTANT_PAGES.includes(page);
 
 export const loadMe = () => api<Me>('/auth/me');

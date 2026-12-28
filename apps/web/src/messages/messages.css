@@ -1,0 +1,58 @@
+/* Marketing. Drawing: layout 1 of .dev-tools/preview/nhan-tin-zalo-3-kieu.html */
+.hg-ms-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 40px; align-items: center; padding-bottom: 20px; }
+.hg-ms-top.none { grid-template-columns: minmax(0, 1fr); } .hg-ms-top .hg-big { margin-bottom: 0; } .hg-ms-top .hg-say { padding: 0; }
+.hg-ms-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* One row for each message; the dots and the line on the left are the time since the repair. */
+.hg-ms-rows { padding: 0; overflow: hidden; }
+.hg-ms-row { display: grid; grid-template-columns: 124px minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, .8fr) 158px; gap: 0 22px; align-items: center; min-height: 100px; box-sizing: border-box; padding: 14px 20px 14px 0; border-top: 1px solid var(--line); }
+.hg-ms-row:first-child { border-top: 0; } .hg-ms-row b { font-weight: 600; } .hg-ms-row p { margin: 0; } .hg-ms-row .hg-lb { display: block; }
+.hg-ms-row .when { position: relative; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-left: 42px; font-size: 13px; line-height: 1.3; color: var(--ink2); } .hg-ms-row .when .hg-n { font-size: 18px; color: var(--ink); }
+.hg-ms-row .when::before { content: ''; position: absolute; left: 25px; top: -15px; bottom: -14px; width: 2px; background: var(--line2); } .hg-ms-row:first-child .when::before { top: 50%; } .hg-ms-row:nth-last-child(2) .when::before { bottom: 50%; } .hg-ms-row:last-child .when::before { display: none; }
+.hg-ms-row .when::after { content: ''; position: absolute; left: 20px; top: 50%; width: 12px; height: 12px; margin-top: -6px; box-sizing: border-box; border-radius: 50%; background: var(--card); border: 2px solid var(--old); } .hg-ms-row.run .when::after { background: var(--col); border-color: var(--col); }
+.hg-ms-row .what .hg-name { font-weight: 600; text-decoration-color: var(--acc); } .hg-ms-row .what .hg-lb { max-width: 46ch; }
+.hg-ms-row .ctl { grid-column: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.hg-ms-row .state { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; white-space: nowrap; color: var(--ink2); } .hg-ms-row .state.running { color: var(--up); font-weight: 600; } .hg-ms-row .state.soon { color: var(--ink); font-weight: 600; }
+.hg-ms-row .tag { padding: 1px 9px; border: 1px solid var(--line2); border-radius: 20px; font-size: 13px; color: var(--ink2); white-space: nowrap; }
+@media (max-width: 1180px) { .hg-ms-row { grid-template-columns: 118px minmax(0, 1fr) minmax(0, 1.3fr) 158px; } .hg-ms-row .ctl { grid-column: 4; grid-row: 1 / span 2; } .hg-ms-row .sent { grid-column: 3; } .hg-ms-row .when { grid-row: 1 / span 2; } .hg-ms-row .who { grid-row: 1 / span 2; } }
+
+.hg-ms-sure { display: grid; gap: 14px; font-size: 16px; } .hg-ms-sure p { margin: 0; } .hg-ms-sure .hg-lb { font-size: 14px; }
+.hg-ms-sure dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; } .hg-ms-sure dt { color: var(--ink2); } .hg-ms-sure dd { margin: 0; font-weight: 600; }
+
+@media (max-width: 767px) {
+  .hg-ms-top { grid-template-columns: minmax(0, 1fr); padding-bottom: 16px; } .hg-ms-top .hg-say { margin: 0; }
+  .hg-ms-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 16px; min-height: 0; }
+  .hg-ms-row .when, .hg-ms-row .who, .hg-ms-row .what { grid-column: 1 / -1; grid-row: auto; }
+  .hg-ms-row .when { display: block; padding-left: 22px; line-height: 22px; } .hg-ms-row .when .hg-n { font-size: 15px; } .hg-ms-row .when::before { display: none; } .hg-ms-row .when::after { left: 0; }
+  .hg-ms-row .sent { grid-column: 1; align-self: center; font-size: 13px; } .hg-ms-row .ctl { grid-column: 2; grid-row: auto; flex-direction: row; align-items: center; gap: 16px; } .hg-ms-row .what:has(+ .ctl) { grid-column: 1; align-self: center; }
+}
+
+/* ---- windows ---- */
+.hg-ms-now { margin-right: auto; font-size: 14px; color: var(--ink2); } .hg-ms-now b { color: var(--ink); font-weight: 600; }
+.hg-ms-tip.hg-ms-tip { margin-bottom: 14px; }
+/* Two windows can be open over each other (the list, and the message in it): the lower one keeps its place. */
+.hg-ms-form { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; align-items: start; }
+.hg-ms-form .boxes { display: grid; gap: 18px; } .hg-ms-form label { display: block; } .hg-ms-form label > span, .hg-ms-form .lab { display: block; margin-bottom: 6px; font-weight: 600; } .hg-ms-form label i { font-style: normal; font-weight: 400; color: var(--ink2); }
+.hg-ms-form .ant-select, .hg-ms-form .ant-picker { width: 100%; height: 44px; } .hg-ms-form small { display: block; margin-top: 6px; font-size: 13px; color: var(--ink2); } .hg-ms-form small.bad { color: var(--down); font-weight: 600; }
+.hg-ms-form .ant-select-disabled .ant-select-content, .hg-ms-form .ant-picker-disabled input { color: var(--ink2) !important; }
+.hg-ms-form .days { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .hg-ms-form .see { padding: 16px; border-radius: 14px; background: var(--bg); } .hg-ms-form .see > p { margin: 0 0 12px; } .hg-ms-form .see > .hg-lb:last-child { margin: 12px 0 0; }
+
+.hg-ms-see { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 20px 28px; align-items: start; } .hg-ms-see .zl-ph { grid-row: 1 / span 2; }
+.hg-ms-pick { display: grid; gap: 8px; } .hg-ms-pick .hg-b { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; } .hg-ms-pick .hg-b:hover { background: var(--up2); } .hg-ms-pick .hg-b[aria-pressed='true'] { background: var(--bg); font-weight: 600; border-color: var(--acc); }
+.hg-ms-see .about { color: var(--ink2); font-size: 14px; } .hg-ms-see .about p { margin: 0 0 8px; } .hg-ms-see .about b { color: var(--ink); font-weight: 600; }
+
+.hg-ms-find { margin: 12px 0 4px; height: 44px; }
+.hg-ms-person, .hg-ms-sent { display: grid; gap: 4px 16px; align-items: center; min-height: 58px; padding: 8px 0; box-sizing: border-box; border-top: 1px solid var(--line); } .hg-ms-person b, .hg-ms-sent b { font-weight: 600; } .hg-ms-person .hg-lb .hg-lb, .hg-ms-person .bike .hg-lb, .hg-ms-person label .hg-lb, .hg-ms-sent .hg-lb { display: block; }
+.hg-ms-person { grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 1.1fr); } .hg-ms-person .hg-lk { margin-left: 6px; }
+.hg-ms-filter { display: grid; gap: 12px; margin-bottom: 8px; } .hg-ms-filter .ant-input-affix-wrapper { height: 44px; }
+.hg-ms-day { position: sticky; top: 0; z-index: 1; margin: 0; padding: 9px 12px; border-radius: 8px; background: var(--bg); font-size: 14px; color: var(--ink2); } .hg-ms-day b { color: var(--ink); font-weight: 600; } .hg-ms-day + .hg-ms-sent { border-top: 0; }
+.hg-ms-sent { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.2fr); padding-inline: 12px; }
+.hg-ms-sent .res { display: flex; align-items: flex-start; gap: 9px; } .hg-ms-sent .res::before { content: ''; flex: none; width: 9px; height: 9px; margin-top: 7px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--old); } .hg-ms-sent .res.ok::before { background: var(--up); border-color: var(--up); } .hg-ms-sent .res.bad::before { border-radius: 2px; background: var(--down); border-color: var(--down); }
+@media (max-width: 767px) {
+  .hg-ms-now { flex: 1 1 100%; text-align: left; } .hg-pay-foot:has(.hg-ms-now) .ant-btn { flex: 1; }
+  .hg-ms-form { grid-template-columns: minmax(0, 1fr); gap: 20px; } .hg-ms-form .ant-select-disabled .ant-select-content, .hg-ms-form .ant-picker-disabled input { color: var(--ink2) !important; }
+.hg-ms-form .days { grid-template-columns: minmax(0, 1fr); }
+  .hg-ms-see { grid-template-columns: minmax(0, 1fr); gap: 16px; } .hg-ms-see .zl-ph { grid-row: auto; order: 1; margin: 0 auto; } .hg-ms-see .about { order: 2; } .hg-ms-pick { grid-auto-flow: row; }
+  .hg-ms-person { grid-template-columns: minmax(0, 1fr); padding: 10px 0; gap: 2px; } .hg-ms-person > :not(:first-child) { padding-left: 30px; } .hg-ms-person .bike .hg-lb { display: inline; margin-left: 8px; }
+  .hg-ms-sent { grid-template-columns: 46px minmax(0, 1fr); } .hg-ms-sent > :nth-child(n + 3) { grid-column: 2; }
+}
