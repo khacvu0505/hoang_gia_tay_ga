@@ -24,7 +24,7 @@ export function needles(q: string): { name: string; digits: string } | null {
 }
 
 /** Same result as fold() in dashboard.service.ts. */
-const folded = (column: Prisma.Sql) => Prisma.sql`replace(lower(regexp_replace(normalize(${column}, NFD), '[\u0300-\u036f]', '', 'g')), 'đ', 'd')`;
+export const folded = (column: Prisma.Sql) => Prisma.sql`replace(lower(regexp_replace(normalize(${column}, NFD), '[\u0300-\u036f]', '', 'g')), 'đ', 'd')`;
 
 const paid = Prisma.sql`COALESCE(sum(COALESCE(l.cash, 0) + COALESCE(l.transfer, 0)), 0)::float8`;
 

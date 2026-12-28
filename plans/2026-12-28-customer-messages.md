@@ -1,6 +1,6 @@
 # Nhắn tin khách: messages by days since the last repair, through Zalo OA
 
-**Status:** approved 28/12 with three answers (see the end). Steps 1 and 2 built 28/12, not committed; the user still has to run the migration `20270104000000_customer_message`. Next: step 3.
+**Status:** approved 28/12 with three answers (see the end). Steps 1 and 2 built and committed 28/12 (`b5c6b4e`), migration run on this machine. Step 3 built 28/12, not committed. Next: step 4.
 
 Drawing: `.dev-tools/preview/nhan-tin-zalo-3-kieu.html`, layout 1 "Theo khách" (chosen 28/12). Zalo facts, prices, error codes and sources: `docs/HANDOFF.md`, "Việc tiếp theo", first item.
 
@@ -42,6 +42,12 @@ Drawing: `.dev-tools/preview/nhan-tin-zalo-3-kieu.html`, layout 1 "Theo khách" 
 1. **Rules without a database:** `apps/api/src/messages/due.ts`: day to send (31/08 + 6 months), live from, late limit, one a day. Tests first.
 2. **Migration** and the query of due customers, tested with fixed rows like `customers.sql.ts`. The user runs the migration.
 3. **API** `/messages` (owner and Kế toán): list with counts, add, change, run, back to Nháp, next sending, leave one out, history.
+   Built as: `GET /messages` (all numbers of the page), `/messages/first` (question before running), `/messages/next` + `PUT /messages/:id/next/:customerId` (tick beside a name), `/messages/history`, `/messages/stops`; `POST /messages`, `PUT /messages/:id`, `/run`, `/stop`. Every change is in Nhật ký hệ thống. Decided while building:
+   - Templates are three examples in `templates.ts` (thanks, service, voucher). In trial mode all three may run, since nothing is sent; with the OA a template needs its Zalo id.
+   - Once a message had anybody on a list, its group and template are fixed (the history names them): make a new message.
+   - The list of a day is counted again at sending, so a sổ thu approved in the evening still counts.
+   - "n khách đã quay lại" from the drawing is left out until real messages are sent: after a trial it would say nothing.
+   - Phones leave the server partly hidden.
 4. **Timer and trial sender.** The sender is one small interface; the real one comes later in its place.
 5. **Page** `#/messages`: rows by group, box "9:00 sáng mai", switch, question before running.
 6. **Windows:** form with preview, list, history, message as in Zalo. Computer and phone, loading frame.

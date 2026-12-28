@@ -190,6 +190,9 @@ it('the routes open to others than the owner are exactly these', () => {
     'POST /closures', 'PUT /closures/:id', 'DELETE /closures/:id', 'DELETE /errors/words/:word', 'PUT /photos/:id/kind', 'POST /photos/scan',
     // Bảng lương; opening a closed month again is for the owner
     'GET /payroll/:month', 'POST /payroll/preview', 'PUT /payroll/:month/lines', 'PUT /payroll/:month/rule', 'POST /payroll/:month/close',
+    // Nhắn tin khách: the kế toán sets it up too (user, 28/12)
+    'GET /messages', 'GET /messages/first', 'GET /messages/next', 'GET /messages/history', 'GET /messages/stops', 'POST /messages/stops', 'DELETE /messages/stops/:id',
+    'POST /messages', 'PUT /messages/:id', 'POST /messages/:id/run', 'POST /messages/:id/stop', 'PUT /messages/:id/next/:customerId',
     // the daily work
     'GET /auth/me', 'GET /branches', 'GET /catalog/branches', 'GET /catalog/staff', 'GET /closures', 'GET /dashboard/branches', 'GET /dashboard/days',
     'GET /dashboard/meta', 'GET /dashboard/month', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/health', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /ledger/uploads', 'GET /search',

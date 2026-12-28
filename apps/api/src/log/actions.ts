@@ -1,5 +1,6 @@
 // One plain sentence for every request that changes something. A test fails when a new route has none.
 import { branchOn } from '../catalog/branch-on.js';
+import { templateOf } from '../messages/templates.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { localDate } from '../summary/summary.service.js';
 
@@ -65,6 +66,12 @@ const report: Look<Row> = async (db) => {
 };
 const alias: Look<string> = async (db, { id }) => (await db.codeAlias.findUnique({ where: { id }, select: { code: true } }))?.code ?? null;
 const customer: Look<string> = async (db, { id }) => (await db.customer.findUnique({ where: { id }, select: { phone: true } }))?.phone ?? null;
+
+const message: Look<Row> = async (db, { id }) => {
+  const m = await db.customerMessage.findUnique({ where: { id } });
+  return m && { Tin: templateOf(m.template).name, 'Gửi sau': waitOf(m.waitN, m.waitUnit), 'Bắt đầu': day(m.startDay), 'Kết thúc': day(m.endDay), 'Tình trạng': m.liveFrom ? 'đang chạy' : 'nháp' };
+};
+const waitOf = (n: unknown, unit: unknown) => `${str(n)} ${unit === 'day' ? 'ngày' : 'tháng'}`;
 
 const place = (x: { branch: { code: string }; date: Date | null } | null | undefined) => (x ? `${x.branch.code}, ngày ${day(x.date) ?? 'chưa rõ'}` : null);
 const PLACE = { select: { date: true, branch: { select: { code: true } } } } as const;
@@ -146,6 +153,14 @@ export const ACTIONS: Record<string, Action> = {
   'PUT /customers/:id': { about: customer, say: (c) => `đổi tên khách ${c.about ?? ''}` },
   'POST /customers/:id/bikes': { about: customer, say: (c) => `thêm xe cho khách ${c.about ?? ''}` },
   'DELETE /customers/:id': { about: customer, say: (c) => `xóa khách ${c.about ?? ''}` },
+
+  'POST /messages': { say: (c) => `thêm tin nhắn khách "${templateOf(str(c.body.template)).name}", sau ${waitOf(c.body.waitN, c.body.waitUnit)}` },
+  'PUT /messages/:id': { row: message, say: (c) => `sửa tin nhắn khách "${c.row?.Tin ?? ''}"` },
+  'POST /messages/:id/run': { row: message, say: (c) => `cho chạy tin nhắn khách "${c.row?.Tin ?? ''}", từ ${vn(c.result.liveFrom)}` },
+  'POST /messages/:id/stop': { row: message, say: (c) => `chuyển tin nhắn khách "${c.row?.Tin ?? ''}" về nháp` },
+  'PUT /messages/:id/next/:customerId': { row: message, say: (c) => `${c.body.send ? 'cho lại 1 khách vào' : 'bỏ 1 khách khỏi'} lần gửi tới của tin "${c.row?.Tin ?? ''}"` },
+  'POST /messages/stops': { say: 'ngừng gửi tin cho 1 khách' },
+  'DELETE /messages/stops/:id': { about: customer, say: (c) => `gửi tin lại cho khách ${c.about ?? ''}` },
 
   // Never an amount: the log is read by whoever looks for a fault.
   'PUT /payroll/:month/lines': { say: (c) => (c.result.name ? `sửa lương tháng ${monthOf(c.p.month)} của ${str(c.result.name)}` : `nhập bảng lương tháng ${monthOf(c.p.month)}, ${str(c.result.people) || 0} người`) },
