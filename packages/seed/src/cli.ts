@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { generate, toAwaySql, toCsv, toSeedSql, type Options } from './generate.ts';
-import { generateHistory, generateSales, toHistorySql, toSalesSql } from './sales.ts';
+import { generateHistory, generateOldVisits, generateSales, lessVisits, toHistorySql, toOldVisitsSql, toSalesSql } from './sales.ts';
 
 const { values } = parseArgs({
   options: {
@@ -41,12 +41,15 @@ const nextFrom = new Date(Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000).toISO
 const next = generate({ ...base, seed: base.seed + 1, from: nextFrom, days: 1 });
 const nextName = `attendance_${nextFrom}.csv`;
 
-const sales = generateSales(values['sales-to']);
-const history = generateHistory(values['sales-to']);
+// The month first: its pages and customers keep the ids they always had.
+const old = generateOldVisits(values['sales-to']);
+const sales = [...generateSales(values['sales-to']), ...old];
+const history = lessVisits(generateHistory(values['sales-to']), sales);
 
 const files: Record<string, string> = {
   'sales.sql': toSalesSql(sales),
   'sales-history.sql': toHistorySql(history),
+  'old-visits.sql': toOldVisitsSql(old),
   'away.sql': toAwaySql(main.staff),
   'seed.sql': toSeedSql(main.branches, main.staff, '2026-01-01'),
   [mainName]: toCsv(main.rows),

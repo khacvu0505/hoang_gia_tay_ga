@@ -3,7 +3,8 @@
 #   - empties every table (uploads, punches, errors, rules, closures, staff, branches, summary, accounts), ids restart at 1
 #   - loads the fake branches, staff and the default rule (07:30 / grace 0 / 17:30)
 #   - loads a sample sổ thu with customers, from the 1st of the month to yesterday (CN01 and CN02 without yesterday:
-#     docs/demo-papers.md), and one total per branch and day before that, from 1 January of last year
+#     docs/demo-papers.md), one total per branch and day before that, from 1 January of last year, and about 11 customers
+#     a day over the 13 months before (for Marketing)
 #   - makes two demo accounts: admin / demo1234 (chủ công ty) and ketoan / demo1234 (kế toán)
 #   - uploads the 2-week file through the API (this also builds the summary)
 # The 1-day file (2026-12-21) is NOT uploaded: it is uploaded live during the demo.
@@ -37,7 +38,7 @@ psql_run() { docker exec -i "$CONTAINER" psql -U hoanggia -d hoanggia -v ON_ERRO
 
 WIPE_SQL='BEGIN;
 TRUNCATE mart.daily_attendance, mart.daily_branch;
-TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.type_word, core.branch_closure, core.staff, core.app_user, core.session, core.customer, core.branch RESTART IDENTITY CASCADE;
+TRUNCATE raw.upload_file, raw.attendance_row, core.punch, core.ingest_error, core.rule, core.type_word, core.branch_closure, core.staff, core.app_user, core.session, core.message_send, core.message_stop, core.customer_message, core.customer, core.branch RESTART IDENTITY CASCADE;
 COMMIT;'
 
 echo "== Demo reset (local only) =="

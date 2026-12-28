@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BRANCHES } from '../src/generate.ts';
-import { generateHistory, generateSales, isDay, PAPER_BRANCHES, PAPER_PLATES, RETURNING, toHistorySql, toSalesSql } from '../src/sales.ts';
+import { generateHistory, generateOldVisits, generateSales, isDay, lessVisits, PAPER_BRANCHES, PAPER_PLATES, RETURNING, toHistorySql, toOldVisitsSql, toSalesSql } from '../src/sales.ts';
 
 const TO = '2026-12-22';
 const pages = generateSales(TO);
@@ -57,4 +57,33 @@ test('older days: one total per branch and day, from last year to the end of las
   assert.ok(Math.abs(december / november - 1) < 0.15, `${december / november}`);
   assert.equal(toHistorySql(generateHistory(TO)), toHistorySql(old));
   assert.equal(generateHistory('2027-01-15').at(-1)!.date, '2026-12-31');
+});
+
+test('older customers: every day has some to write to, nobody twice, and a day is worth the same as before', () => {
+  const old = generateOldVisits(TO);
+  assert.deepEqual([old[0].date, old.at(-1)!.date], ['2025-11-01', '2026-11-30']);
+  assert.equal(new Set(old.map((p) => p.date)).size, 395);
+  assert.deepEqual(generateOldVisits('2026-12-02'), old); // the same all month
+  const lines = [...pages, ...old].flatMap((p) => p.lines);
+  const mine = old.flatMap((p) => p.lines);
+  for (const k of ['phone', 'plate'] as const) {
+    assert.equal(new Set(mine.map((l) => l[k])).size, mine.length);
+    assert.equal(lines.filter((l) => mine.some((m) => m[k] === l[k])).length, mine.length);
+  }
+  assert.ok(mine.every((l) => /^09000\d{5}$/.test(l.phone) && /^\d{4}$/.test(l.plate) && !PAPER_PLATES.includes(l.plate) && paid(l) > 0 && l.bill === null));
+
+  const days = generateHistory(TO);
+  const less = lessVisits(days, [...pages, ...old]);
+  const sum = (list: { cash: number; transfer: number }[]) => list.reduce((a, d) => a + d.cash + d.transfer, 0);
+  const before = pages.filter((p) => p.date < '2026-12-01').flatMap((p) => p.lines);
+  assert.equal(sum(less), sum(days) - [...mine, ...before].reduce((a, l) => a + paid(l), 0));
+  assert.ok(less.every((d) => d.cash > 0 && d.transfer > 0));
+});
+
+test('in January the older customers do not go further back than the older totals', () => assert.equal(generateOldVisits('2027-01-15')[0].date, '2026-01-01'));
+
+test('the older customers for a database in use: one row each, and no two visits of a branch on one day', () => {
+  const old = generateOldVisits(TO);
+  assert.equal(new Set(old.map((p) => p.code + p.date)).size, old.length); // the lines find their page by branch and day
+  assert.equal(toOldVisitsSql(old).match(/^  \('CN\d\d', DATE /gm)!.length, old.length);
 });
