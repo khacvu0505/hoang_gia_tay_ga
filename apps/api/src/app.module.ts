@@ -20,9 +20,10 @@ import { RulesModule } from './rules/rules.module.js';
 import { SalesModule } from './sales/sales.module.js';
 import { SourcesModule } from './sources/sources.module.js';
 import { SummaryModule } from './summary/summary.module.js';
+import { TelegramModule } from './telegram/telegram.module.js';
 
 @Module({
-  imports: [PrismaModule, LogModule, AuthModule, IngestModule, SummaryModule, RulesModule, ClosuresModule, ErrorsModule, DashboardModule, CatalogModule, SourcesModule, ReportsModule, PhotosModule, CustomersModule, SalesModule, PayrollModule, MessagesModule, AssistantModule, LogPageModule],
+  imports: [PrismaModule, LogModule, AuthModule, IngestModule, SummaryModule, RulesModule, ClosuresModule, ErrorsModule, DashboardModule, CatalogModule, SourcesModule, ReportsModule, PhotosModule, TelegramModule, CustomersModule, SalesModule, PayrollModule, MessagesModule, AssistantModule, LogPageModule],
   controllers: [AppController],
   providers: [AppService],
 })

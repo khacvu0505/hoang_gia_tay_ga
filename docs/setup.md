@@ -93,7 +93,8 @@ OPENAI_API_KEY=...
 
 - Hai khóa này là **bí mật**: không dán vào chat, không đưa lên git.
 - Có `OPENAI_API_KEY` thì ảnh (có số điện thoại, biển số khách) được gửi sang OpenAI. Mỗi máy có dữ liệu riêng nên máy nào cũng đọc lại và **tốn tiền lại**; mức trần 10 USD một tháng cũng tính riêng từng máy.
-- API đang chạy thì tự quét lúc 00:30 và 7:00.
+- API đang chạy thì tự quét và đọc lúc 22:00, đọc bù ảnh gửi trễ lúc 7:00.
+- Nhận ảnh từ nhóm Telegram: thêm `TELEGRAM_BOT_TOKEN=...` vào `apps/api/.env`, cho bot làm quản trị viên của nhóm. **Mỗi máy một bot riêng**, dùng chung thì máy này lấy mất ảnh của máy kia.
 
 ## Trợ lý AI (không bắt buộc)
 

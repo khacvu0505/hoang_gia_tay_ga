@@ -68,7 +68,18 @@ export class ReadingService {
       this.more = both(scope, this.more);
       return this.running;
     }
-    this.running = this.runAll(scope)
+    return this.begin(scope, false);
+  }
+
+  /** Only says which paper each new photo of a branch is, with the cheap model. What is written on it is read at the next `start`. */
+  async sort(branchId: number): Promise<void> {
+    if (!this.on) return;
+    while (this.running) await this.running;
+    return this.begin(new Set([branchId]), true);
+  }
+
+  private begin(scope: Scope, sortOnly: boolean): Promise<void> {
+    this.running = this.runAll(scope, sortOnly)
       .catch((e: unknown) => {
         this.problem = e instanceof ReaderStop ? e.message : 'Đọc ảnh bị lỗi, sẽ thử lại ở lần quét sau.';
         this.log.error((e as Error).message);
@@ -110,18 +121,21 @@ export class ReadingService {
     return used.reduce((t, u) => t + costUsd(u.model, u._sum.tokensIn ?? 0, u._sum.tokensOut ?? 0), 0);
   }
 
-  private async runAll(first: Scope): Promise<void> {
+  private async runAll(first: Scope, sortOnly: boolean): Promise<void> {
     let scope = first;
     let retried = false;
     for (;;) {
       this.more = null;
-      const lost = await this.run(scope);
+      const lost = await this.run(scope, sortOnly);
       if (lost && !retried) {
         retried = true;
         await this.pause(RETRY_MS);
+        if (this.more) sortOnly = false; // somebody asked for a full reading meanwhile
         scope = both(scope, this.more);
-      } else if (this.more) scope = lost ? both(scope, this.more) : this.more;
-      else {
+      } else if (this.more) {
+        sortOnly = false;
+        scope = lost ? both(scope, this.more) : this.more;
+      } else {
         if (lost) throw new ReaderStop(lost);
         return;
       }
@@ -169,7 +183,7 @@ export class ReadingService {
   }
 
   /** Answers with why some photos were not read although nothing is wrong with them: worth another try. null = all done. */
-  private async run(scope: Scope): Promise<string | null> {
+  private async run(scope: Scope, sortOnly: boolean): Promise<string | null> {
     this.problem = null;
     const wanted = (branchId: number) => scope === 'all' || scope.has(branchId);
     let stop: unknown = null;
@@ -202,14 +216,14 @@ export class ReadingService {
     };
     await this.sortAgain();
     await each('unsorted');
-    if (!stop) await each('sorted');
-    if (!stop) await each('doubted');
+    if (!stop && !sortOnly) await each('sorted');
+    if (!stop && !sortOnly) await each('doubted');
 
     // Also after a stop: what was read is paid for, so it is used. A page whose second reading keeps failing goes on with one.
-    const photos = await this.photos();
+    const photos = sortOnly ? [] : await this.photos();
     const ready = new Set(photos.filter((p) => p.kind && (p.missing === 0 || (p.good > 0 && p.gaveUp))).map((p) => p.id));
     const fresh = photos.filter((p) => ready.has(p.id) && !p.saved).map((p) => p.branchId);
-    for (const branchId of new Set([...fresh, ...(await this.waiting())].filter(wanted))) {
+    for (const branchId of new Set([...fresh, ...(sortOnly ? [] : await this.waiting())].filter(wanted))) {
       // One branch must not hold up the others; its readings are kept and tried again next time.
       await this.ledger.process(branchId, ready).catch((e: unknown) => (stop ??= e));
     }

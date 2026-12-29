@@ -40,7 +40,7 @@ export function ScanHistory({ scans, ready, reload }: { scans: Scan[]; ready: bo
           Quét tất cả chi nhánh
         </Button>
       </div>
-      <div style={{ color: 'var(--ink2)', margin: '4px 0 8px' }}>Tự quét lúc 00:30 và 7:00 mỗi ngày. Bị lỗi thì tự thử lại 1 lần.</div>
+      <div style={{ color: 'var(--ink2)', margin: '4px 0 8px' }}>Tự quét lúc 22:00 và 7:00 mỗi ngày. Bị lỗi thì tự thử lại 1 lần.</div>
       {scans.length === 0 && <div>Chưa có lần quét nào.</div>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {(all ? scans : scans.slice(0, SHOWN)).map((s) => {

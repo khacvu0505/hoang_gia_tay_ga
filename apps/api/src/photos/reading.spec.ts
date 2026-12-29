@@ -377,6 +377,21 @@ describe('reading', () => {
     await service.start();
     expect(asked).toEqual(['p', 'p', 'other', 'other']);
   });
+  it('sorting only: says which paper it is and reads nothing, until a full reading is asked for', async () => {
+    const { service, photo, asked, t } = setup({ 'sort:p': sorted('so_thu', true, false), 'sort:q': sorted('hoa_don', false, true), 'sort:r': sorted('so_thu', true, false), p: ok(PAGE), q: ok(BILL), r: ok(PAGE) });
+    photo(null, 'p');
+    photo(null, 'q');
+    photo(null, 'r', 2);
+    await service.sort(1);
+    expect(asked).toEqual(['sort:p', 'sort:q']);
+    expect([t.photo.map((p) => p.kind), t.page.length, t.bill.length]).toEqual([['so_thu', 'hoa_don', null], 0, 0]);
+    // A full reading asked for while it sorts is not swallowed by it, and sorting asked for during a reading follows.
+    const sorting = service.sort(2);
+    await Promise.all([sorting, service.start(), service.sort(1)]);
+    expect(asked.filter((a) => a.startsWith('sort:'))).toEqual(['sort:p', 'sort:q', 'sort:r']);
+    expect(asked.filter((a) => !a.startsWith('sort:')).toSorted()).toEqual(['p', 'p', 'q', 'r', 'r']);
+    expect(t.page.length).toBe(2);
+  });
   it('hóa đơn of the day before, all else equal: takes the day of the sổ thu, and it is written down', async () => {
     const before = new Date(Date.parse(DAY) - 86_400_000).toISOString().slice(0, 10);
     const { service, t, photo } = setup({ p: ok(PAGE), b: ok({ ...BILL, date: before }) });

@@ -15,6 +15,6 @@ import { PhotoUploadService } from './upload.service.js';
 @Module({
   controllers: [PhotosController, PhotoUploadController, ReviewController],
   providers: [PhotosService, PhotosTimer, Drive, Reader, ReadingService, LedgerService, KindService, ReviewService, PhotoUploadService],
-  exports: [Drive, PhotosService, ReadingService],
+  exports: [Drive, PhotosService, PhotoUploadService, ReadingService],
 })
 export class PhotosModule {}

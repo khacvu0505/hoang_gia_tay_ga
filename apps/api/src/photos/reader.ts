@@ -42,8 +42,9 @@ const PROMPT: Record<PhotoKind, string> = {
 };
 
 const SORT_SCHEMA = obj({ type: { type: 'string', enum: ['so_thu', 'hoa_don', 'other'] }, printed_so_thu: { type: 'boolean' }, printed_item_table: { type: 'boolean' } });
+// One heading is enough: a business card on the paper can cover the other (29/12). Tried on 10 real photos; a change here means trying again.
 const SORT_PROMPT =
-  'This photo should show one paper of a Vietnamese motorbike shop. It may be rotated. so_thu = the daily income book: a wide table, one row per customer, with the printed title "SỔ THU". hoa_don = a repair bill for one customer, with a printed table headed "TÊN HÀNG & QUY CÁCH" and "THÀNH TIỀN". other = anything else, or not readable. printed_so_thu = the printed title "SỔ THU" is really visible. printed_item_table = the printed heading "TÊN HÀNG & QUY CÁCH" is really visible. Do not guess.';
+  'This photo should show one paper of a Vietnamese motorbike shop. It may be rotated. so_thu = the daily income book: a wide table, one row per customer, with the printed title "SỔ THU". hoa_don = a repair bill for one customer, with a printed table headed "TÊN HÀNG & QUY CÁCH" and "THÀNH TIỀN". other = anything else, or not readable. printed_so_thu = the printed title "SỔ THU" is really visible. printed_item_table = at least one of the printed headings "TÊN HÀNG & QUY CÁCH" or "THÀNH TIỀN" is really visible, printed and not handwritten; something may cover the other one. Do not guess.';
 
 /**
  * A photo with the title "SỔ THU", or without the printed table of a hóa đơn, is a sổ thu (user, 26/12): a hóa đơn is always a printed form,

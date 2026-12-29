@@ -51,6 +51,13 @@ it('a new photo is kept with its picture, who sent it, and no kind: the app sort
   expect(Buffer.from(files[0].data)).toEqual(jpg('a'));
 });
 
+it('from Telegram: nobody was logged in, and it has the time it was sent', async () => {
+  const { service, photos, files } = setup();
+  const at = new Date('2026-12-29T18:05:00+07:00');
+  await service.add(1, 'telegram-7.jpg', jpg('a'), null, at);
+  expect([photos[0].uploadedAt, files[0].uploadedBy]).toEqual([at, null]);
+});
+
 it('only real pictures, told by what is in them', async () => {
   expect(pictureType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]))).toBe('image/png');
   expect(pictureType(Buffer.from('RIFF1234WEBPVP8 '))).toBe('image/webp');
@@ -112,7 +119,7 @@ it('a photo goes to the chosen branch; without a real choice it is refused', asy
   const me = { id: 7 } as never;
   await controller.add(me, file, '4');
   expect(photos[0]).toMatchObject({ branchId: 4, filename: 'sổ thu.jpg' });
-  expect(reading.start).toHaveBeenCalledTimes(1);
+  expect(reading.start.mock.calls).toEqual([[4]]);
   for (const branch of [undefined, '', 'x', '0', '1.5']) await expect(controller.add(me, file, branch)).rejects.toThrow('chọn chi nhánh');
   await expect(controller.add(me, undefined)).rejects.toThrow('Chưa có ảnh');
 });

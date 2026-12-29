@@ -164,9 +164,9 @@ describe('the history', () => {
   it('shows planned scans that never ran, but nothing from before the first one', () => {
     // 22/12 10:00 first ever, by hand; the server was off from then until 23/12 9:12.
     const rows = [scan('23T09:12'), scan('22T10:00', [], { plan: null })];
-    expect(short(rows, '22T10:00', '23T12:00')).toEqual(['23T02:12', '22T17:30 missed', '22T03:00']);
-    expect(short(rows, '22T10:00', '24T00:35')).toHaveLength(3); // due 5 minutes ago: perhaps still at it
-    expect(short(rows, '22T10:00', '24T00:45')[0]).toBe('23T17:30 missed');
+    expect(short(rows, '22T10:00', '23T12:00')).toEqual(['23T02:12', '22T15:00 missed', '22T03:00']);
+    expect(short(rows, '22T10:00', '23T22:05')).toHaveLength(3); // due 5 minutes ago: perhaps still at it
+    expect(short(rows, '22T10:00', '23T22:15')[0]).toBe('23T15:00 missed');
     expect(history([], null, Date.now())).toEqual([]);
   });
   it('who is away now, and since when without a break', () => {
@@ -207,13 +207,13 @@ describe('the clock', () => {
   const clock = (configured: boolean, run: (plan: string) => Promise<unknown>, ran = false) =>
     new PhotosTimer({ run, ranSince: async () => ran, noteReading: note } as unknown as PhotosService, { configured } as Drive, { start: read, state: () => ({ problem: 'hết tiền' }) } as unknown as ReadingService);
   const fine = () => vi.fn(async (_plan: string) => ({ id: 4, added: 0, problems: [] }));
-  it('00:30 and 7:00, once each', async () => {
+  it('7:00 and 22:00, once each', async () => {
     const run = fine();
     const t = clock(true, run);
     const counts = [];
-    for (const now of ['00:29', '00:30', '00:31', '03:00', '07:00', '07:01']) counts.push((await t.tick(at(now)), run.mock.calls.length));
+    for (const now of ['06:59', '07:00', '07:01', '15:00', '22:00', '22:01']) counts.push((await t.tick(at(now)), run.mock.calls.length));
     expect(counts).toEqual([0, 1, 1, 1, 2, 2]);
-    expect(run.mock.calls).toEqual([['00:30'], ['07:00']]);
+    expect(run.mock.calls).toEqual([['07:00'], ['22:00']]);
     expect(read).toHaveBeenCalledTimes(2);
     expect(note).toHaveBeenLastCalledWith(4, 'hết tiền');
   });
@@ -229,8 +229,8 @@ describe('the clock', () => {
     let end: (r: unknown) => void = () => {};
     const run = vi.fn(() => new Promise((done) => (end = done)));
     const t = clock(true, run);
-    const first = t.tick(at('00:30'));
-    await t.tick(at('00:31'));
+    const first = t.tick(at('22:00'));
+    await t.tick(at('22:01'));
     end({ id: 1, added: 0, problems: [] });
     await first;
     expect(run).toHaveBeenCalledTimes(1);
@@ -238,12 +238,12 @@ describe('the clock', () => {
   it('tries again after a failure; without a Drive key it only reads what was uploaded by hand, within the hour', async () => {
     const run = fine().mockRejectedValueOnce(new Error('db'));
     const t = clock(true, run);
-    for (const now of ['00:30', '00:31', '00:32']) await t.tick(at(now));
+    for (const now of ['22:00', '22:01', '22:02']) await t.tick(at(now));
     expect(run).toHaveBeenCalledTimes(2);
     const off = vi.fn();
     read.mockClear();
     const noDrive = clock(false, off);
-    for (const now of ['00:29', '00:30', '00:31']) await noDrive.tick(at(now));
+    for (const now of ['06:59', '07:00', '07:01']) await noDrive.tick(at(now));
     await clock(false, off).tick(at('15:00'));
     expect(off).not.toHaveBeenCalled();
     expect(read).toHaveBeenCalledTimes(1);

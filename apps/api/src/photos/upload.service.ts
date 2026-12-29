@@ -17,23 +17,23 @@ export class PhotoUploadService {
     private readonly reading: ReadingService,
   ) {}
 
-  /** `added: false` = this picture was read before, nothing to do. */
-  async add(branchId: number, filename: string, bytes: Buffer, userId: number): Promise<{ id: number; added: boolean }> {
+  /** `added: false` = this picture was read before, nothing to do. `userId` null = nobody was logged in: it came by Telegram, at `at`. */
+  async add(branchId: number, filename: string, bytes: Buffer, userId: number | null, at = new Date()): Promise<{ id: number; added: boolean }> {
     const mimeType = pictureType(bytes);
     if (!mimeType) throw new BadRequestException('Chỉ nhận ảnh JPG, PNG hoặc WEBP.');
     if (!(await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy chi nhánh này.');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const file = { data: Uint8Array.from(bytes), uploadedBy: userId };
     const known = await this.known(sha256);
-    if (known) return this.again(known, branchId, file);
+    if (known) return this.again(known, branchId, file, at);
     try {
-      const { id } = await this.prisma.photo.create({ data: { branchId, filename, mimeType, sha256, uploadedAt: new Date(), file: { create: file } }, select: { id: true } });
+      const { id } = await this.prisma.photo.create({ data: { branchId, filename, mimeType, sha256, uploadedAt: at, file: { create: file } }, select: { id: true } });
       return { id, added: true };
     } catch (e) {
       // The same picture came in at the same moment, by hand or from Drive.
       const other = e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' ? await this.known(sha256) : null;
       if (!other) throw e;
-      return this.again(other, branchId, file);
+      return this.again(other, branchId, file, at);
     }
   }
 
@@ -42,7 +42,7 @@ export class PhotoUploadService {
   }
 
   /** A picture we know. If nothing came of it so far (gone from Drive, not reachable, taken away by a person), it gets another chance with our own copy. */
-  private async again(p: NonNullable<Awaited<ReturnType<PhotoUploadService['known']>>>, branchId: number, file: { data: Uint8Array<ArrayBuffer>; uploadedBy: number }) {
+  private async again(p: NonNullable<Awaited<ReturnType<PhotoUploadService['known']>>>, branchId: number, file: { data: Uint8Array<ArrayBuffer>; uploadedBy: number | null }, at: Date) {
     // Taken away = perhaps uploaded for the wrong branch: then it may move.
     if (p.branchId !== branchId && !p.skipped) throw new ConflictException('Ảnh này đã gửi cho chi nhánh khác.');
     if (p.page || p.bill) return { id: p.id, added: false };
@@ -50,7 +50,7 @@ export class PhotoUploadService {
       this.prisma.photoFile.upsert({ where: { photoId: p.id }, create: { photoId: p.id, ...file }, update: { ...file, uploadedAt: new Date() } }),
       // Three failures and a photo is given up. Those that never reached the AI say nothing about the picture; the paid ones stay for the monthly limit.
       this.prisma.photoRead.deleteMany({ where: { photoId: p.id, error: { not: null }, tokensIn: 0, tokensOut: 0 } }),
-      this.prisma.photo.update({ where: { id: p.id }, data: { branchId, skipped: false, uploadedAt: new Date() } }),
+      this.prisma.photo.update({ where: { id: p.id }, data: { branchId, skipped: false, uploadedAt: at } }),
     ]);
     return { id: p.id, added: true };
   }

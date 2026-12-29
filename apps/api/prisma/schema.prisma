@@ -75,29 +75,30 @@ enum PhotoKind {
 // A photo of a sổ thu page or a hóa đơn, found on Google Drive (the picture itself stays there) or uploaded by hand (then it is in PhotoFile).
 // See plans/2026-12-22-ledger-photos-to-customers.md
 model Photo {
-  id         Int       @id @default(autoincrement())
-  branchId   Int       @map("branch_id")
+  id         Int        @id @default(autoincrement())
+  branchId   Int        @map("branch_id")
   kind       PhotoKind? // null = not sorted yet, or the app was not sure and a person has to say
-  skipped    Boolean   @default(false) // a person said it is neither paper
-  driveId    String?   @unique @map("drive_id") // null = uploaded by hand
+  skipped    Boolean    @default(false) // a person said it is neither paper
+  driveId    String?    @unique @map("drive_id") // null = uploaded by hand
   filename   String
-  mimeType   String    @map("mime_type")
-  sha256     String    @unique // the same picture sent twice is kept once
-  uploadedAt DateTime  @map("uploaded_at") @db.Timestamptz // when it reached Drive or us, not the day written on the paper
-  foundAt    DateTime  @default(now()) @map("found_at") @db.Timestamptz
+  mimeType   String     @map("mime_type")
+  sha256     String     @unique // the same picture sent twice is kept once
+  uploadedAt DateTime   @map("uploaded_at") @db.Timestamptz // when it reached Drive or us, not the day written on the paper
+  foundAt    DateTime   @default(now()) @map("found_at") @db.Timestamptz
 
-  branch Branch      @relation(fields: [branchId], references: [id])
+  branch Branch          @relation(fields: [branchId], references: [id])
   reads  PhotoRead[]
   page   LedgerPage?
   bill   RepairBill?
   file   PhotoFile?
+  sent   TelegramPhoto[]
 
   @@index([branchId, uploadedAt])
   @@map("photo")
   @@schema("raw")
 }
 
-// A picture uploaded by hand, for when Drive does not work. It wins over the one on Drive.
+// A picture uploaded by hand or sent by Telegram (then uploadedBy is empty). It wins over the one on Drive.
 model PhotoFile {
   photoId    Int      @id @map("photo_id")
   data       Bytes
@@ -129,15 +130,15 @@ model PhotoScan {
 
 // One reading of a photo by the AI model, kept unchanged. A sổ thu page is read twice, so two readings can be compared.
 model PhotoRead {
-  id        Int      @id @default(autoincrement())
-  photoId   Int      @map("photo_id")
+  id        Int        @id @default(autoincrement())
+  photoId   Int        @map("photo_id")
   kind      PhotoKind? // what it was read as; null = only asked which paper it is
   model     String
   payload   Json? // the answer as given, amounts in thousand đồng as on the paper; null = failed
   error     String? // why it failed
-  tokensIn  Int      @default(0) @map("tokens_in") // for the monthly cost limit
-  tokensOut Int      @default(0) @map("tokens_out")
-  readAt    DateTime @default(now()) @map("read_at") @db.Timestamptz
+  tokensIn  Int        @default(0) @map("tokens_in") // for the monthly cost limit
+  tokensOut Int        @default(0) @map("tokens_out")
+  readAt    DateTime   @default(now()) @map("read_at") @db.Timestamptz
 
   photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
 
@@ -170,13 +171,55 @@ model Branch {
   gridMarks DayMark[] @relation("MarkGridBranch")
   fileMarks DayMark[] @relation("MarkFileBranch")
 
-  photoFolder PhotoFolder?
+  photoFolder   PhotoFolder?
+  telegramGroup TelegramGroup?
 
   @@map("branch")
   @@schema("core")
 }
 
 // The Google Drive folder of a branch; the folder is what tells which branch a photo belongs to.
+// A photo somebody sent to a branch's Telegram group: noted first, downloaded after, so a restart loses nothing.
+// See plans/2026-12-29-photos-by-telegram.md
+model TelegramPhoto {
+  id         Int       @id @default(autoincrement())
+  groupId    Int       @map("group_id")
+  chatId     String    @map("chat_id") // as it was then: a group that becomes a supergroup gets a new id and counts its messages from 1 again
+  messageId  Int       @map("message_id")
+  fileId     String    @map("file_id")
+  sentAt     DateTime  @map("sent_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  tries      Int       @default(0)
+  retryAt    DateTime  @default(now()) @map("retry_at") @db.Timestamptz
+  error      String?
+  doneAt     DateTime? @map("done_at") @db.Timestamptz // downloaded, or given up (then there is no photo)
+  answeredAt DateTime? @map("answered_at") @db.Timestamptz // the group was told
+  photoId    Int?      @map("photo_id")
+
+  group TelegramGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  photo Photo?        @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@unique([chatId, messageId])
+  @@index([doneAt, retryAt])
+  @@map("telegram_photo")
+  @@schema("raw")
+}
+
+// A Telegram group the bot is in. Without a branch nothing is taken from it: anybody can add a bot to a group.
+model TelegramGroup {
+  id       Int      @id @default(autoincrement())
+  chatId   String   @unique @map("chat_id")
+  title    String
+  branchId Int?     @unique @map("branch_id")
+  foundAt  DateTime @default(now()) @map("found_at") @db.Timestamptz
+
+  branch Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  photos TelegramPhoto[]
+
+  @@map("telegram_group")
+  @@schema("core")
+}
+
 model PhotoFolder {
   branchId Int    @id @map("branch_id")
   driveId  String @unique @map("drive_id")

@@ -1,8 +1,8 @@
 // The history of looking for photos on Drive: when is a scan due, which one never ran, and since when a branch is away. No database here.
 import { vnDay } from '../reports/schedule.js';
 
-/** For late ones a second time (user, 22/12). */
-export const TIMES = ['00:30', '07:00'];
+/** Once a day in the evening, and in the morning only what came after that (user, 29/12). In the order of the day. */
+export const TIMES = ['07:00', '22:00'];
 export const HISTORY_DAYS = 14;
 const DAY = 86_400_000;
 /** A scan that is due may still be on its way, or in its second try. */

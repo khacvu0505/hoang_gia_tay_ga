@@ -1,4 +1,4 @@
-// Looks for new photos at 00:30 and again at 7:00 for late ones (user, 22/12). Lives in the API, so only while the API runs.
+// Looks for new photos and has them read at 22:00, and again at 7:00 for late ones (user, 29/12). Lives in the API, so only while the API runs.
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { dueTimes } from '../reports/schedule.js';
 import { LogService } from '../log/log.service.js';
@@ -38,7 +38,7 @@ export class PhotosTimer implements OnApplicationBootstrap, OnApplicationShutdow
     try {
       if (!this.drive.configured) {
         this.done = run;
-        // Photos uploaded by hand may still wait for the AI. There is no history then, so only within the hour, or every restart would start it.
+        // Photos from Telegram wait for this moment, and some uploaded by hand may still wait for the AI. There is no history then, so only within the hour, or every restart would start it.
         if (dueTimes([due.time], now, 0).length) void this.reading.start();
         return;
       }

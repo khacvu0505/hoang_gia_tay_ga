@@ -30,7 +30,7 @@ export class PhotoUploadController {
     const branchId = Number(branch);
     if (!Number.isInteger(branchId) || branchId < 1) throw new BadRequestException('Hãy chọn chi nhánh.');
     const done = await this.uploads.add(branchId, fileName(file).slice(0, 200), file.buffer, me.id);
-    void this.reading.start();
+    void this.reading.start(branchId); // only this branch: the photos from Telegram wait for the evening
     return done;
   }
 
