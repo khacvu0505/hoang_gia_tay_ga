@@ -8,8 +8,8 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../app.module.js';
 import { AssistantService } from '../assistant/assistant.service.js';
 import { hashPassword } from '../auth/password.js';
-import { PhotosService } from '../photos/photos.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TelegramGroups } from '../telegram/telegram.groups.js';
 import { ACTIONS, changesOf, MAY_BE_SLOW, NOT_LOGGED } from './actions.js';
 import { routeOf } from './log.http.js';
 import { LogReader, parseFilter } from './log.reader.js';
@@ -128,7 +128,7 @@ describe('errors', () => {
   });
   it('a storm does not fill the database, and a clock that fails every minute is one line', async () => {
     const logs = app.get(LogService);
-    for (let i = 0; i < 5; i++) logs.problem('job', new Error('away'), { route: 'Quét ảnh' });
+    for (let i = 0; i < 5; i++) logs.problem('job', new Error('away'), { route: 'Ảnh Telegram' });
     await written(1);
     for (let i = 0; i < 200; i++) logs.problem('error', new Error('x'), { route: 'GET /x' });
     await written(MAX_PROBLEMS_A_MINUTE);
@@ -176,10 +176,10 @@ describe('actions', () => {
 });
 
 it('one part that cannot be asked does not hide the others', async () => {
-  vi.spyOn(app.get(PhotosService), 'health').mockRejectedValue(new Error('away'));
+  vi.spyOn(app.get(TelegramGroups), 'health').mockRejectedValue(new Error('away'));
   const s = await app.get(LogReader).status();
-  expect(s.map((x) => x.name)).toEqual(['Database', 'Quét ảnh', 'Đọc ảnh (OpenAI)', 'Zalo', 'Máy chủ']);
-  expect(s.find((x) => x.name === 'Quét ảnh')!.state).toBe('bad');
+  expect(s.map((x) => x.name)).toEqual(['Database', 'Ảnh Telegram', 'Đọc ảnh (OpenAI)', 'Zalo', 'Máy chủ']);
+  expect(s.find((x) => x.name === 'Ảnh Telegram')!.state).toBe('bad');
   expect(s.at(-1)!.state).toBe('ok');
 });
 

@@ -1,10 +1,10 @@
 // Reads Nhật ký hệ thống for the page: is it well now, what broke, what was changed.
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
-import { PhotosService } from '../photos/photos.service.js';
 import { ReadingService } from '../photos/reading.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReportsService } from '../reports/reports.service.js';
+import { TelegramGroups } from '../telegram/telegram.groups.js';
 import { reasonOf } from './mask.js';
 
 /** What was changed this long before a problem is shown with it. */
@@ -28,7 +28,7 @@ const vnTime = (d: Date) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/H
 export class LogReader {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly photos: PhotosService,
+    private readonly telegram: TelegramGroups,
     private readonly reading: ReadingService,
     private readonly reports: ReportsService,
   ) {}
@@ -41,10 +41,10 @@ export class LogReader {
         await this.prisma.$queryRaw`SELECT 1`;
         return { state: 'ok', text: `trả lời trong ${Date.now() - t} ms` };
       }],
-      ['Quét ảnh', async () => {
-        const [last, away] = await Promise.all([this.prisma.photoScan.findFirst({ orderBy: { startedAt: 'desc' }, select: { startedAt: true } }), this.photos.health()]);
-        if (away) return { state: 'bad', text: `${away.codes.join(', ')} từ ${vnTime(away.since)}: ${away.why}` };
-        return last ? { state: 'ok', text: `lần cuối ${vnTime(last.startedAt)}` } : { state: 'off', text: 'chưa quét lần nào' };
+      ['Ảnh Telegram', async () => {
+        const [last, bad] = await Promise.all([this.telegram.lastPhoto(), this.telegram.health()]);
+        if (bad) return { state: 'bad', text: [bad.codes.join(', '), bad.why].filter(Boolean).join(': ') };
+        return last ? { state: 'ok', text: `ảnh cuối ${vnTime(last)}` } : { state: 'off', text: 'chưa nhận ảnh nào' };
       }],
       ['Đọc ảnh (OpenAI)', async () => {
         const { on, problem } = this.reading.state();

@@ -27,11 +27,11 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
 5. Trên trình duyệt: vào **Chỉ tiêu KPI**: tổng phải là **8,57 tỷ**; nếu khác (có số sửa cũ) thì mở Console của trình duyệt, chạy `localStorage.removeItem('hg.sketch.kpiTargets.v1')` rồi tải lại trang. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
    **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm nút mở rộng ngay dưới ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
 6. Mở sẵn Finder ở `packages/seed/out/` (để kéo file `attendance_2026-12-21.csv` khi demo).
-7. **Ảnh sổ thu, hóa đơn** (cần mạng, khóa Google và khóa OpenAI trên máy demo: `docs/setup.md`, mục cuối; máy cũ cần chạy lại `pnpm --filter api db:migrate`):
+7. **Ảnh sổ thu, hóa đơn** (cần mạng, bot Telegram và khóa OpenAI trên máy demo: `docs/setup.md`, mục cuối; máy cũ cần chạy lại `pnpm --filter api db:migrate`):
    - Chép giấy theo **`docs/demo-papers.md`**, ngày trên giấy = **hôm qua**. Chụp JPG.
-   - Reset xóa luôn link thư mục: vào **Kết nối phần mềm → Thư mục ảnh**, dán lại link của CN01 và CN02.
-   - Thư mục của hai chi nhánh chỉ có ảnh demo: **dời ảnh thật của khách ra ngoài trước**, vì app đọc mọi ảnh gửi trong 7 ngày gần nhất.
-   - Đưa ảnh **bộ A (CN02)** lên Drive → **Quét tất cả chi nhánh** → chờ đọc xong. **Bộ B (CN01) chưa đưa lên**, để làm trước mặt khách.
+   - Hai nhóm Telegram cho CN01 và CN02, bot là quản trị viên. Vào **Kết nối phần mềm**, nối từng nhóm với chi nhánh (mục **Cần xử lý → Chọn chi nhánh**). Reset xóa luôn phần nối này: nhắn một chữ bất kỳ vào từng nhóm thì nhóm hiện lại, rồi nối lại.
+   - Trong hai nhóm chỉ gửi ảnh demo, **không gửi ảnh thật của khách**. Ảnh gửi trước khi nối nhóm phải gửi lại.
+   - Gửi ảnh **bộ A** vào nhóm CN02 → **Kết nối phần mềm → Đọc ngay** → chờ đọc xong. **Bộ B (CN01) chưa gửi**, để làm trước mặt khách.
 8. Tắt thông báo máy, phóng to trình duyệt 110–125% nếu chiếu.
 
 ---
@@ -184,7 +184,7 @@ Mở **Thiết lập → Quy tắc chấm công**. Đang áp dụng: Tất cả 
 | --- | --- |
 | **Chi nhánh, nhân sự** → **Sửa** một người → đổi chi nhánh | Hiện lựa chọn "Chuyển từ CN…: những ngày trước vẫn tính cho CN…" và ngày chuyển (chọn được cả ngày sắp tới, có nút **Ngày mai**) → **Huỷ** |
 | **Nhập chấm công** → **"Mã này là của ai?"** | Mã nhiều lượt chấm nhất đứng đầu (**NV900**, 3 lượt): chọn người, hoặc **Người mới** |
-| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; Sổ thu, hóa đơn: số chi nhánh đã có thư mục và số ảnh đã đọc |
+| **Kết nối phần mềm** | Dải 14 ngày: ngày nào đủ, thiếu, chưa nhận; Sổ thu, hóa đơn từ Telegram: số chi nhánh đã nối nhóm, ảnh nhận hôm nay, nhóm nào mất bot |
 
 
 ## 6b. Trợ lý AI (2 phút)
@@ -255,12 +255,12 @@ Hỏi khách về lương: đi trễ một lần phạt bao nhiêu, văn phòng 
 
 ## 8b. Sổ thu → Khách hàng → Kinh doanh (6 phút) — phần chính của demo 2
 
-Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, tự khớp, chỗ nào không chắc thì hỏi, rồi khách hàng và doanh thu tự có.
+Câu chuyện: chi nhánh chụp giấy, gửi vào nhóm Telegram của mình. App đọc, tự khớp, chỗ nào không chắc thì hỏi, rồi khách hàng và doanh thu tự có.
 
 | Làm | Kỳ vọng thấy | Nói |
 | --- | --- | --- |
 | Mở **Kinh doanh**, mục **Chi nhánh nào đang chậm?**, tìm dòng của CN01 (danh sách ghi địa chỉ, không ghi mã; không thấy thì bấm **Xem** ở nhóm **Kịp KPI**) | Cạnh tên ghi **chưa có sổ** và ngày | "CN01 chưa gửi sổ hôm qua. App nói rõ là chưa có, không ghi 0 đồng." |
-| Đưa hết ảnh **bộ B** vào thư mục CN01 trên Drive; **Kết nối phần mềm → Thư mục ảnh → Quét tất cả chi nhánh** | Đang đọc ảnh…, rồi số dòng khớp và số dòng chờ | "Mỗi chi nhánh một thư mục, cứ bỏ chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi ở Duyệt sổ thu." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
+| Gửi hết ảnh **bộ B** vào nhóm Telegram của CN01; **Kết nối phần mềm → Đọc ngay** | CN01 có số ảnh hôm nay; nút ghi **Đang đọc**, xong thì hết ảnh chờ | "Mỗi chi nhánh một nhóm, cứ gửi chung hết vào, app tự biết đâu là sổ thu, đâu là hóa đơn. Ảnh nào không chắc thì nó hỏi ở Duyệt sổ thu." (Trong lúc chờ: mở trang CN02 đã đọc sẵn ở **Duyệt sổ thu**) |
 | **Duyệt sổ thu** → trang CN01 | Dòng 4 nằm **trên cùng**: **Khác số tiền trên hóa đơn (950.000)**; 7 dòng kia **✓ Đã tính** | "Sổ ghi 850, hóa đơn ghi 950, lệch 100 nghìn. App không đoán, nó dừng lại hỏi." |
 | Bấm dòng 4 → xem hai ảnh → sửa thành **950.000** (gõ 950 cũng được) → duyệt | Dòng thành **✓ Đã tính**; bảng cộng ghi **"Khác tổng ghi trong sổ"**, lệch 100.000 (đúng, vì giấy ghi sai) | "Ai sửa, sửa gì, lúc nào đều được lưu lại." |
 | (Nếu ngày, biển số hoặc món đọc sai, thiếu) dòng có hóa đơn → **Sửa hóa đơn** → gõ lại theo ảnh, ngày thì bấm **Dùng ngày của trang sổ** → **Lưu hóa đơn** | Ngày, biển số, tên món, giá và tổng đổi ngay | "Chữ viết tay khó đọc thì người duyệt gõ lại. Sửa giá hóa đơn không tự cộng tiền, vẫn phải có người duyệt dòng sổ thu." |
@@ -269,7 +269,7 @@ Câu chuyện: một người gom giấy, chụp, đưa lên Drive. App đọc, 
 | **Thêm khách hàng**: số `0900 199 999`, tên bất kỳ | Mở luôn trang khách, chưa có lần ghé nào | "Vẫn thêm tay được khi cần." |
 | Quay lại **Kinh doanh** | CN01 có **6 tr** (5.970.000 đ) và mất chữ "chưa có sổ" | "Duyệt xong là vào doanh thu. Hóa đơn không cộng thêm tiền, chỉ sổ thu mới tính." |
 
-Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, chọn ảnh bộ B từ máy (cần đã chạy migration 24/12). OpenAI không chạy: cũng ở đó, bấm **Gõ tay sổ thu** dưới ảnh, chọn ngày rồi gõ từng dòng. Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵn) cho các bước Duyệt sổ thu và Khách hàng.
+Telegram không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, chọn ảnh bộ B từ máy (cần đã chạy migration 24/12). OpenAI không chạy: cũng ở đó, bấm **Gõ tay sổ thu** dưới ảnh, chọn ngày rồi gõ từng dòng. Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵn) cho các bước Duyệt sổ thu và Khách hàng.
 
 **Xem tiếp trang Kinh doanh (2 phút):**
 
@@ -296,7 +296,7 @@ Drive không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, ch�
 | Dọn sau demo: tháng 12/2026 gõ lại CN10 = **280** (hoặc xoá hết như ở mục chuẩn bị) | Chỉ tiêu KPI chỉ lưu trên trình duyệt này. |
 
 **Hỏi (Kinh doanh):**
-- Sổ thu, hóa đơn: ở mỗi chi nhánh ai chụp, ai tải lên Drive, lúc mấy giờ?
+- Sổ thu, hóa đơn: ở mỗi chi nhánh ai chụp, ai gửi vào nhóm Telegram, lúc mấy giờ?
 - Các mã TT / FB / XQ / ĐN / GT trong sổ thu nghĩa là gì?
 - Chỉ tiêu KPI đặt theo **chi nhánh / tháng** hay theo nhân viên bán? Ai nhập chỉ tiêu?
 - Chậm hơn bao nhiêu % thì tính là chậm nhiều (đang tạm đặt 10%); có cần **nhóm hàng** (dịch vụ, phụ tùng, nhớt), **nhân viên bán**, **công nợ**, **trả hàng** không?
@@ -346,7 +346,7 @@ Cần dữ liệu mẫu có khách cũ 3, 6, 12 tháng (từ 28/12: `demo:reset`
 | 12 | Quên chấm vào (chỉ có giờ ra) tính sao? | |
 | 13 | Nội dung tin Zalo ổn không? Giờ gửi? | |
 | 14 | Kênh gửi (Zalo OA / nhóm / email), ai nhận? | |
-| 15 | Sổ thu, hóa đơn: ai chụp, ai tải lên Drive, lúc mấy giờ? | Nguồn doanh thu = sổ thu, không dùng KiotViet (22/12). |
+| 15 | Sổ thu, hóa đơn: ai chụp, ai gửi vào nhóm Telegram, lúc mấy giờ? | Nguồn doanh thu = sổ thu, không dùng KiotViet (22/12). |
 | 16 | KPI kinh doanh: theo chi nhánh/tháng hay nhân viên? Ngưỡng màu? Nhóm hàng, công nợ? | |
 | 17 | Tháng mới chưa đặt KPI: dùng số tháng trước (đang làm) được không? Có cần khoá số sau khi duyệt? | |
 | 18 | Chủ yếu xem trang web, hay chỉ cần tin nhắn? | |

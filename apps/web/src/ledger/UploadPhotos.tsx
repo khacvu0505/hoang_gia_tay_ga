@@ -1,4 +1,4 @@
-// "Tải ảnh lên" on Duyệt sổ thu: for when the photos do not come in from Google Drive by themselves. The software sorts and reads them as usual.
+// "Tải ảnh lên" on Duyệt sổ thu: for when the photos do not come in from Telegram by themselves. The software sorts and reads them as usual.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, App, Button, Drawer, Grid, Select, Space, Typography, Upload } from 'antd';
 import { CloudUploadOutlined } from '@ant-design/icons';
@@ -117,7 +117,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
   return (
     <Drawer open onClose={onClose} title="Tải ảnh sổ thu, hóa đơn" size={wide ? 560 : '100%'} mask={{ closable: sending === null }}>
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-        <div>Dùng khi ảnh không tự về từ Google Drive. Sổ thu và hóa đơn cứ chọn chung, phần mềm tự phân loại.</div>
+        <div>Dùng khi ảnh không tự về từ nhóm Telegram. Sổ thu và hóa đơn cứ chọn chung, phần mềm tự phân loại.</div>
         {err && <Alert type="error" showIcon title={err} />}
         {data && !data.reading.on && <Alert type="warning" showIcon title="Phần đọc ảnh đang tắt" description="Ảnh vẫn được giữ lại, và sẽ được đọc khi bật. Cần số ngay thì bấm Gõ tay sổ thu ở dưới ảnh." />}
         {data?.reading.on && data.reading.problem && (

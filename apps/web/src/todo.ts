@@ -29,7 +29,7 @@ export const ledgerChanged = () => window.dispatchEvent(new Event(LEDGER_EVENT))
 export function usePhotoHealth(): Health | null {
   const [h, setH] = useState<Health | null>(null);
   useEffect(() => {
-    const load = () => api<Health>('/ledger/health').then(setH, () => {});
+    const load = () => api<Health>('/telegram/health').then(setH, () => {});
     void load();
     window.addEventListener(LEDGER_EVENT, load);
     return () => window.removeEventListener(LEDGER_EVENT, load);

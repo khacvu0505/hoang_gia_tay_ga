@@ -4,7 +4,7 @@ import { LogService } from '../log/log.service.js';
 import { ReadingService } from '../photos/reading.service.js';
 import { PhotoUploadService } from '../photos/upload.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { readUpdate, TelegramBot, TelegramError } from './telegram.js';
+import { type BotStatus, readUpdate, TelegramBot, TelegramError } from './telegram.js';
 
 const AT_ONCE = 4;
 /** No new photo for this long: the group is told how many came. */
@@ -16,6 +16,7 @@ const GIVE_UP_MS = 48 * 3_600_000;
 /** Telegram says no to this photo. It says the same to one that is "temporarily unavailable", so it is asked this often, over some minutes. */
 const REFUSALS = 5;
 export const LOST = 'Không tải được, nhờ gửi lại';
+export const NO_BRANCH = 'Nhóm này chưa được nối với chi nhánh nào, nên ảnh chưa được lưu. Khi nối xong bot sẽ báo để gửi lại.';
 
 type Waiting = { id: number; messageId: number; fileId: string; sentAt: Date; tries: number; group: { branchId: number | null } };
 
@@ -47,11 +48,38 @@ export class TelegramService {
       await this.move(chatId, news.movedTo);
       return false;
     }
-    const group = await this.prisma.telegramGroup.upsert({ where: { chatId }, create: { chatId, title }, update: { title }, select: { id: true, branchId: true } });
-    if (!news.photo || group.branchId === null) return false;
+    const bot = news.bot && { bot: news.bot };
+    const group = await this.prisma.telegramGroup.upsert({ where: { chatId }, create: { chatId, title, ...bot }, update: { title, ...bot }, select: { id: true, branchId: true } });
+    if (!news.photo) return false;
+    if (group.branchId === null) {
+      await this.tellNoBranch(group.id, chatId);
+      return false;
+    }
     // The same update can come twice.
     const { count } = await this.prisma.telegramPhoto.createMany({ data: [{ groupId: group.id, chatId, ...news.photo }], skipDuplicates: true });
     return count > 0;
+  }
+
+  /** Once, not for each photo. Said again only after the group had a branch and lost it. */
+  private async tellNoBranch(id: number, chatId: string) {
+    const { count } = await this.prisma.telegramGroup.updateMany({ where: { id, toldAt: null }, data: { toldAt: new Date() } });
+    if (count) void this.bot.send(chatId, NO_BRANCH).catch((e: Error) => this.log.warn(`no branch: ${e.message}`)); // the next news does not wait for it
+  }
+
+  /** Asks Telegram how the bot stands in every group: news of a change is lost when the app was off for more than a day. */
+  async check(): Promise<void> {
+    if (!(await this.bot.me().catch(() => null))) return; // Telegram is away; also has the name of the bot ready for the card
+    for (const g of await this.prisma.telegramGroup.findMany({ select: { id: true, chatId: true, bot: true } })) {
+      let bot: BotStatus | null;
+      try {
+        bot = await this.bot.status(g.chatId);
+      } catch (e) {
+        if (!(e instanceof TelegramError)) throw e;
+        if (e.code === 0) return; // Telegram is away: asked again next time
+        bot = e.code === 403 ? 'out' : null;
+      }
+      if (bot && bot !== g.bot) await this.prisma.telegramGroup.update({ where: { id: g.id }, data: { bot } });
+    }
   }
 
   /** Telegram gave the group a new id. The new one may have been seen already, then without a branch. */

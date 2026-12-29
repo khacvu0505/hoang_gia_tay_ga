@@ -1,4 +1,4 @@
-// Photos uploaded by hand on Duyệt sổ thu, for when Google Drive does not work: the calls and the words for each state.
+// Photos uploaded by hand on Duyệt sổ thu, for when Telegram does not work: the calls and the words for each state.
 import dayjs from 'dayjs';
 import { api } from '../api';
 

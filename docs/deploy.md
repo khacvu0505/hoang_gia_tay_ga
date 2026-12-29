@@ -31,7 +31,7 @@ Mục ghi *(chưa rõ)* là tài liệu không nói, cần nhìn lúc làm.
    | `PHOTO_READ_LIMIT_USD` | `0` (không đọc ảnh) |
    | `DEMO_LOGIN` | `admin`: khách mở link là vào thẳng, không cần đăng nhập. Muốn hiện trang đăng nhập thì mở `https://<link>/?dev=true`. **Chỉ dùng với dữ liệu mẫu** |
 
-   **Không đặt** `GOOGLE_DRIVE_KEY` và `ZALO_…` khi link chỉ có dữ liệu mẫu. Hệ quả: Duyệt sổ thu, thư mục Drive và lịch sử quét **không hiện**. Muốn có: mục 3b.
+   **Không đặt** `GOOGLE_DRIVE_KEY` và `ZALO_…` khi link chỉ có dữ liệu mẫu. Hệ quả: Duyệt sổ thu không đọc được ảnh, ô dán link Google Sheets **không hiện**. Muốn có: mục 3b.
 4. 🔴 Service `app` → **Settings**:
 
    | Mục | Giá trị |
@@ -70,9 +70,9 @@ Gửi khách: link, tài khoản `admin` (chủ công ty) và `ketoan` (kế to�
 
 ## 3b. Hoặc: chép nguyên dữ liệu ở máy bạn lên
 
-Dùng khi link phải giống hệt máy bạn, có cả ảnh từ Drive. Đây là **thông tin khách thật**, nên link phải có đăng nhập.
+Dùng khi link phải giống hệt máy bạn, có cả ảnh thật. Đây là **thông tin khách thật**, nên link phải có đăng nhập.
 
-1. 🔴 `app` → Variables: **xóa `DEMO_LOGIN`**; thêm `GOOGLE_DRIVE_KEY` (nguyên nội dung file khóa Google) và `PHOTO_READ_LIMIT_USD` = `2`. Bấm Deploy.
+1. 🔴 `app` → Variables: **xóa `DEMO_LOGIN`**; thêm `TELEGRAM_BOT_TOKEN` (**bot riêng cho link này**, không dùng chung với máy bạn), `GOOGLE_DRIVE_KEY` (nguyên nội dung file khóa Google, cho link Google Sheets và ảnh cũ) và `PHOTO_READ_LIMIT_USD` = `2`. Bấm Deploy.
    Chép khóa vào bộ nhớ tạm, không hiện ra màn hình: `tr -d '\n' < .dev-tools/drive-key.json | pbcopy`
 2. 🔴 Bật Public Access như mục 3, đặt ba biến `CLOUD_…` như mục 3.
 3. 🟢 `pnpm cloud:copy --dry-run`: so số liệu hai bên, không đổi gì.
@@ -81,7 +81,7 @@ Dùng khi link phải giống hệt máy bạn, có cả ảnh từ Drive. Đây
 
 **Cách gọn, thay cho bước 2–4 (26/12):** bật Public Access và bấm Deploy, điền `.env.cloud` ở thư mục gốc (không lên git), rồi chạy `pnpm cloud:sync --dry-run` để so, `pnpm cloud:sync` để sao lưu Railway vào `~/hoanggia-backup` và chép. Các dòng cần có: `CLOUD_API_URL`, `CLOUD_DB_HOST`, `CLOUD_DB_PORT`, `CLOUD_DB_USER`, `CLOUD_DB_NAME`, `CLOUD_DB_PASSWORD` (`POSTGRES_PASSWORD` trên Railway), `CLOUD_OWNER_PASSWORD`. Host và cổng đổi mỗi lần bật lại Public Access.
 
-Hai máy cùng quét một thư mục Drive: ảnh mới sẽ được đọc (và tính tiền) hai lần. Muốn tránh thì đặt `PHOTO_READ_LIMIT_USD=0` ở một bên.
+Hai máy dùng chung một bot Telegram sẽ giành ảnh của nhau, ảnh bị thiếu ở cả hai bên. Mỗi nơi một bot.
 
 ## 4. Sau đó
 

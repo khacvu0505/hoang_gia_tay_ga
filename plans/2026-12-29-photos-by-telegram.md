@@ -1,6 +1,6 @@
 # Photos of the branches by Telegram
 
-**Status:** written 29/12, **approved 29/12, with the two points at the end (sort when a photo comes, read at 22:00, late ones at 07:00; pictures kept for good). Step 1 built and tried with the real bot 29/12 (2 groups, 10 photos, all read right; details in HANDOFF). Step 2 is next.** The client refused Google Drive and an own chat app (29/12). Trial with a script and results: `docs/HANDOFF.md`, "Photos by Telegram, trial".
+**Status:** written 29/12, **approved 29/12, with the two points at the end (sort when a photo comes, read at 22:00, late ones at 07:00; pictures kept for good). Step 1 built and tried with the real bot 29/12 (2 groups, 10 photos, all read right; details in HANDOFF). Step 2 built 29/12 (layout A), tests pass, page seen on the real data; the red warning, Đọc ngay and linking a new group are to be tested with the real bot on 30/12 (list in HANDOFF). Needs migration `20270107000000_telegram_group_bot`. Drive scan taken out at the same time (user, 29/12), earlier than step 6. Next: step 3, own plan.** The client refused Google Drive and an own chat app (29/12). Trial with a script and results: `docs/HANDOFF.md`, "Photos by Telegram, trial".
 
 ## Goal
 One Telegram group per branch. Staff send the photos of the day (1 sổ thu page, sometimes 2, and the hóa đơn). They go straight to **Duyệt sổ thu**. A branch without a sổ thu is reminded, and the user gets one summary at the end of the day.
@@ -56,7 +56,7 @@ Checking needs a chat to copy into. Not the user's own (they would see photos co
    - Reminder, and a reply to a wrong photo that names the sender (user, 29/12): own plan, `2026-12-29-telegram-group-messages.md`.
 4. Deleted photos.
 5. Pilot with **1 real branch** for some days, then the others.
-6. After the pilot: take out Drive (scan, folders, texts), change `docs/demo-script.md`, `docs/he-thong.html`, `docs/deploy.md`.
+6. ~~After the pilot:~~ done 29/12 with step 2: take out Drive (scan, folders, texts), change `docs/demo-script.md`, `docs/he-thong.html`, `docs/deploy.md`.
 
 ## Risks
 - **Telegram can be blocked again** (ordered in 05/2025, works now). Second way: Tải ảnh lên, today only for owner and accountant.
@@ -81,6 +81,15 @@ Chat inside the app, video and voice, reading old messages of a group, photos se
 - Clock: 22:00 and 07:00 (`scans.ts`), also for Drive. New `ReadingService.sort(branch)`: only says which paper it is.
 - A photo uploaded by hand is still read at once, with everything that waits for the same branch, no longer for all branches.
 - **Not yet (step 2):** a group without a branch is only noted; photos sent there are not kept and nobody is told. Until then the link is one SQL line, run by the user.
+
+## Step 2 as built (29/12), and where it differs from above
+- **Layout A (list)**, chosen by the user from two pictures: card "Sổ thu, hóa đơn từ Telegram" on top, **Cần xử lý** only when something is wrong, then a table of all branches by brand. Popups in the middle. Code: `apps/web/src/sources/TelegramGroups.tsx`, `GroupWindows.tsx`, `telegram.ts`; API `apps/api/src/telegram/telegram.groups.ts`, `telegram.controller.ts` (owner only; `GET /telegram/health` also for Kế toán).
+- **Đọc ngay** reads every waiting photo of all branches, the same as the clock.
+- The bot's place in each group is kept in `core.telegram_group.bot` (`ok`, `member`, `out`): from `my_chat_member`, and asked again at start and every 6 hours. "No connection to Telegram" is shown only after 10 minutes.
+- A group without a branch is told **once** that its photos are not kept (`told_at`). After linking, the bot confirms in the group and asks for the earlier photos again.
+- The branch is **not** filled in from the group's name: a wrong guess is worse than one more press. The popup says to look at the address on the hóa đơn.
+- The warning on Tổng quan and Duyệt sổ thu now speaks of Telegram, not Drive.
+- **Not here:** the group Kho ảnh; it comes with step 4 (deleted photos).
 
 ## What answer 4 changes
 - **To confirm:** at 20:00 the app must know which photo is a sổ thu. Sorting and reading are two calls already (`SORT_MODEL` gpt-6-luna, `MODEL` gpt-6.2-sol, `reader.ts`), and every photo is sorted once anyway. So: **sort when a photo comes, read at 22:00**. No extra cost. `ReadingService` needs a "sort only" run.

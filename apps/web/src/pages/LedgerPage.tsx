@@ -20,7 +20,7 @@ import { addressOf, foldSearch, DAY_FORMATS } from '../text';
 import { ledgerChanged } from '../todo';
 
 const fmt = (d: string | null) => (d ? dayjs(d).format('DD/MM/YYYY') : 'chưa rõ ngày');
-/** #/ledger?upload=1 opens the upload at once: the way here when Drive has a problem. */
+/** #/ledger?upload=1 opens the upload at once: the way here when Telegram has a problem. */
 const wantsUpload = () => new URLSearchParams(window.location.hash.split('?')[1]).has('upload');
 /** #/ledger?branch=CN07&page=12: the chosen branch stays while its pages are opened one after the other. */
 function readLink() {

@@ -144,9 +144,9 @@ describe('kế toán', () => {
 
   it('is refused every part of the settings, also to make or change an account', async () => {
     const cookie = await as('ketoan', 'mat-khau-kt');
-    for (const path of ['/users', '/rules', '/sources/keys', '/photos/folders', '/reports/settings', '/assistant', '/log/status', '/log/problems', '/log/actions', '/summary/range']) await http().get(path).set('Cookie', cookie).expect(403);
+    for (const path of ['/users', '/rules', '/sources/keys', '/telegram/groups', '/reports/settings', '/assistant', '/log/status', '/log/problems', '/log/actions', '/summary/range']) await http().get(path).set('Cookie', cookie).expect(403);
     for (const path of ['/users', '/users/2/password', '/users/2/lock', '/rules', '/rules/preview', '/sources/keys', '/summary/rebuild', '/assistant/ask', '/assistant/listen', '/reports/test']) await http().post(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
-    for (const path of ['/users/2', '/photos/folders/1', '/reports/settings']) await http().put(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
+    for (const path of ['/users/2', '/telegram/groups/1', '/reports/settings']) await http().put(path).set('Cookie', cookie).send({ name: 'A', role: 'owner' }).expect(403);
     expect(fake.users[1].role).toBe('accountant');
   });
 
@@ -183,11 +183,11 @@ it('the routes open to others than the owner are exactly these', () => {
   expect(all).toBeGreaterThan(45);
   expect(open.public.sort()).toEqual(['GET /', 'POST /auth/demo', 'POST /auth/login', 'POST /auth/logout', 'POST /ingest/attendance', 'POST /zalo/webhook']);
   expect(open.accountant.sort()).toEqual([
-    // Kinh doanh, Khách hàng, Chi nhánh, nhân sự, Lịch nghỉ, and the two photo buttons of Duyệt sổ thu
+    // Kinh doanh, Khách hàng, Chi nhánh, nhân sự, Lịch nghỉ, and the photo button of Duyệt sổ thu
     'GET /sales/days', 'GET /sales/compare', 'GET /sales/branch/:code', 'GET /sales/branch/:code/months', 'GET /sales/branch/:code/bills',
     'GET /customers', 'GET /customers/:id', 'GET /customers/plate/:plate', 'POST /customers', 'PUT /customers/:id', 'POST /customers/:id/bikes', 'DELETE /customers/:id',
     'POST /catalog/branches', 'PUT /catalog/branches/:id', 'DELETE /catalog/branches/:id', 'PUT /catalog/staff/:id', 'DELETE /catalog/staff/:id', 'DELETE /catalog/staff/:id/move', 'DELETE /catalog/aliases/:id',
-    'POST /closures', 'PUT /closures/:id', 'DELETE /closures/:id', 'DELETE /errors/words/:word', 'PUT /photos/:id/kind', 'POST /photos/scan',
+    'POST /closures', 'PUT /closures/:id', 'DELETE /closures/:id', 'DELETE /errors/words/:word', 'PUT /photos/:id/kind',
     // Bảng lương; opening a closed month again is for the owner
     'GET /payroll/:month', 'POST /payroll/preview', 'PUT /payroll/:month/lines', 'PUT /payroll/:month/rule', 'POST /payroll/:month/close',
     // Marketing: the kế toán sets it up too (user, 28/12)
@@ -195,7 +195,7 @@ it('the routes open to others than the owner are exactly these', () => {
     'POST /messages', 'PUT /messages/:id', 'POST /messages/:id/run', 'POST /messages/:id/stop', 'PUT /messages/:id/next/:customerId',
     // the daily work
     'GET /auth/me', 'GET /branches', 'GET /catalog/branches', 'GET /catalog/staff', 'GET /closures', 'GET /dashboard/branches', 'GET /dashboard/days',
-    'GET /dashboard/meta', 'GET /dashboard/month', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/health', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /ledger/uploads', 'GET /search',
+    'GET /dashboard/meta', 'GET /dashboard/month', 'GET /dashboard/people', 'GET /dashboard/top-late', 'GET /errors', 'GET /errors/counts', 'GET /errors/questions', 'GET /ledger/count', 'GET /ledger/pages', 'GET /ledger/pages/:id', 'GET /ledger/photos/:id', 'GET /ledger/uploads', 'GET /search', 'GET /telegram/health',
     'GET /sources/attendance/days', 'GET /staff/:id/days', 'PUT /staff/:id/days/:date', 'DELETE /staff/:id/days/:date', 'GET /uploads', 'GET /uploads/:id', 'GET /uploads/:id/rows', 'GET /uploads/from-link', 'PATCH /errors/:id', 'POST /auth/password',
     'POST /catalog/aliases', 'POST /catalog/staff', 'POST /errors/:id/fix', 'POST /errors/ignore', 'POST /errors/words', 'POST /ledger/bills/:id/remove', 'POST /ledger/bills/:id/reopen', 'POST /ledger/lines/:id/confirm', 'POST /ledger/lines/:id/remove', 'POST /ledger/lines/:id/reopen',
     'POST /ledger/lines/confirm', 'POST /ledger/lines/remove', 'POST /ledger/pages/:id/lines', 'POST /ledger/pages/:id/untype', 'POST /ledger/photos/:id/type', 'POST /ledger/uploads', 'POST /ledger/uploads/read', 'POST /log/browser', 'POST /uploads', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /uploads/preview', 'PUT /ledger/bills/:id', 'PUT /ledger/pages/:id/date',

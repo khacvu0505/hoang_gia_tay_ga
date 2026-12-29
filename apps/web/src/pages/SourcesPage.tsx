@@ -8,7 +8,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { go } from '../App';
 import { api } from '../api';
 import { KeysPanel } from '../sources/KeysPanel';
-import { PhotosCard } from '../sources/PhotosCard';
+import { useTelegramGroups } from '../sources/TelegramGroups';
 import { dayState, loadDays, recalculate, type DayState, type ReceivedDay } from '../sources/sources';
 import { DAY_FORMATS } from '../text';
 
@@ -29,6 +29,7 @@ export function SourcesPage() {
   const [openFile, setOpenFile] = useState<number | null>(null);
   const [drawerUsed, setDrawerUsed] = useState(false);
   const today = vnToday();
+  const telegram = useTelegramGroups();
 
   const load = useCallback(() => {
     Promise.all([loadDays(), api<FileRow[]>('/uploads?kind=attendance')])
@@ -51,6 +52,11 @@ export function SourcesPage() {
       {err && <Alert type="error" showIcon title={`Không tải được dữ liệu: ${err}`} />}
 
       <Row gutter={[16, 16]}>
+        {telegram.card((status, body) => (
+          <SourceCard name="Sổ thu, hóa đơn từ Telegram" status={status}>
+            {body}
+          </SourceCard>
+        ))}
         <SourceCard name="Chấm công" status={loading || err ? null : last ? <Tag>✓ Đang nhận</Tag> : <Tag color="warning">Chưa nhận gì</Tag>}>
           {last ? (
             <>
@@ -63,14 +69,8 @@ export function SourcesPage() {
           )}{' '}
           <a onClick={() => go('upload')}>Nhập chấm công ›</a>
         </SourceCard>
-        <PhotosCard
-          card={(status, body) => (
-            <SourceCard name="Sổ thu, hóa đơn" status={status}>
-              {body}
-            </SourceCard>
-          )}
-        />
       </Row>
+      {telegram.lists}
 
       <Card size="small" title="Chấm công 14 ngày gần đây">
         {loading ? <GhostRows n={2} /> : <DayStrip days={days} today={today} />}

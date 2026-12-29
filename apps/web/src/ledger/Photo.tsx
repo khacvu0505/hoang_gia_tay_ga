@@ -10,7 +10,7 @@ export function PagePhoto({ photoId }: { photoId: number }) {
   const [turn, setTurn] = useState(0);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
-  if (failed) return <Typography.Text type="secondary">Không mở được ảnh. Ảnh có thể đã bị xoá trên Drive, hoặc phần mềm chưa nối được Drive.</Typography.Text>;
+  if (failed) return <Typography.Text type="secondary">Không mở được ảnh. Hãy tải lại trang. Ảnh cũ trên Google Drive có thể đã bị xoá.</Typography.Text>;
   const side = turn % 180 !== 0;
   const ratio = size ? (side ? size.h / size.w : size.w / size.h) : 4 / 3;
   return (
@@ -54,7 +54,7 @@ export function PhotoLink({ photoId, children }: { photoId: number; children: Re
   );
 }
 
-/** The hóa đơn photo, small; a click opens it large. It comes from Drive, which can be slow or away for a moment. */
+/** The hóa đơn photo, small; a click opens it large. An old one comes from Drive, which can be slow or away for a moment. */
 export function BillPhoto({ photoId }: { photoId: number }) {
   const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
   const [again, setAgain] = useState(0); // in the address, so that the browser really asks once more

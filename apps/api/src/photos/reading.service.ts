@@ -1,4 +1,4 @@
-// Reads the photos found on Drive or uploaded by hand, within a monthly limit, then hands them to the ledger. Runs after every scan.
+// Reads the photos from Telegram or uploaded by hand (old ones are still on Drive), within a monthly limit, then hands them to the ledger.
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { LogService } from '../log/log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -81,7 +81,7 @@ export class ReadingService {
   private begin(scope: Scope, sortOnly: boolean): Promise<void> {
     this.running = this.runAll(scope, sortOnly)
       .catch((e: unknown) => {
-        this.problem = e instanceof ReaderStop ? e.message : 'Đọc ảnh bị lỗi, sẽ thử lại ở lần quét sau.';
+        this.problem = e instanceof ReaderStop ? e.message : 'Đọc ảnh bị lỗi, sẽ thử lại ở lần đọc sau.';
         this.log.error((e as Error).message);
         this.logs?.problem('job', e, { route: 'Đọc ảnh' });
       })
@@ -104,6 +104,7 @@ export class ReadingService {
       problem: this.problem,
       photos: photos.length,
       read: photos.filter((p) => p.kind && p.missing === 0).length,
+      waiting: photos.filter((p) => p.missing > 0 && !p.gaveUp).length,
       failed: photos.filter((p) => p.missing > 0 && p.gaveUp).length,
       /** Looked at, but not surely one of the two papers: a person says which. */
       unsure: photos.filter((p) => !p.kind && p.missing === 0).map((p) => ({ id: p.id, branch: p.branch.code, filename: p.filename, uploadedAt: p.uploadedAt })),

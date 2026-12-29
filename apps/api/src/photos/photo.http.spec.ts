@@ -2,7 +2,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { PhotosService } from './photos.service.js';
 import { ReadingService } from './reading.service.js';
 import { ReviewController } from './review.controller.js';
 import { ReviewService } from './review.service.js';
@@ -11,7 +10,7 @@ it('GET /ledger/photos/:id', async () => {
   const image = vi.fn().mockRejectedValueOnce(new ConflictException('Không kết nối được với Google Drive.')).mockResolvedValue({ data: Buffer.from('x'), type: 'image/png' });
   const mod = await Test.createTestingModule({
     controllers: [ReviewController],
-    providers: [{ provide: ReviewService, useValue: { image } }, { provide: ReadingService, useValue: {} }, { provide: PhotosService, useValue: {} }],
+    providers: [{ provide: ReviewService, useValue: { image } }, { provide: ReadingService, useValue: {} }],
   }).compile();
   const app = mod.createNestApplication();
   await app.init();

@@ -207,11 +207,15 @@ model TelegramPhoto {
 
 // A Telegram group the bot is in. Without a branch nothing is taken from it: anybody can add a bot to a group.
 model TelegramGroup {
-  id       Int      @id @default(autoincrement())
-  chatId   String   @unique @map("chat_id")
+  id       Int       @id @default(autoincrement())
+  chatId   String    @unique @map("chat_id")
   title    String
-  branchId Int?     @unique @map("branch_id")
-  foundAt  DateTime @default(now()) @map("found_at") @db.Timestamptz
+  branchId Int?      @unique @map("branch_id")
+  foundAt  DateTime  @default(now()) @map("found_at") @db.Timestamptz
+  // How our bot stands in the group: ok (admin), member (no admin rights, may not see photos), out (removed).
+  bot      String    @default("ok")
+  // When the group was told that it has no branch yet, so it is said once.
+  toldAt   DateTime? @map("told_at") @db.Timestamptz
 
   branch Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
   photos TelegramPhoto[]

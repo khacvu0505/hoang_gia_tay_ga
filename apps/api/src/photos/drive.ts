@@ -1,12 +1,10 @@
-// Google Drive, view only, through a service account the shop shares its folders with. The key and the token are never logged or shown.
+// Google Drive, view only: the Google Sheets of Nhập chấm công, and old photos that are still there. New photos come by Telegram. The key and the token are never logged or shown.
 import { createSign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
 
-const FOLDER = 'application/vnd.google-apps.folder';
 const SHEET = 'application/vnd.google-apps.spreadsheet';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export type DriveFile = { id: string; name: string; mimeType: string; createdTime: string; sha256Checksum?: string };
 
 /** A reason in plain words, safe to show on screen. */
 export class DriveError extends Error {}
@@ -21,22 +19,10 @@ export class Drive {
     return Boolean(process.env.GOOGLE_DRIVE_KEY?.trim() || process.env.GOOGLE_DRIVE_KEY_FILE?.trim());
   }
 
-  /** The address to share a folder with. null = no usable key. */
+  /** The address to share a sheet with. null = no usable key. */
   async account(): Promise<string | null> {
     if (!this.configured) return null;
     return (await this.key()).client_email;
-  }
-
-  /** The folders inside. Asks for the folder itself first: listing one that is not shared gives an empty list, not an error. */
-  async folders(parentId: string): Promise<DriveFile[]> {
-    if (!/^[\w-]+$/.test(parentId)) throw new DriveError('Mã thư mục Drive không đúng.');
-    await this.get(`https://www.googleapis.com/drive/v3/files/${parentId}?fields=id&supportsAllDrives=true`);
-    return this.list(parentId, `mimeType = '${FOLDER}'`);
-  }
-
-  /** Everything put in the folder since then, whatever its type. */
-  filesSince(folderId: string, since: Date): Promise<DriveFile[]> {
-    return this.list(folderId, `mimeType != '${FOLDER}' and createdTime >= '${since.toISOString()}'`);
   }
 
   /** The picture itself; null = it is no longer there. */
@@ -85,35 +71,6 @@ export class Drive {
   private failed(status: number): DriveError {
     if (status === 401) this.token = null;
     return new DriveError(`Google Drive báo lỗi ${status}.`);
-  }
-
-  private async list(parentId: string, filter: string): Promise<DriveFile[]> {
-    // The id goes into the query text, so nothing but id characters may pass.
-    if (!/^[\w-]+$/.test(parentId)) throw new DriveError('Mã thư mục Drive không đúng.');
-    const out: DriveFile[] = [];
-    let pageToken: string | undefined;
-    do {
-      const query = new URLSearchParams({
-        q: `'${parentId}' in parents and trashed = false and ${filter}`,
-        fields: 'nextPageToken,files(id,name,mimeType,createdTime,sha256Checksum)',
-        pageSize: '1000',
-        supportsAllDrives: 'true',
-        includeItemsFromAllDrives: 'true',
-        ...(pageToken && { pageToken }),
-      });
-      const page = await this.get(`https://www.googleapis.com/drive/v3/files?${query}`);
-      out.push(...((page.files as DriveFile[] | undefined) ?? []));
-      pageToken = page.nextPageToken as string | undefined;
-    } while (pageToken);
-    return out;
-  }
-
-  private async get(url: string): Promise<Record<string, unknown>> {
-    const authorization = `Bearer ${await this.login()}`;
-    const res = await this.ask(url, { headers: { authorization } });
-    if (res.ok) return (await res.json()) as Record<string, unknown>;
-    if (res.status === 404) throw new DriveError('Link chưa được chia sẻ. Hãy chia sẻ thư mục cho email của phần mềm, quyền Người xem.');
-    throw this.failed(res.status);
   }
 
   private async login(now = Date.now()): Promise<string> {

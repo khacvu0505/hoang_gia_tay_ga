@@ -4,8 +4,8 @@ import type { ReadingService } from '../photos/reading.service.js';
 import type { PhotoUploadService } from '../photos/upload.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { TelegramListener } from './telegram.listener.js';
-import { answerText, LOST, TelegramService } from './telegram.service.js';
-import { readUpdate, TelegramBot } from './telegram.js';
+import { answerText, LOST, NO_BRANCH, TelegramService } from './telegram.service.js';
+import { readUpdate, TelegramBot, TelegramError } from './telegram.js';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const TOKEN = '123:SECRET';
@@ -15,7 +15,7 @@ let n = 0;
 const photo = (messageId: number, o: Row = {}) => ({ update_id: ++n, message: { message_id: messageId, date: NOW / 1000 - 60, chat: chat(), photo: [{ file_id: 'small' }, { file_id: `f${messageId}` }], ...o } });
 
 /** `telegram`: what a file id answers instead of a picture. */
-function setup(o: { branchId?: number | null; telegram?: Record<string, (() => Response) | undefined>; add?: (name: string) => unknown } = {}) {
+function setup(o: { branchId?: number | null; telegram?: Record<string, (() => Response) | undefined>; add?: (name: string) => unknown; member?: (chatId: string) => Response } = {}) {
   const groups: Row[] = o.branchId === undefined ? [{ id: 1, chatId: '-100', title: 'CN1', branchId: 7 }] : [{ id: 1, chatId: '-100', title: 'CN1', branchId: o.branchId }];
   const photos: Row[] = [];
   const sent: [string, string][] = [];
@@ -28,10 +28,11 @@ function setup(o: { branchId?: number | null; telegram?: Record<string, (() => R
       upsert: async ({ where, create, update }: Row) => {
         const g = groups.find((x) => x.chatId === where.chatId);
         if (g) return Object.assign(g, update);
-        groups.push({ id: groups.length + 1, branchId: null, ...create });
+        groups.push({ id: groups.length + 1, branchId: null, bot: 'ok', ...create });
         return groups.at(-1);
       },
-      findMany: async ({ where }: Row) => groups.filter((g) => where.chatId.in.includes(g.chatId)),
+      findMany: async ({ where }: Row) => groups.filter((g) => !where || where.chatId.in.includes(g.chatId)),
+      updateMany: async ({ where, data }: Row) => ({ count: groups.filter((g) => g.id === where.id && !g.toldAt).map((g) => Object.assign(g, data)).length }),
       deleteMany: async ({ where }: Row) => groups.splice(0, groups.length, ...groups.filter((g) => g.chatId !== where.chatId || g.branchId !== null)),
       update: async ({ where, data }: Row) => Object.assign(groups.find((g) => g.id === where.id)!, data),
     },
@@ -55,6 +56,8 @@ function setup(o: { branchId?: number | null; telegram?: Record<string, (() => R
     const body = JSON.parse(init!.body!) as Row;
     const method = url.split('/').at(-1)!;
     asked.push(method);
+    if (method === 'getMe') return json({ ok: true, result: { id: 123, username: 'thu_bot' } });
+    if (method === 'getChatMember') return o.member?.(body.chat_id) ?? json({ ok: true, result: { status: 'administrator' } });
     if (method === 'getUpdates') return json({ ok: true, result: news.shift() ?? [] });
     if (method === 'sendMessage') return (sent.push([body.chat_id, body.text]), json({ ok: true, result: {} }));
     return o.telegram?.[body.file_id]?.() ?? json({ ok: true, result: { file_path: `photos/${body.file_id}` } });
@@ -115,6 +118,24 @@ describe('receiving', () => {
     expect(await t.service.accept(photo(1))).toBe(false);
     await t.service.accept(photo(1, { chat: chat(-200, 'Người lạ') }));
     expect([t.photos, t.groups.map((g) => [g.title, g.branchId])]).toEqual([[], [['CN1', null], ['Người lạ', null]]]);
+  });
+  it('a group without a branch is told once, not for each photo, and words alone are no reason', async () => {
+    const t = setup({ branchId: null });
+    await t.service.accept(photo(1, { photo: undefined, text: 'chào' }));
+    expect(t.groups[0].toldAt).toBeUndefined();
+    for (const i of [2, 3, 4]) await t.service.accept(photo(i));
+    await vi.waitFor(() => expect(t.sent).toEqual([['-100', NO_BRANCH]]));
+  });
+  it('the bot is removed, comes back, loses its rights: noted', async () => {
+    const t = setup();
+    const seen = [];
+    for (const m of [{ status: 'kicked' }, { status: 'administrator' }, { status: 'member' }, { status: 'restricted', is_member: false }, {}]) {
+      expect(await t.service.accept({ update_id: ++n, my_chat_member: { chat: chat(), new_chat_member: m } })).toBe(false);
+      seen.push(t.groups[0].bot);
+    }
+    expect(seen).toEqual(['out', 'ok', 'member', 'out', 'out']);
+    await t.service.accept(photo(1));
+    expect(t.groups[0]).toMatchObject({ bot: 'out', branchId: 7 }); // a photo says nothing about the rights
   });
   it('a group that gets a new id keeps its branch, and message 1 of the new one is another photo', async () => {
     const t = setup();
@@ -187,7 +208,42 @@ describe('when something goes wrong', () => {
   });
 });
 
+describe('how the bot stands, asked now and then', () => {
+  const no = (code: number) => new Response(JSON.stringify({ ok: false, error_code: code }), { status: code });
+  it('a change missed while the app was off is found; an unclear answer changes nothing', async () => {
+    const t = setup({ member: (id) => (id === '-1' ? no(403) : id === '-2' ? no(400) : new Response(JSON.stringify({ ok: true, result: { status: 'member' } }))) });
+    t.groups.splice(0, 1, ...['-1', '-2', '-3'].map((chatId, i) => ({ id: i + 1, chatId, title: chatId, branchId: i, bot: 'ok' })));
+    await t.service.check();
+    expect(t.groups.map((g) => g.bot)).toEqual(['out', 'ok', 'member']);
+    expect(t.bot.username).toBe('thu_bot');
+  });
+  it('Telegram is away: nobody is called removed, and the others are not tried', async () => {
+    const t = setup({ member: () => { throw new Error('away'); } });
+    t.groups.push({ id: 2, chatId: '-2', title: 'x', branchId: 8, bot: 'ok' });
+    await t.service.check();
+    expect([t.groups.map((g) => g.bot), t.asked.filter((m) => m === 'getChatMember').length]).toEqual([[undefined, 'ok'], 1]);
+  });
+});
+
 describe('listening', () => {
+  it('a short break is not told, a long one is, until it works again', async () => {
+    let now = NOW;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const seen: (string | null)[] = [];
+    let round = 0;
+    const updates = vi.fn(async () => {
+      seen.push(listener.trouble());
+      if (++round === 5) listener.onApplicationShutdown();
+      if (round < 4) throw new TelegramError('Không kết nối được với Telegram.');
+      return [];
+    });
+    const listener = new TelegramListener({ configured: true, updates } as unknown as TelegramBot, {} as TelegramService);
+    vi.spyOn((listener as unknown as { log: { error: () => void } }).log, 'error').mockImplementation(() => {});
+    listener.pause = async () => void (now += 6 * 60_000);
+    await listener.listen();
+    expect(seen).toEqual([null, null, 'Không kết nối được với Telegram.', 'Không kết nối được với Telegram.', null]);
+    vi.restoreAllMocks();
+  });
   it('news is settled only after it was written down', async () => {
     const t = setup();
     const offsets: number[] = [];

@@ -59,7 +59,7 @@ const rule: Look<Row> = async (db, { body }) => {
   const r = await db.rule.findFirst({ where: { branchId, validTo: null }, orderBy: { validFrom: 'desc' } });
   return r && { 'trễ sau': r.lateAfter, 'cho trễ (phút)': String(r.graceMin), 'về sớm trước': r.earlyBefore, 'áp dụng từ': day(r.validFrom) };
 };
-const folder: Look<Row> = async (db, { p }) => ({ 'thư mục': (await db.photoFolder.findUnique({ where: { branchId: Number(p.branchId) } }))?.driveId ?? null });
+const telegramGroup: Look<Row> = async (db, { id }) => ({ 'Chi nhánh': (await db.telegramGroup.findUnique({ where: { id }, select: { branch: { select: { code: true } } } }))?.branch?.code ?? null });
 const report: Look<Row> = async (db) => {
   const s = await db.reportSetting.findUnique({ where: { id: 1 } });
   return { 'tự gửi': s?.enabled ? 'bật' : 'tắt', 'giờ gửi': s?.times.join(', ') || null };
@@ -131,10 +131,8 @@ export const ACTIONS: Record<string, Action> = {
   'POST /sources/keys': { say: (c) => `tạo khóa cho máy chấm công "${str(c.body.name)}"` },
   'DELETE /sources/keys/:id': { about: async (db, { id }) => (await db.apiKey.findUnique({ where: { id }, select: { name: true } }))?.name ?? null, say: (c) => `thu hồi khóa máy chấm công "${c.about ?? ''}"` },
 
-  'PUT /photos/folders/:branchId': { row: folder, about: (db, c) => shop(db, Number(c.p.branchId)), say: (c) => `đổi thư mục ảnh của ${c.about ?? ''}` },
-  'POST /photos/folders/:branchId/scan': { about: (db, c) => shop(db, Number(c.p.branchId)), say: (c) => `bấm quét ảnh của ${c.about ?? ''}, thêm ${str(c.result.added) || 0} ảnh` },
+  'PUT /telegram/groups/:id': { row: telegramGroup, about: async (db, { id }) => (await db.telegramGroup.findUnique({ where: { id }, select: { title: true } }))?.title ?? null, say: (c) => `${c.body.branchId === null ? 'bỏ nối' : 'nối'} nhóm Telegram "${c.about ?? ''}"` },
   'PUT /photos/:id/kind': { say: (c) => `xếp loại 1 ảnh: ${c.body.kind === 'so_thu' ? 'sổ thu' : c.body.kind === 'hoa_don' ? 'hóa đơn' : 'bỏ qua'}` },
-  'POST /photos/scan': { say: (c) => `bấm quét ảnh, thêm ${str(c.result.added) || 0} ảnh` },
   'POST /ledger/uploads': { say: (c) => (c.result.added === false ? 'tải lên 1 ảnh đã có' : 'tải lên 1 ảnh sổ thu, hóa đơn') },
   'POST /ledger/photos/:id/type': { say: 'bắt đầu gõ tay 1 trang sổ thu' },
   'POST /ledger/pages/:id/lines': { about: onPage, say: (c) => `gõ thêm 1 dòng sổ thu ${c.about ?? ''}` },
@@ -178,7 +176,7 @@ export const ACTIONS: Record<string, Action> = {
 export const NOT_LOGGED = ['POST /auth/login', 'POST /auth/logout', 'POST /auth/demo', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /payroll/preview', 'POST /rules/preview', 'POST /assistant/ask', 'POST /assistant/listen', 'POST /ingest/attendance', 'POST /zalo/webhook', 'POST /ledger/uploads/read', 'POST /log/browser'];
 
 /** They wait for Google, OpenAI or Zalo, or take a big file: long is normal. */
-export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /assistant/listen', 'POST /photos/scan', 'POST /photos/folders/:branchId/scan', 'GET /photos/folders', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /payroll/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
+export const MAY_BE_SLOW = ['POST /assistant/ask', 'POST /assistant/listen', 'GET /ledger/photos/:id', 'POST /ledger/uploads', 'POST /uploads', 'POST /uploads/preview', 'POST /uploads/from-link', 'POST /uploads/month', 'POST /payroll/preview', 'POST /ingest/attendance', 'POST /reports/test', 'GET /reports/settings', 'POST /reports/receivers/code', 'POST /zalo/webhook', 'POST /summary/rebuild'];
 
 export function changesOf(was: Row | null, now: Row | null): Change[] {
   return Object.keys({ ...was, ...now })

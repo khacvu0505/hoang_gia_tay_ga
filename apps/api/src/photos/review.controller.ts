@@ -2,7 +2,6 @@ import { Body, Controller, Get, Header, HttpCode, Param, ParseIntPipe, Post, Put
 import type { ServerResponse } from 'node:http';
 import { AlsoAccountant, CurrentUser } from '../auth/auth.guard.js';
 import type { Me } from '../auth/auth.service.js';
-import { PhotosService } from './photos.service.js';
 import { ReadingService } from './reading.service.js';
 import { parseBill, parseDate, parseIds, parseLine, parseRowNo, ReviewService } from './review.service.js';
 
@@ -13,14 +12,7 @@ export class ReviewController {
   constructor(
     private readonly review: ReviewService,
     private readonly reading: ReadingService,
-    private readonly photos: PhotosService,
   ) {}
-
-  /** Does the automatic way work? null = nothing wrong that we know of. */
-  @Get('health')
-  async health() {
-    return { drive: await this.photos.health(), reading: this.reading.state().problem };
-  }
 
   /** `any`: show the page in the menu. Also before the first photo when reading is on, because photos can be uploaded there. */
   @Get('count')
@@ -39,7 +31,7 @@ export class ReviewController {
     return this.review.page(id);
   }
 
-  /** The photo, through us: nobody needs to be let into the Drive folder. The browser keeps it for 10 minutes, but never an error: Drive is often away for a moment only. */
+  /** The photo, through us: the browser keeps it for 10 minutes, but never an error. */
   @Get('photos/:id')
   @Header('X-Content-Type-Options', 'nosniff')
   async photo(@Param('id', ParseIntPipe) id: number, @Res({ passthrough: true }) res: ServerResponse) {

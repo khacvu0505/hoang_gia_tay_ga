@@ -179,7 +179,7 @@ export function CatalogPage() {
   const branchTab = (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        {mayOpen(role, 'sources') && <a onClick={() => go('sources', 'folders=1')}>Thư mục ảnh Google Drive của từng chi nhánh ›</a>}
+        {mayOpen(role, 'sources') && <a onClick={() => go('sources')}>Nhóm Telegram của từng chi nhánh ›</a>}
         <Button type="primary" icon={<PlusOutlined />} style={{ marginInlineStart: 'auto' }} onClick={() => setBranchTarget({ branch: null })}>
           Thêm chi nhánh
         </Button>

@@ -81,19 +81,22 @@ ZALO_BOT_NAME=tên bot trong Zalo
 
 Không có phần này thì app vẫn chạy, chỉ là Sổ thu, hóa đơn báo "Chưa kết nối".
 
-1. Chép file khóa Google `drive-key.json` từ máy cũ (USB, AirDrop hoặc trình quản lý mật khẩu) vào thư mục `.dev-tools/` (tự tạo nếu chưa có).
+1. Tạo bot Telegram ở **@BotFather** (`/newbot`), lấy mã bot. **Mỗi máy một bot riêng**: hai máy dùng chung bot sẽ giành ảnh của nhau.
 2. Thêm vào `apps/api/.env` rồi tắt và bật lại API:
 
 ```
-GOOGLE_DRIVE_KEY_FILE=../../.dev-tools/drive-key.json
+TELEGRAM_BOT_TOKEN=...
 OPENAI_API_KEY=...
 ```
 
-3. Vào **Kết nối phần mềm → Thư mục ảnh**, dán link thư mục Drive của chi nhánh (sổ thu và hóa đơn để chung trong đó), bấm **Quét tất cả chi nhánh** (kết quả từng lần nằm ở **Lịch sử quét ảnh** cùng chỗ đó). Đọc xong thì xem ở **Duyệt sổ thu**. Drive đang lỗi mà cần gấp: **Duyệt sổ thu → Tải ảnh lên**. Phần đọc ảnh đang lỗi: bấm **Gõ tay sổ thu** dưới ảnh đó.
+3. Tạo nhóm Telegram cho chi nhánh, thêm bot vào, đặt làm **quản trị viên**. Vào **Kết nối phần mềm → Cần xử lý → Chọn chi nhánh**. Chọn theo **địa chỉ** in trên hóa đơn. Ảnh gửi trước khi nối cần gửi lại.
+4. Muốn đọc liền: bấm **Đọc ngay** ở trang đó, rồi xem ở **Duyệt sổ thu**. Telegram đang lỗi mà cần gấp: **Duyệt sổ thu → Tải ảnh lên**. Phần đọc ảnh đang lỗi: bấm **Gõ tay sổ thu** dưới ảnh đó.
 
-- Hai khóa này là **bí mật**: không dán vào chat, không đưa lên git.
+Khóa Google (`GOOGLE_DRIVE_KEY_FILE=../../.dev-tools/drive-key.json`) chỉ còn cần cho ô dán link Google Sheets ở Nhập chấm công, và để mở ảnh cũ còn nằm trên Drive.
+
+- Các khóa này là **bí mật**: không dán vào chat, không đưa lên git.
 - Có `OPENAI_API_KEY` thì ảnh (có số điện thoại, biển số khách) được gửi sang OpenAI. Mỗi máy có dữ liệu riêng nên máy nào cũng đọc lại và **tốn tiền lại**; mức trần 10 USD một tháng cũng tính riêng từng máy.
-- API đang chạy thì tự quét và đọc lúc 22:00, đọc bù ảnh gửi trễ lúc 7:00.
+- API đang chạy thì tự đọc lúc 22:00, đọc bù ảnh gửi trễ lúc 7:00.
 - Nhận ảnh từ nhóm Telegram: thêm `TELEGRAM_BOT_TOKEN=...` vào `apps/api/.env`, cho bot làm quản trị viên của nhóm. **Mỗi máy một bot riêng**, dùng chung thì máy này lấy mất ảnh của máy kia.
 
 ## Trợ lý AI (không bắt buộc)
