@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { api } from '../api';
-import { money } from './sales';
+import { vndExact } from './sales';
 
 export type PeriodKey = 'days3' | 'days7' | 'month' | 'quarter' | 'year';
 /** `total` = every day; `now` and `before` = only the days this branch has a sổ thu for in both periods. */
@@ -57,11 +57,11 @@ export function compareLines(periods: Period[], keep?: Set<string>): CompareLine
 /** "86%": how much of the days could be compared. The days of all branches are added up, so "300/330 ngày" fits no calendar. Never 100% while a day is missing. */
 export const comparedShare = (l: Pick<CompareLine, 'days' | 'matched'>) => `${Math.floor((l.matched / l.days) * 100)}%`;
 
-/** The difference in words: "tháng này ít hơn 100,4 tr". */
+/** The difference in words: "tháng này ít hơn 100.440.000 đ". */
 export function gapWords(now: number, before: number, words = { these: 'tháng này', both: 'hai tháng' }): string {
   const gap = now - before;
-  if (Math.abs(gap) < 50_000) return `${words.both} bằng nhau`; // less than 0,1 tr
-  return `${words.these} ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} ${money(Math.abs(gap))}`;
+  if (gap === 0) return `${words.both} bằng nhau`;
+  return `${words.these} ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} ${vndExact(Math.abs(gap))}`;
 }
 
 /** Asked again for another day; the old numbers stay until the new ones are there. */

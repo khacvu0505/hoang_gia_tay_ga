@@ -3,7 +3,7 @@ import { Change } from '../../look/Look';
 import { dayLines, spanName, visitsOf } from '../branch';
 import { compareLines, gapWords } from '../compare';
 import { Money } from '../Money';
-import { money, vndExact } from '../sales';
+import { vndExact } from '../sales';
 import { dm } from '../view';
 import type { Shown } from './types';
 
@@ -35,7 +35,7 @@ export function RangeTop({ data }: { data: Shown }) {
             {there.length === 0 && 'Chưa có doanh thu được duyệt. '}
             {there.length > 0 && !one && (
               <>
-                {there.length} ngày có doanh thu, trung bình mỗi ngày <b>{money(revenue / there.length)}</b>.{' '}
+                {there.length} ngày có doanh thu, trung bình mỗi ngày <b>{vndExact(revenue / there.length)}</b>.{' '}
               </>
             )}
             {there.length > 0 && visits !== null && (
@@ -67,7 +67,7 @@ function Against({ line, name, words = { these: 'tháng này', both: 'hai tháng
         so với {name}
       </p>
       <p>
-        {line.datesBefore} thu <b title={vndExact(line.before)}>{money(line.before)}</b>, {gapWords(line.now, line.before, words)}
+        {line.datesBefore} thu <b title={vndExact(line.before)}>{vndExact(line.before)}</b>, {gapWords(line.now, line.before, words)}
       </p>
       {line.matched < line.days && (
         <p>

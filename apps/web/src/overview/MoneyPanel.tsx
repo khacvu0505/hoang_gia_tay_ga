@@ -21,7 +21,7 @@ export function MoneyPanel({ view, pace, compare, codes, date, children }: Props
         <div>
           <p className="hg-lb">Doanh thu tháng {dayjs(date).month() + 1}</p>
           <div className="hg-n hg-big" title={vndExact(view.revenue)}>
-            <Money v={view.revenue * k} unitOf={view.revenue} />
+            <Money v={view.revenue * k} />
           </div>
         </div>
         <div className="ov-day">

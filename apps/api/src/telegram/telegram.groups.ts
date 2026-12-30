@@ -44,7 +44,7 @@ export class TelegramGroups {
       fresh: groups.filter((g) => g.branchId === null && g.bot !== 'out').map(card),
       branches: branches.map((b) => {
         const g = groups.find((x) => x.branchId === b.id);
-        return { ...b, group: g ? card(g) : null, today: today.find((t) => t.groupId === g?.id)?._count ?? 0, lastAt: last.find((t) => t.groupId === g?.id)?._max.sentAt ?? null };
+        return { ...b, group: g ? card(g) : null, today: today.find((t) => t.groupId === g?.id)?._count ?? 0, waiting: reading.on ? (reading.waitingBy[b.id] ?? 0) : 0, lastAt: last.find((t) => t.groupId === g?.id)?._max.sentAt ?? null };
       }),
     };
   }

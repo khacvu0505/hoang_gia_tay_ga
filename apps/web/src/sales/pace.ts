@@ -1,6 +1,6 @@
 // Where the month should be by now: ahead or behind in money, and which days are not in yet. Shared by Tổng quan and Kinh doanh, so both say the same.
 import dayjs from 'dayjs';
-import { money, paceOn, paceStatus } from './sales';
+import { vndExact, paceOn, paceStatus } from './sales';
 import { dm, type MonthView } from './view';
 
 /** Today in Vietnam, whatever the computer is set to. */
@@ -10,7 +10,7 @@ export type Pace = {
   /** 0..1, where the month should be at the end of this day. */
   need: number;
   kind: 'reached' | 'over' | 'even' | 'under';
-  /** The number, then the rest of the sentence: "Vượt 124 tr" + " so với mức cần đến 22/12". */
+  /** The number, then the rest of the sentence: "Vượt 124.000.000 đ" + " so với mức cần đến 22/12". */
   strong: string;
   rest: string;
 };
@@ -21,9 +21,9 @@ export function againstPace(v: Pick<MonthView, 'revenue' | 'target' | 'lack' | '
   const need = paceOn(date);
   if (v.lack === 0) return { need, kind: 'reached', strong: 'Đã đạt KPI tháng', rest: '' };
   const apart = v.revenue - v.target * need;
-  if (paceStatus(v.revenue / v.target, need) !== 'ahead') return { need, kind: 'under', strong: `Thiếu ${money(-apart)}`, rest: v.left ? ` so với mức cần đến ${dm(date)}` : ' so với KPI tháng' };
-  if (apart < 50_000) return { need, kind: 'even', strong: 'Vừa đủ', rest: ` mức cần đến ${dm(date)}` }; // would read "Vượt 0 tr", or be a little under
-  return { need, kind: 'over', strong: `Vượt ${money(apart)}`, rest: ` so với mức cần đến ${dm(date)}` };
+  if (paceStatus(v.revenue / v.target, need) !== 'ahead') return { need, kind: 'under', strong: `Thiếu ${vndExact(-apart)}`, rest: v.left ? ` so với mức cần đến ${dm(date)}` : ' so với KPI tháng' };
+  if (apart < 1) return { need, kind: 'even', strong: 'Vừa đủ', rest: ` mức cần đến ${dm(date)}` }; // "kịp" by its one decimal, but not a đồng over
+  return { need, kind: 'over', strong: `Vượt ${vndExact(apart)}`, rest: ` so với mức cần đến ${dm(date)}` };
 }
 
 /** The days after the newest one, up to yesterday, that are not in. Today is not over yet; a day the whole company is closed is not missing. */

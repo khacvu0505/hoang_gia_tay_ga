@@ -6,7 +6,7 @@ import { PageFrame } from '../look/Waiting';
 import { phoneRows } from '../look/phoneRows';
 import dayjs, { type Dayjs } from 'dayjs';
 import { monthTargets, setTarget, useKpiStore } from '../sales/kpiTargets';
-import { branchMonth, GROUPS, money, moneyColumn, pct1, SALES_FIRST_MONTH, type BranchMonth, vndExact } from '../sales/sales';
+import { branchMonth, GROUPS, vndExact, pct1, SALES_FIRST_MONTH, type BranchMonth } from '../sales/sales';
 import { TargetInput } from '../sales/TargetInput';
 import { useSales } from '../sales/useSales';
 
@@ -37,7 +37,7 @@ export function KpiTargetsPage() {
   const total = rows.reduce((a, r) => a + r.target, 0);
   const save = (code: string, vnd: number) => {
     setTarget(month, code, vnd);
-    message.success(`Đã lưu ${code}: ${money(vnd)}`);
+    message.success(`Đã lưu ${code}: ${vndExact(vnd)}`);
   };
 
   return (
@@ -68,7 +68,7 @@ export function KpiTargetsPage() {
         onRow={(r) => (r.code === focus ? { style: { background: token.colorPrimaryBg } } : {})}
         title={() => (
           <span title={vndExact(total)}>
-            Tổng cả tháng: <b>{money(total)}</b>
+            Tổng cả tháng: <b>{vndExact(total)}</b>
           </span>
         )}
         {...phoneRows<BranchMonth>([
@@ -83,7 +83,7 @@ export function KpiTargetsPage() {
           },
           ...(hasSales
             ? [
-                { phone: ['left', 'Đã bán'] as ['left', string], title: 'Đã bán', dataIndex: 'revenueMonth', align: 'right' as const, render: moneyColumn },
+                { phone: ['left', 'Đã bán'] as ['left', string], title: 'Đã bán', dataIndex: 'revenueMonth', align: 'right' as const, render: vndExact },
                 {
                   phone: 'right' as const,
                   title: 'Đạt',

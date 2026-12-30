@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { go } from '../App';
 import type { AttendanceDay } from '../dashboard/attendanceDay';
 import { loadPages, type PageRow } from '../ledger/ledger';
-import { money } from '../sales/sales';
+import { vndExact } from '../sales/sales';
 import { dm, type MonthView } from '../sales/view';
 import { addressOf } from '../text';
 import { ONLY_LOOK } from './ItemsWindow';
@@ -87,7 +87,7 @@ function Waiting({ total }: { total: number }) {
     <>
       {days.slice(0, NAMES).map(([day, x]) => (
         <span key={day} className="ov-line">
-          {day ? `Ngày ${dayjs(day).format('DD/MM/YYYY')}` : 'Chưa rõ ngày'}: {x.lines} dòng, {money(x.money)}
+          {day ? `Ngày ${dayjs(day).format('DD/MM/YYYY')}` : 'Chưa rõ ngày'}: {x.lines} dòng, {vndExact(x.money)}
         </span>
       ))}
       {days.length > NAMES && <span className="ov-line">và {days.length - NAMES} ngày khác</span>}

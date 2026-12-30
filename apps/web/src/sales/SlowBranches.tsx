@@ -1,7 +1,7 @@
 // "Chi nhánh nào đang chậm?": who to call first. Three groups, the slowest on top; those in time are folded. A row opens the branch.
 import { BrandDot, Change, TickBar } from '../look/Look';
 import { compareLines, type Period } from './compare';
-import { FAR_BEHIND, GROUPS, moneyColumn, paceOn, pct1, type BranchMonth } from './sales';
+import { FAR_BEHIND, GROUPS, vndExact, paceOn, pct1, type BranchMonth } from './sales';
 import { dm } from './view';
 import './sales.css';
 
@@ -83,7 +83,7 @@ export function SlowBranches({ shops, date, brands, month, open, onOpen, onBranc
                       <b className="hg-n">{pct1(s.reached)}</b>
                     </span>
                   </td>
-                  <td className="hg-n r rev">{moneyColumn(s.revenueMonth)}</td>
+                  <td className="hg-n r rev">{vndExact(s.revenueMonth)}</td>
                   {compared && (
                     <td className="r past">
                       <Change share={change.get(s.code) ?? null} />
@@ -94,7 +94,7 @@ export function SlowBranches({ shops, date, brands, month, open, onOpen, onBranc
                     {s.remaining > 0 ? (
                       <>
                         <span className="only-phone">còn thiếu </span>
-                        <span className="hg-n">{moneyColumn(s.remaining)}</span>
+                        <span className="hg-n">{vndExact(s.remaining)}</span>
                       </>
                     ) : (
                       'đã đạt'

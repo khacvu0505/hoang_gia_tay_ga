@@ -14,19 +14,19 @@ const said = (revenue: number, target: number, date = '2026-12-22', left = 9) =>
 
 describe('ahead or behind in money', () => {
   it('says the money, and the word agrees with kịp / chậm', () => {
-    expect(said(6206.05 * M, 8570 * M)).toEqual(['over', 'Vượt 124,1 tr so với mức cần đến 22/12', 'Doanh thu đến 22/12 kịp KPI.']);
-    expect(said(5000 * M, 8570 * M)).toEqual(['under', 'Thiếu 1,08 tỷ so với mức cần đến 22/12', 'Doanh thu đến 22/12 đang chậm so với KPI.']);
+    expect(said(6206.05 * M, 8570 * M)).toEqual(['over', 'Vượt 124.114.516\u00a0đ so với mức cần đến 22/12', 'Doanh thu đến 22/12 kịp KPI.']);
+    expect(said(5000 * M, 8570 * M)).toEqual(['under', 'Thiếu 1.081.935.484\u00a0đ so với mức cần đến 22/12', 'Doanh thu đến 22/12 đang chậm so với KPI.']);
   });
   it('a little under that shows as the same percent is "vừa đủ", never "thiếu"', () => {
     expect(said(6081 * M, 8570 * M)?.slice(0, 2)).toEqual(['even', 'Vừa đủ mức cần đến 22/12']);
   });
   it('KPI reached, the last day, and no KPI', () => {
     expect(said(8600 * M, 8570 * M)).toEqual(['reached', 'Đã đạt KPI tháng', 'Tháng 12 đã đạt KPI.']);
-    expect(said(8000 * M, 8570 * M, '2026-12-31', 0)).toEqual(['under', 'Thiếu 570 tr so với KPI tháng', 'Tháng 12 không đạt KPI.']);
+    expect(said(8000 * M, 8570 * M, '2026-12-31', 0)).toEqual(['under', 'Thiếu 570.000.000\u00a0đ so với KPI tháng', 'Tháng 12 không đạt KPI.']);
     expect(said(5 * M, 0)).toBeNull();
     expect(salesLine(null, '2026-12-22', 9)).toBeNull();
   });
-  it('the first day of the month', () => expect(said(300 * M, 3100 * M, '2026-12-01', 30)?.[1]).toBe('Vượt 200 tr so với mức cần đến 01/12'));
+  it('the first day of the month', () => expect(said(300 * M, 3100 * M, '2026-12-01', 30)?.[1]).toBe('Vượt 200.000.000\u00a0đ so với mức cần đến 01/12'));
 });
 
 describe('days that are not in', () => {
@@ -63,7 +63,7 @@ describe('Cần chú ý', () => {
   it('slow branches, the slowest first', () => {
     const l = slowTodo([shop(1, { status: 'behind', reached: 0.6 }), shop(2, { status: 'behind', reached: 0.5, missing: ['2026-12-22'] }), shop(3)], '2026-12-22');
     expect(said(l)).toEqual([['2 chi nhánh chậm KPI nhiều', '2 Phố đạt 50,0%, 1 Phố đạt 60,0%', 'window']]);
-    expect(l[0].items[0]).toMatchObject({ sub: 'chưa có sổ thu 1 ngày', value: '50,0%', valueSub: 'còn thiếu 5 tr' });
+    expect(l[0].items[0]).toMatchObject({ sub: 'chưa có sổ thu 1 ngày', value: '50,0%', valueSub: 'còn thiếu 5.000.000\u00a0đ' });
   });
   it('all in and nobody slow give no line', () => expect([...bookTodo([], '2026-12-26', []), ...clockTodo([], '2026-12-26', [day(1)]), ...slowTodo([shop(1)], '2026-12-26')]).toEqual([]));
 });

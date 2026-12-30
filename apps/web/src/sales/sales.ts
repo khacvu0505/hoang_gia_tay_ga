@@ -144,25 +144,5 @@ export function branchMonth(
 /** Percent with one decimal, Vietnamese comma: 0.6129 → "61,3%". Used where reached and pace sit close together. */
 export const pct1 = (x: number) => `${(x * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
-/**
- * Money for people: below 1 tỷ in millions with one decimal ("245,8 tr"); from 1 tỷ in tỷ with two decimals
- * ("5,23 tỷ"), because "5.229,4 tr" is easy to misread. Vietnamese separators. The threshold uses the rounded
- * value, so 999,96 tr shows as "1,00 tỷ", never "1.000 tr".
- */
-export function money(vnd: number): string {
-  if (Math.abs(vnd) >= 999_950_000) {
-    return `${(vnd / 1_000_000_000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tỷ`;
-  }
-  return `${(vnd / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`;
-}
-
-/** The same amount in two parts, the unit is written smaller. Always with its decimals, so a column of them lines up. */
-export function moneyParts(vnd: number): [amount: string, unit: 'tr' | 'tỷ'] {
-  const big = Math.abs(vnd) >= 999_950_000;
-  const digits = big ? 2 : 1;
-  return [(vnd / (big ? 1e9 : 1e6)).toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }), big ? 'tỷ' : 'tr'];
-}
-export const moneyColumn = (vnd: number) => moneyParts(vnd).join(' ');
-
-/** The exact amount, for hover text: "5.229.350.000 đ". */
-export const vndExact = (vnd: number) => `${Math.round(vnd).toLocaleString('vi-VN')} đ`;
+/** Money is written in full everywhere, never as "5,23 tỷ" (user, 30/12): "5.229.350.000 đ". */
+export const vndExact = (vnd: number) => `${Math.round(vnd).toLocaleString('vi-VN')}\u00a0đ`; // the đ stays with its number

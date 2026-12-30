@@ -29,7 +29,7 @@ export function MonthPanel({ view, compare, codes, date }: { view: MonthView; co
         <div>
           <p className="hg-lb">Doanh thu tháng {dayjs(date).month() + 1}</p>
           <div className="hg-n hg-big" title={vndExact(view.revenue)}>
-            <Money v={revenue * k} unitOf={revenue} />
+            <Money v={revenue * k} />
           </div>
           <PaceLine pace={pace} />
         </div>

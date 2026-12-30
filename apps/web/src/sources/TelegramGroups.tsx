@@ -1,4 +1,4 @@
-// Nhóm Telegram: does every branch send its photos, what is broken and how to put it right. "Đọc ngay" does the same as the clock, at once.
+// Nhóm Telegram: does every branch send its photos, what is broken and how to put it right. "Đọc ngay" does the same as the clock, at once, for all branches or, in "Xem", for one.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, App, Button, Card, Tag } from 'antd';
 import { go } from '../App';
@@ -8,10 +8,11 @@ import { brandOf } from '../sales/sales';
 import { addressOf } from '../text';
 import { ledgerChanged } from '../todo';
 import { BranchWindow, LinkWindow } from './GroupWindows';
-import { fixText, lastText, loadGroups, readingText, stateOf, type Group, type GroupBranch, type Groups, type State } from './telegram';
+import { ReadProgress } from './ReadProgress';
+import { fixText, lastText, loadGroups, readingText, stateOf, type Group, type GroupBranch, type Groups, type Run, type State } from './telegram';
 import './telegram.css';
 
-const BUSY_MS = 4_000;
+const BUSY_MS = 3_000;
 /** A new group, or a bot put right in Telegram, shows up without a reload. */
 const QUIET_MS = 30_000;
 
@@ -23,6 +24,7 @@ export function useTelegramGroups(): { card: (draw: (status: ReactNode, body: Re
   const [data, setData] = useState<Groups | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [run, setRun] = useState<Run | null>(null);
   const [link, setLink] = useState<Group | null>(null);
   const [open, setOpen] = useState<number | null>(null);
 
@@ -48,12 +50,21 @@ export function useTelegramGroups(): { card: (draw: (status: ReactNode, body: Re
     ledgerChanged();
   }, [waiting, running]);
 
-  async function read() {
+  // Over: what came of it is kept as it is now.
+  useEffect(() => {
+    if (!run || run.end || asking || running || !data?.reading.on) return;
+    const left = run.branchId === null ? data.reading.waiting : (data.branches.find((b) => b.id === run.branchId)?.waiting ?? 0);
+    setRun({ ...run, end: { left, failed: data.reading.failed } });
+  }, [run, asking, running, data]);
+
+  async function read(branchId?: number) {
+    if (!data?.reading.on) return;
     setAsking(true);
+    setRun({ branchId: branchId ?? null, total: branchId ? (data.branches.find((b) => b.id === branchId)?.waiting ?? 0) : data.reading.waiting, failed: data.reading.failed });
     try {
-      await readAgain();
-      message.success('Đang đọc ảnh. Đọc xong thì xem ở Duyệt sổ thu.');
+      await readAgain(branchId);
     } catch (e) {
+      setRun(null);
       message.error((e as Error).message);
     }
     await load();
@@ -85,6 +96,7 @@ export function useTelegramGroups(): { card: (draw: (status: ReactNode, body: Re
               <a onClick={() => go('ledger')}>Chọn loại cho {reading.unsure.length} ảnh chưa rõ ›</a>
             </div>
           )}
+          {reading.on && run?.branchId === null && <ReadProgress run={run} left={waiting} busy={asking || running} reading={reading} />}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', marginTop: 10 }}>
             {reading.on && (
               <Button type="primary" loading={asking || running} disabled={!waiting} onClick={() => void read()}>
@@ -149,7 +161,7 @@ export function useTelegramGroups(): { card: (draw: (status: ReactNode, body: Re
           </table>
         </Card>
         {link && <LinkWindow group={link} branches={branches.filter((b) => !b.group)} onClose={() => setLink(null)} onSaved={load} />}
-        {chosen && <BranchWindow b={chosen} botName={data.botName} onClose={() => setOpen(null)} onSaved={load} />}
+        {chosen && <BranchWindow b={chosen} fresh={fresh} botName={data.botName} progress={reading.on && run?.branchId === chosen.id && <ReadProgress run={run} left={chosen.waiting} busy={asking || running} reading={reading} />} canRead={reading.on} busy={asking || running} onRead={() => void read(chosen.id)} onClose={() => setOpen(null)} onSaved={load} />}
       </>
     ),
   };

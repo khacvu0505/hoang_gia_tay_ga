@@ -5,7 +5,7 @@ import { PairBars } from '../../charts/PairBars';
 import { Change } from '../../look/Look';
 import { columnsOf, dayLines, spanName } from '../branch';
 import { range } from '../compare';
-import { money, type SalesBranch } from '../sales';
+import { vndExact, type SalesBranch } from '../sales';
 import { dm } from '../view';
 import { DayTable } from './DayTable';
 import type { Shown } from './types';
@@ -25,8 +25,8 @@ export function RangeDays({ branch, data, onDay }: { branch: SalesBranch; data: 
           <Change share={c.before === null ? null : c.now / c.before - 1} />
         </div>
         <div className="r">
-          <b>{c.total === null ? 'chưa có doanh thu' : money(c.now)}</b>
-          <span>{c.before === null ? 'chưa đủ số liệu kỳ trước' : `${range(back(c.from), back(c.to), year)} thu ${money(c.before)}`}</span>
+          <b>{c.total === null ? 'chưa có doanh thu' : vndExact(c.now)}</b>
+          <span>{c.before === null ? 'chưa đủ số liệu kỳ trước' : `${range(back(c.from), back(c.to), year)} thu ${vndExact(c.before)}`}</span>
         </div>
       </>
     );

@@ -371,7 +371,9 @@ describe('reading', () => {
     const { service, photo, asked } = setup({ p: ok(PAGE), other: ok({ ...PAGE, date: DAY }) });
     photo('so_thu', 'p', 1);
     photo('so_thu', 'other', 2);
+    expect(await service.status()).toMatchObject({ waiting: 2, waitingBy: { 1: 1, 2: 1 } });
     await service.start(1);
+    expect(await service.status()).toMatchObject({ waiting: 1, waitingBy: { 2: 1 } });
     expect(asked).toEqual(['p', 'p']);
     void service.start(1);
     await service.start();
@@ -387,7 +389,10 @@ describe('reading', () => {
     expect([t.photo.map((p) => p.kind), t.page.length, t.bill.length]).toEqual([['so_thu', 'hoa_don', null], 0, 0]);
     // A full reading asked for while it sorts is not swallowed by it, and sorting asked for during a reading follows.
     const sorting = service.sort(2);
-    await Promise.all([sorting, service.start(), service.sort(1)]);
+    expect(await service.status()).toMatchObject({ running: false }); // sorting is not reading
+    const all = Promise.all([sorting, service.start(), service.sort(1)]);
+    expect(await service.status()).toMatchObject({ running: true });
+    await all;
     expect(asked.filter((a) => a.startsWith('sort:'))).toEqual(['sort:p', 'sort:q', 'sort:r']);
     expect(asked.filter((a) => !a.startsWith('sort:')).toSorted()).toEqual(['p', 'p', 'q', 'r', 'r']);
     expect(t.page.length).toBe(2);

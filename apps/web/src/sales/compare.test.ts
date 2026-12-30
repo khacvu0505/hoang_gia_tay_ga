@@ -23,9 +23,10 @@ describe('so với kỳ trước', () => {
     expect(compareLines([period()])[0]).toMatchObject({ now: null, before: null, change: null, days: 0 });
   });
   it('the month before in words', () => {
-    expect(gapWords(6_206_050_000, 6_306_490_000)).toBe('tháng này ít hơn 100,4 tr');
-    expect(gapWords(300_000_000, 250_000_000)).toBe('tháng này nhiều hơn 50 tr');
-    expect(gapWords(300_010_000, 300_000_000)).toBe('hai tháng bằng nhau');
+    expect(gapWords(6_206_050_000, 6_306_490_000)).toBe('tháng này ít hơn 100.440.000\u00a0đ');
+    expect(gapWords(300_000_000, 250_000_000)).toBe('tháng này nhiều hơn 50.000.000\u00a0đ');
+    expect(gapWords(300_010_000, 300_000_000)).toBe('tháng này nhiều hơn 10.000\u00a0đ');
+    expect(gapWords(300_000_000, 300_000_000)).toBe('hai tháng bằng nhau');
   });
 });
 

@@ -7,7 +7,7 @@ import { branchQuery, monthName, visitsOf } from '../branch';
 import { targetFor, useKpiStore } from '../kpiTargets';
 import { Money } from '../Money';
 import { againstPace } from '../pace';
-import { branchMonth, money, SALES_FIRST_MONTH, type SalesBranch, vndExact } from '../sales';
+import { branchMonth, vndExact, SALES_FIRST_MONTH, type SalesBranch } from '../sales';
 import { dm, monthView } from '../view';
 import { CopyMessage } from './CopyMessage';
 import type { ShownMonth } from './types';
@@ -62,7 +62,7 @@ export function MonthTop({ branch, data }: { branch: SalesBranch; data: ShownMon
           date={to}
           more={
             <>
-              {b.remaining > 0 && `, còn thiếu ${money(b.remaining)}`}{' '}
+              {b.remaining > 0 && `, còn thiếu ${vndExact(b.remaining)}`}{' '}
               {mayOpen(me.role, 'kpi-targets') && (
                 <button type="button" className="hg-b hg-lk sl-edit" onClick={() => go('kpi-targets', branchQuery(branch.code))}>
                   Sửa KPI

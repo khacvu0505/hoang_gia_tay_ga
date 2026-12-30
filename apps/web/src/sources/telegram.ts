@@ -5,7 +5,7 @@ import { api } from '../api';
 /** ok = admin, member = without admin rights, out = removed. */
 export type Bot = 'ok' | 'member' | 'out';
 export type Group = { id: number; title: string; bot: Bot };
-export type GroupBranch = { id: number; code: string; name: string; group: Group | null; today: number; lastAt: string | null };
+export type GroupBranch = { id: number; code: string; name: string; group: Group | null; today: number; waiting: number; lastAt: string | null };
 export type Reading = { on: false } | { on: true; running: boolean; problem: string | null; waiting: number; failed: number; unsure: unknown[]; spentUsd: number; limitUsd: number };
 export type Groups = { configured: boolean; botName: string | null; problem: string | null; reading: Reading; fresh: Group[]; branches: GroupBranch[] };
 
@@ -32,6 +32,20 @@ export const lastText = (at: string | null, now = dayjs()) => (at ? dayjs(at).fo
 const usd = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 export function readingText(r: Reading): string {
   if (!r.on) return 'Phần đọc ảnh đang tắt. Ảnh vẫn được giữ lại.';
-  const now = r.running ? 'Đang đọc ảnh.' : r.waiting ? `${r.waiting} ảnh chờ đọc.` : 'Không còn ảnh chờ đọc.';
-  return `${now} Tự đọc lúc 22:00 và 7:00. Tiền đọc ảnh tháng này: khoảng ${usd(r.spentUsd)} / ${usd(r.limitUsd)} USD.`;
+  const now = r.running ? '' : r.waiting ? `${r.waiting} ảnh chờ đọc. ` : 'Không còn ảnh chờ đọc. '; // while it reads, the progress says it
+  return `${now}Tự đọc lúc 22:00 và 7:00. Tiền đọc ảnh tháng này: khoảng ${usd(r.spentUsd)} / ${usd(r.limitUsd)} USD.`;
+}
+
+/** What "Đọc ngay" was asked for: one branch or all (null), how many photos waited then, and how many could not be read before. */
+export type Run = { branchId: number | null; total: number; failed: number; /** How it ended. Photos that come later do not change it. */ end?: { left: number; failed: number } };
+export type Progress = { done: number; total: number; text: string };
+/** `left` = photos that still wait. More can come in while it reads. */
+export function progressOf(run: Run, left: number, running: boolean, failed: number): Progress {
+  if (run.end) ({ left, failed } = run.end);
+  const total = Math.max(run.total, left);
+  const done = total - left;
+  const bad = Math.min(Math.max(failed - run.failed, 0), done);
+  const lost = bad ? ` ${bad} ảnh không đọc được.` : '';
+  if (running) return { done, total, text: left ? `Đang đọc ảnh, xong ${done}/${total}.${lost}` : `Đã đọc ${total} ảnh, đang so khớp với sổ thu.${lost}` };
+  return { done, total, text: left ? `Dừng ở ${done}/${total} ảnh.${lost}` : bad ? `Xong ${total} ảnh.${lost}` : `Đã đọc xong ${total} ảnh.` };
 }

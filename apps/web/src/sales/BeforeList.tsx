@@ -3,7 +3,7 @@ import { Change } from '../look/Look';
 import { GhostRows } from '../look/Waiting';
 import { type Past, splitPast } from './before';
 import { comparedShare } from './compare';
-import { money } from './sales';
+import { vndExact } from './sales';
 import './sales.css';
 
 /** `rows` null = still loading. `old`: the numbers of another day, new ones are on their way. */
@@ -22,7 +22,7 @@ export function BeforeList({ rows, err, old }: { rows: Past[] | null; err: strin
                 <Change share={line.change} />
               </span>
               <small>
-                {money(line.now)}, {than} {money(line.before)}
+                {vndExact(line.now)}, {than} {vndExact(line.before)}
                 {line.matched < line.days && `. Chỉ so được ${comparedShare(line)} số ngày`}
               </small>
             </li>

@@ -2,7 +2,7 @@
 // Same numbers as the tab "Tháng" of "So với kỳ trước", so the two never disagree.
 import { Change } from '../look/Look';
 import { comparedShare, compareLines, gapWords, type useCompare } from './compare';
-import { money, vndExact } from './sales';
+import { vndExact } from './sales';
 
 /** `oneLine`: where the list "So với trước đây" is on the same page, which has the rest and says what cannot be compared. */
 export function MonthBefore({ data, codes, oneLine }: { data: ReturnType<typeof useCompare>; codes: string[]; oneLine?: boolean }) {
@@ -14,7 +14,7 @@ export function MonthBefore({ data, codes, oneLine }: { data: ReturnType<typeof 
     if (!line || line.change === null || line.before === null) return null;
     return (
       <p className={data.loading ? 'hg-lb hg-old' : 'hg-lb'}>
-        <Change share={line.change} /> so với cùng kỳ tháng trước ({money(line.before)})
+        <Change share={line.change} /> so với cùng kỳ tháng trước ({vndExact(line.before)})
       </p>
     );
   }
@@ -28,7 +28,7 @@ export function MonthBefore({ data, codes, oneLine }: { data: ReturnType<typeof 
         so với cùng kỳ tháng trước
       </p>
       <p>
-        {line.datesBefore} thu <b title={vndExact(line.before)}>{money(line.before)}</b>, {gapWords(line.now, line.before)}
+        {line.datesBefore} thu <b title={vndExact(line.before)}>{vndExact(line.before)}</b>, {gapWords(line.now, line.before)}
       </p>
       {line.matched < line.days && (
         <p>Chỉ so được {comparedShare(line)} số ngày, các ngày còn lại tháng trước chưa có sổ thu</p>

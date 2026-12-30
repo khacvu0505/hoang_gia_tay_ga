@@ -1,20 +1,20 @@
 # Giấy demo: sổ thu và hóa đơn chép tay
 
-Chép tay các bảng dưới đây lên **mẫu sổ thu và hóa đơn thật (còn trống)**, chụp ảnh **JPG**, đưa lên Drive. Tên, số điện thoại, biển số đều **bịa**.
+Chép tay các bảng dưới đây lên **mẫu sổ thu và hóa đơn thật (còn trống)**, chụp ảnh, gửi vào nhóm Telegram của chi nhánh. Tên, số điện thoại, biển số đều **bịa**.
 Không dùng 8 ảnh thật khách đã gửi, vì có số điện thoại của khách.
 
 - **Ngày trên giấy = ngày trước hôm chạy `pnpm demo:reset`.** Dữ liệu mẫu chạy tới hôm đó và chừa trống đúng ngày này cho CN01 và CN02.
-- Ảnh phải lên Drive **trong 7 ngày** kể từ ngày trên giấy. Quá hạn thì cả trang phải duyệt tay.
+- Ảnh phải gửi **trong 7 ngày** kể từ ngày trên giấy. Quá hạn thì cả trang phải duyệt tay.
 - Ngày viết giống nhau trên sổ thu và các hóa đơn của bộ đó. Số tiền viết theo **nghìn đồng**, như giấy thật.
-- Mỗi chi nhánh **một thư mục**, sổ thu và hóa đơn để chung, mỗi ảnh một tờ. App phân loại nhờ **chữ in trên giấy**: chụp cho thấy rõ chữ **SỔ THU** trên trang sổ và dòng **TÊN HÀNG & QUY CÁCH / THÀNH TIỀN** trên hóa đơn. Không có mẫu in sẵn thì viết đúng các chữ đó lên giấy (chưa thử với chữ viết tay).
-- Chụp thẳng, đủ sáng, thấy cả trang. iPhone: Cài đặt → Camera → Định dạng → **Tương thích nhất** (để ra JPG).
+- Mỗi chi nhánh **một nhóm Telegram**, sổ thu và hóa đơn gửi chung, mỗi ảnh một tờ. App phân loại nhờ **chữ in trên giấy**: chụp cho thấy rõ chữ **SỔ THU** trên trang sổ và dòng **TÊN HÀNG & QUY CÁCH / THÀNH TIỀN** trên hóa đơn. Không có mẫu in sẵn thì viết đúng các chữ đó lên giấy (chưa thử với chữ viết tay).
+- Chụp thẳng, đủ sáng, thấy cả trang.
 - Không sửa số nào trong bảng: các tổng đang khớp nhau, và mỗi số điện thoại, biển số đã được chừa ra khỏi dữ liệu mẫu.
 
 ## Bộ A — CN02, đọc trước buổi gặp
 
 Để lỡ mạng hoặc máy đọc trục trặc thì vẫn có sẵn kết quả thật cho khách xem. Kỳ vọng: **6/6 dòng tự khớp**.
 
-**Sổ thu CN02** (thư mục CN02)
+**Sổ thu CN02** (nhóm CN02)
 
 | Dòng | Biển số | Loại xe | Dịch vụ | SĐT | TM | CK |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Không dùng 8 ảnh thật khách đã gửi, vì có số điện thoại củ
 
 Tổng TM **2.690** · Tổng CK **1.620** · Tổng thu **4.310**
 
-**Hóa đơn CN02** (thư mục CN02, mỗi hóa đơn 1 ảnh)
+**Hóa đơn CN02** (nhóm CN02, mỗi hóa đơn 1 ảnh)
 
 | Hóa đơn | Biển số | Loại xe | SĐT | Tên | Các việc | Tổng | Ghi chú |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Tổng TM **2.690** · Tổng CK **1.620** · Tổng thu **4.310**
 Kỳ vọng: **7/8 dòng tự khớp**, **dòng 4 phải duyệt** vì sổ thu ghi 850 mà hóa đơn B2 ghi 950. **Đây là lỗi cài sẵn, chép đúng y như vậy.**
 Dòng 1 là **khách cũ** (Anh Đức): dữ liệu mẫu đã có 2 lần ghé trước, ở CN17 và CN01.
 
-**Sổ thu CN01** (thư mục CN01)
+**Sổ thu CN01** (nhóm CN01)
 
 | Dòng | Biển số | Loại xe | Dịch vụ | SĐT | TM | CK |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ Dòng 1 là **khách cũ** (Anh Đức): dữ liệu mẫu đã có 2 lần ghé
 
 Tổng TM **2.650** · Tổng CK **3.220** · Tổng thu **5.870**
 
-**Hóa đơn CN01** (thư mục CN01, mỗi hóa đơn 1 ảnh)
+**Hóa đơn CN01** (nhóm CN01, mỗi hóa đơn 1 ảnh)
 
 | Hóa đơn | Biển số | Loại xe | SĐT | Tên | Các việc | Tổng | Ghi chú |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -65,4 +65,4 @@ Tổng TM **2.650** · Tổng CK **3.220** · Tổng thu **5.870**
 ## Nếu máy đọc khác kỳ vọng
 
 Chữ viết tay có thể bị đọc nhầm, nên có thể nhiều dòng phải duyệt hơn. Đó cũng là điều cần cho khách thấy: **app không chắc thì dừng lại hỏi, không tự đoán**.
-Nên đọc thử cả hai bộ trước vài ngày bằng một bản chép khác. Lưu ý mỗi lần `pnpm demo:reset` là phải quét lại, và tiền đọc ảnh tính lại (khoảng 0,14 USD cho 8 ảnh).
+Nên đọc thử cả hai bộ trước vài ngày bằng một bản chép khác. Lưu ý mỗi lần `pnpm demo:reset` là phải gửi và đọc lại, và tiền đọc ảnh tính lại (khoảng 0,14 USD cho 8 ảnh).

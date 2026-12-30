@@ -17,7 +17,8 @@ export type Uploaded = {
 export type Uploads = { reading: { on: boolean; running: boolean; problem: string | null }; photos: Uploaded[] };
 
 export const loadUploads = () => api<Uploads>('/ledger/uploads');
-export const readAgain = () => api('/ledger/uploads/read', { method: 'POST' });
+/** One branch, or all. */
+export const readAgain = (branchId?: number) => api('/ledger/uploads/read', { method: 'POST', json: { branchId } });
 export function uploadPhoto(file: File, branchId: number) {
   const body = new FormData();
   body.append('branchId', String(branchId));

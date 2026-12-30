@@ -2,7 +2,7 @@
 import dayjs from 'dayjs';
 import { Change } from '../look/Look';
 import { range, type Bar, type PeriodKey } from './compare';
-import { money } from './sales';
+import { vndExact } from './sales';
 import { dm, weekday, WEEKDAY_SHORT } from './view';
 
 export type FilledBar = Bar & { now: number; before: number };
@@ -24,11 +24,11 @@ export function BarTip({ b, year }: { b: FilledBar; year: string }) {
       <div className="r">
         <span>
           <i className="k" />
-          <b>{money(b.now)}</b>
+          <b>{vndExact(b.now)}</b>
         </span>
         <span>
           <i className="k" style={{ background: 'var(--old)' }} />
-          {b.from === b.to ? `${WEEKDAY_SHORT[dayjs(b.beforeTo).day()]} ${range(b.beforeTo, b.beforeTo, year)}` : range(b.beforeFrom, b.beforeTo, year)} <b>{money(b.before)}</b>
+          {b.from === b.to ? `${WEEKDAY_SHORT[dayjs(b.beforeTo).day()]} ${range(b.beforeTo, b.beforeTo, year)}` : range(b.beforeFrom, b.beforeTo, year)} <b>{vndExact(b.before)}</b>
         </span>
       </div>
     </>

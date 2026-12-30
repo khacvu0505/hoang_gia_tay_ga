@@ -10,7 +10,7 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 const NOW = Date.parse('2026-12-29T18:00:00+07:00');
 const at = (s: string) => new Date(`2026-12-${s}:00+07:00`);
 
-function setup(trouble: string | null = null) {
+function setup(trouble: string | null = null, reading: object = { on: false }) {
   const branches = [1, 2, 3].map((id) => ({ id, code: `CN0${id}`, name: `Nồi Tay Ga · ${id} Đường A` }));
   const groups: Row[] = [
     { id: 1, chatId: '-1', title: 'Nhóm 1', branchId: 1, bot: 'ok' },
@@ -38,7 +38,7 @@ function setup(trouble: string | null = null) {
     },
   };
   const send = vi.fn(async (_chat: string, _text: string) => {});
-  const service = new TelegramGroups(db as unknown as PrismaService, { configured: true, username: 'thu_bot', send } as unknown as TelegramBot, { trouble: () => trouble } as unknown as TelegramListener, { status: async () => ({ on: false }) } as unknown as ReadingService);
+  const service = new TelegramGroups(db as unknown as PrismaService, { configured: true, username: 'thu_bot', send } as unknown as TelegramBot, { trouble: () => trouble } as unknown as TelegramListener, { status: async () => reading } as unknown as ReadingService);
   return { service, groups, send };
 }
 
@@ -51,6 +51,11 @@ it('every branch with its group, the photos of today and the newest one; new gro
     ['CN03', null, null, 0, null],
   ]);
   expect(o.fresh).toEqual([{ id: 3, title: 'Mới', bot: 'member' }]); // not the one the bot was removed from
+});
+
+it('how many photos of each branch wait to be read; none when reading is off', async () => {
+  const waiting = async (reading?: object) => (await setup(null, reading).service.overview(NOW)).branches.map((b) => b.waiting);
+  expect([await waiting(), await waiting({ on: true, waitingBy: { 2: 6 } })]).toEqual([[0, 0, 0], [0, 6, 0]]);
 });
 
 describe('linking', () => {

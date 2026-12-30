@@ -133,3 +133,11 @@ it('our own copy comes before the one on Drive', async () => {
   expect(String(await get('d'))).toBe('ours');
   expect(drive.download).toHaveBeenCalledTimes(1);
 });
+
+it('Đọc ngay: one branch, or all when none is named; nonsense never becomes "all"', () => {
+  const { controller, reading } = setup();
+  controller.read(3);
+  controller.read();
+  for (const bad of ['3', 0, 1.5, null, {}]) expect(() => controller.read(bad)).toThrow('Hãy chọn chi nhánh.');
+  expect(reading.start.mock.calls).toEqual([[3], [undefined]]);
+});

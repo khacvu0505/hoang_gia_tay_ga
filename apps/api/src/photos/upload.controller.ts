@@ -34,11 +34,12 @@ export class PhotoUploadController {
     return done;
   }
 
-  /** Thử đọc lại, for example after the OpenAI account was topped up. */
+  /** Đọc ngay, and Đọc lại, for example after the OpenAI account was topped up. Body { branchId } = only that branch, without it all. */
   @Post('read')
   @HttpCode(200)
-  read() {
-    void this.reading.start();
+  read(@Body('branchId') branchId?: unknown) {
+    if (branchId !== undefined && (!Number.isInteger(branchId) || (branchId as number) < 1)) throw new BadRequestException('Hãy chọn chi nhánh.');
+    void this.reading.start(branchId as number | undefined);
     return { on: this.reading.on };
   }
 }

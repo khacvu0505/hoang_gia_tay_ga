@@ -36,6 +36,8 @@ const both = (a: Scope, b: Scope | null): Scope => (b === null ? a : a === 'all'
 export class ReadingService {
   private readonly log = new Logger('Reading');
   private running: Promise<void> | null = null;
+  /** The run only says which paper each photo is: for the page that is not reading. */
+  private sorting = false;
   private problem: string | null = null;
   /** Asked while a run was busy: look once more after it, the new photo may have come too late for that run. null = nobody asked. */
   private more: Scope | null = null;
@@ -66,6 +68,7 @@ export class ReadingService {
     const scope: Scope = branchId === undefined ? 'all' : new Set([branchId]);
     if (this.running) {
       this.more = both(scope, this.more);
+      this.sorting = false; // the reading follows at once
       return this.running;
     }
     return this.begin(scope, false);
@@ -79,6 +82,7 @@ export class ReadingService {
   }
 
   private begin(scope: Scope, sortOnly: boolean): Promise<void> {
+    this.sorting = sortOnly;
     this.running = this.runAll(scope, sortOnly)
       .catch((e: unknown) => {
         this.problem = e instanceof ReaderStop ? e.message : 'Đọc ảnh bị lỗi, sẽ thử lại ở lần đọc sau.';
@@ -98,13 +102,18 @@ export class ReadingService {
     if (!this.on) return { on: false as const };
     const [photos, spentUsd, lines] = await Promise.all([this.photos(), this.spentUsd(), this.prisma.ledgerLine.groupBy({ by: ['status'], where: { page: { photoId: { not: null } } }, _count: true })]);
     const count = (s: string) => lines.find((l) => l.status === s)?._count ?? 0;
+    const waiting = photos.filter((p) => p.missing > 0 && !p.gaveUp);
+    const waitingBy: Record<number, number> = {};
+    for (const p of waiting) waitingBy[p.branchId] = (waitingBy[p.branchId] ?? 0) + 1;
     return {
       on: true as const,
-      running: this.running !== null,
+      running: this.running !== null && !this.sorting,
       problem: this.problem,
       photos: photos.length,
       read: photos.filter((p) => p.kind && p.missing === 0).length,
-      waiting: photos.filter((p) => p.missing > 0 && !p.gaveUp).length,
+      waiting: waiting.length,
+      /** The same by branch id. */
+      waitingBy,
       failed: photos.filter((p) => p.missing > 0 && p.gaveUp).length,
       /** Looked at, but not surely one of the two papers: a person says which. */
       unsure: photos.filter((p) => !p.kind && p.missing === 0).map((p) => ({ id: p.id, branch: p.branch.code, filename: p.filename, uploadedAt: p.uploadedAt })),

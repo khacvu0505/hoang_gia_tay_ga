@@ -6,7 +6,7 @@ import { Change } from '../../look/Look';
 import { GhostRows } from '../../look/Waiting';
 import { type MonthLine, monthLines, monthName } from '../branch';
 import { range } from '../compare';
-import { money, vndExact } from '../sales';
+import { vndExact } from '../sales';
 import { Fold, ROWS } from './Fold';
 import type { Months } from './types';
 
@@ -26,8 +26,8 @@ export function MonthsTab({ months, month, onMonth }: { months: Months; month: s
           <Change share={l.change} />
         </div>
         <div className="r">
-          <b>{l.total === null ? 'chưa có sổ thu' : money(l.now)}</b>
-          <span>{l.before === null ? 'chưa đủ số liệu năm trước' : `năm trước ${money(l.before)}`}</span>
+          <b>{l.total === null ? 'chưa có sổ thu' : vndExact(l.now)}</b>
+          <span>{l.before === null ? 'chưa đủ số liệu năm trước' : `năm trước ${vndExact(l.before)}`}</span>
         </div>
       </>
     );

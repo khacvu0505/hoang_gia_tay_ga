@@ -24,7 +24,7 @@ Nếu số trên màn hình khác, xem mục "Khi có sự cố".
    Bước này cũng tạo 2 tài khoản mẫu: `admin` / `demo1234` (chủ công ty) và `ketoan` / `demo1234` (kế toán).
 4. Terminal 3: `cd apps/web && pnpm dev` → mở `http://localhost:5173` → bấm **Chủ công ty** dưới nút Đăng nhập (tài khoản dùng thử, chỉ hiện khi chạy `pnpm dev`) trước khi khách tới (giữ 30 ngày; mỗi lần reset phải đăng nhập lại).
    Muốn cho xem phần kế toán: mở **cửa sổ ẩn danh**, đăng nhập **`ketoan`** → thấy cả 22 chi nhánh; **Thiết lập** chỉ có **Chi nhánh, nhân sự** và **Lịch nghỉ chi nhánh**; không có Người dùng, Quy tắc chấm công, Chỉ tiêu KPI, Trợ lý AI.
-5. Trên trình duyệt: vào **Chỉ tiêu KPI**: tổng phải là **8,57 tỷ**; nếu khác (có số sửa cũ) thì mở Console của trình duyệt, chạy `localStorage.removeItem('hg.sketch.kpiTargets.v1')` rồi tải lại trang. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
+5. Trên trình duyệt: vào **Chỉ tiêu KPI**: tổng phải là **8.570.000.000 đ**; nếu khác (có số sửa cũ) thì mở Console của trình duyệt, chạy `localStorage.removeItem('hg.sketch.kpiTargets.v1')` rồi tải lại trang. Rồi quay về **Tổng quan**. Bấm biểu tượng giao diện (góc phải trên) →
    **Sáng** hoặc **Tối** tuỳ phòng họp (máy chiếu thường hợp **Sáng**). Thanh bên đang **mở** (nếu đang thu gọn: bấm nút mở rộng ngay dưới ô **HG** đỏ hoặc **⌘B / Ctrl+B**).
 6. Mở sẵn Finder ở `packages/seed/out/` (để kéo file `attendance_2026-12-21.csv` khi demo).
 7. **Ảnh sổ thu, hóa đơn** (cần mạng, bot Telegram và khóa OpenAI trên máy demo: `docs/setup.md`, mục cuối; máy cũ cần chạy lại `pnpm --filter api db:migrate`):
@@ -267,7 +267,7 @@ Câu chuyện: chi nhánh chụp giấy, gửi vào nhóm Telegram của mình. 
 | Dòng 1 → **Xem khách hàng** | **Anh Đức**, 0900 012 384: **3 lần ghé** (CN01 hôm qua có hóa đơn và ảnh; 2 lần cũ gắn nhãn **mẫu**, một lần ở CN17) | "Khách cũ, từng sửa ở chi nhánh khác. Lịch sử là chung cả công ty." |
 | **Khách hàng** → tìm **7083** | Ra khách vừa được tạo từ sổ | "Không ai phải nhập tay. Khách mới tự có khi dòng sổ được duyệt." |
 | **Thêm khách hàng**: số `0900 199 999`, tên bất kỳ | Mở luôn trang khách, chưa có lần ghé nào | "Vẫn thêm tay được khi cần." |
-| Quay lại **Kinh doanh** | CN01 có **6 tr** (5.970.000 đ) và mất chữ "chưa có sổ" | "Duyệt xong là vào doanh thu. Hóa đơn không cộng thêm tiền, chỉ sổ thu mới tính." |
+| Quay lại **Kinh doanh** | CN01 có **5.970.000 đ** và mất chữ "chưa có sổ" | "Duyệt xong là vào doanh thu. Hóa đơn không cộng thêm tiền, chỉ sổ thu mới tính." |
 
 Telegram không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, chọn ảnh bộ B từ máy (cần đã chạy migration 24/12). OpenAI không chạy: cũng ở đó, bấm **Gõ tay sổ thu** dưới ảnh, chọn ngày rồi gõ từng dòng. Mất mạng hoặc đọc chậm: dùng trang **CN02** (bộ A đã đọc sẵn) cho các bước Duyệt sổ thu và Khách hàng.
 
@@ -276,8 +276,8 @@ Telegram không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, 
 | Chỉ vào | Nói |
 | --- | --- |
 | Dòng **Dữ liệu mẫu** trên cùng của app | "Phần lớn số ở đây là **mẫu**. Chỉ các dòng vừa đọc từ ảnh là số từ giấy." |
-| ⚠ **Số Kinh doanh đổi theo ngày reset** — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8,57 tỷ**. | |
-| Khối đầu trang: doanh thu tháng, chữ **Vượt** hoặc **Thiếu**, thanh KPI (trên **8,57 tỷ**) có **vạch đứng** | "Vạch đứng là mức cần đạt đến hôm đó để kịp KPI. Thanh cam qua vạch là đang vượt, chưa tới vạch là đang thiếu." |
+| ⚠ **Số Kinh doanh đổi theo ngày reset** — chỉ vào ý, đừng đọc số cố định. KPI tháng mặc định luôn là **8.570.000.000 đ**. | |
+| Khối đầu trang: doanh thu tháng, chữ **Vượt** hoặc **Thiếu**, thanh KPI (trên **8.570.000.000 đ**) có **vạch đứng** | "Vạch đứng là mức cần đạt đến hôm đó để kịp KPI. Thanh cam qua vạch là đang vượt, chưa tới vạch là đang thiếu." |
 | Dòng ▲/▼ **so với cùng kỳ tháng trước** dưới thanh KPI (Tổng quan cũng có; tháng trước là **số mẫu**; không hiện khi tháng trước thiếu sổ) | "Từ đầu tháng đến hôm qua so với đúng những ngày đó của tháng trước: biết ngay đang tăng hay giảm." |
 | Bên phải khối đầu: **Doanh thu** và **Lượt khách** của ngày mới nhất (một dòng sổ thu = một lượt) | "Ảnh sổ gửi cuối ngày nên app xem **ngày gần nhất đã xong**. Ngày đó được so với cùng thứ tuần trước, chỉ tính chi nhánh có đủ sổ cả hai ngày." |
 | Nút lọc thương hiệu ở góc phải trên | "Bấm một thương hiệu là cả trang chỉ còn thương hiệu đó." |
@@ -291,7 +291,7 @@ Telegram không chạy: **Duyệt sổ thu → Tải ảnh lên**, chọn CN01, 
 | Bấm **Về tháng 12/2026**, bấm một cột ngày → **Xem hóa đơn ngày …** → bấm một hóa đơn; bấm **Thêm → Xuất Excel** | "Hóa đơn chỉ để đối chiếu, không cộng vào doanh thu. Cần gửi kế toán thì bấm một nút là có file." |
 | Quay lại Tổng quan → "Cần chú ý" dòng **… chi nhánh chậm KPI nhiều** | "Chi nhánh chậm KPI cũng hiện ở đây, sáng nào cũng thấy." Bấm dòng đó ra danh sách, chậm nhất ở trên; bấm một chi nhánh là mở thẳng chi nhánh đó. |
 | **Thiết lập → Chỉ tiêu KPI**: một bảng, mỗi chi nhánh một số | "Đây là số mẫu, anh/chị cho số thật thì gõ vào đây." |
-| Sửa CN10 280 → **200**, Enter: "Đã lưu CN10: 200 tr" | "Gõ là lưu, có báo ngay." Cột Đạt của CN10 tăng; Kinh doanh và Tổng quan đổi theo. |
+| Sửa CN10 280 → **200**, Enter: "Đã lưu CN10: 200.000.000 đ" | "Gõ là lưu, có báo ngay." Cột Đạt của CN10 tăng; Kinh doanh và Tổng quan đổi theo. |
 | Chọn tháng **01/2027**: CN10 cũng là **200** | "Đặt một lần là dùng tiếp cho tháng sau. Tháng nào muốn khác thì sửa tháng đó, tháng trước không đổi." |
 | Dọn sau demo: tháng 12/2026 gõ lại CN10 = **280** (hoặc xoá hết như ở mục chuẩn bị) | Chỉ tiêu KPI chỉ lưu trên trình duyệt này. |
 

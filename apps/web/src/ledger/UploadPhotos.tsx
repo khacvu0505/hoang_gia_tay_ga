@@ -127,7 +127,7 @@ export function UploadPhotos({ onClose, onChange }: { onClose: () => void; onCha
             title={data.reading.problem}
             description="Cần số ngay thì bấm Gõ tay sổ thu ở dưới ảnh."
             action={
-              <Button size="small" onClick={() => void run(readAgain, 'Đang đọc lại.')}>
+              <Button size="small" onClick={() => void run(() => readAgain(), 'Đang đọc lại.')}>
                 Thử đọc lại
               </Button>
             }

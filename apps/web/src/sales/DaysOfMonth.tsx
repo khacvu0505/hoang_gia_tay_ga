@@ -1,7 +1,7 @@
 // The month day by day as columns, with what each remaining day needs. Used by Tổng quan and Kinh doanh.
 import dayjs from 'dayjs';
 import { DayColumns } from '../charts/DayColumns';
-import { money } from './sales';
+import { vndExact } from './sales';
 import { dm, type MonthView, weekday } from './view';
 
 type Props = {
@@ -42,7 +42,7 @@ export function DaysOfMonth({ view, date, waiting, phone, also, onDay, chosen, n
         <span>
           {weekday(day)} {dm(day)}
         </span>
-        <b>{i >= known + waiting ? 'chưa tới' : i >= known ? 'chưa có sổ thu' : v === null ? (waits ? 'chờ duyệt' : 'chưa có sổ thu') : money(v)}</b>
+        <b>{i >= known + waiting ? 'chưa tới' : i >= known ? 'chưa có sổ thu' : v === null ? (waits ? 'chờ duyệt' : 'chưa có sổ thu') : vndExact(v)}</b>
         {i < known && v !== null && noBook + waits > 0 && !phone && <span>thiếu {noBook + waits} chi nhánh</span>}
         {i < known && also?.(day) && <span>{also(day)}</span>}
       </>
@@ -55,7 +55,7 @@ export function DaysOfMonth({ view, date, waiting, phone, also, onDay, chosen, n
         {view.perDay.some((v, i) => v !== null && partly(i)) && <span>* thiếu sổ vài chi nhánh</span>}
         {need !== null && (
           <span className="need">
-            từ {dm(dayOf(view.perDay.length))}, mỗi ngày cần <b>{money(need)}</b>
+            từ {dm(dayOf(view.perDay.length))}, mỗi ngày cần <b>{vndExact(need)}</b>
           </span>
         )}
       </p>

@@ -8,7 +8,7 @@ import { dayLines } from '../branch';
 import { DaysOfMonth } from '../DaysOfMonth';
 import { targetFor, useKpiStore } from '../kpiTargets';
 import { missingDays, vnToday } from '../pace';
-import { branchMonth, money, SALES_FIRST_MONTH, type SalesBranch } from '../sales';
+import { branchMonth, vndExact, SALES_FIRST_MONTH, type SalesBranch } from '../sales';
 import { dm, monthView } from '../view';
 import { DayTable } from './DayTable';
 import type { ShownMonth } from './types';
@@ -26,7 +26,7 @@ export function MonthDays({ branch, data, day, onDay, onBills }: Props) {
   const waiting = month === data.lastDate.slice(0, 7) ? missingDays(to, vnToday(), (d) => companyClosedReason(closures, d) !== null).filter((d) => d.slice(0, 7) === month).length : 0;
   const also = (d: string) => {
     const b = before.get(d) ?? null;
-    return b === null ? null : `tháng trước ${money(b)}`;
+    return b === null ? null : `tháng trước ${vndExact(b)}`;
   };
   return (
     <>

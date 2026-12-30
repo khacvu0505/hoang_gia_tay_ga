@@ -2,7 +2,7 @@
 // "những thông tin quan trọng thôi"). Daily work (questions, lines to approve) has its number in the menu; lateness is on Chấm công.
 import type { PageKey } from '../App';
 import type { BranchDay } from '../dashboard/attendanceDay';
-import { type BranchMonth, money, pct1 } from '../sales/sales';
+import { type BranchMonth, vndExact, pct1 } from '../sales/sales';
 import { dm } from '../sales/view';
 import { addressOf } from '../text';
 import { whichDays } from '../sales/pace';
@@ -60,7 +60,7 @@ export function slowTodo(month: BranchMonth[], date: string): Todo[] {
     title: `${slow.length} chi nhánh chậm KPI nhiều`,
     detail: some(slow.map((m) => `${addressOf(m.name)} đạt ${pct1(m.reached)}`)),
     about: `Tính đến hết ${dm(date)}, chậm nhất ở trên`,
-    items: slow.map((m) => ({ ...shopItem(m), sub: m.missing.length ? `chưa có sổ thu ${m.missing.length} ngày` : m.code, value: pct1(m.reached), valueSub: `còn thiếu ${money(m.remaining)}` })),
+    items: slow.map((m) => ({ ...shopItem(m), sub: m.missing.length ? `chưa có sổ thu ${m.missing.length} ngày` : m.code, value: pct1(m.reached), valueSub: `còn thiếu ${vndExact(m.remaining)}` })),
   });
 }
 

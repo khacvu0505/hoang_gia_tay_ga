@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { TickBar } from '../look/Look';
 import type { Pace } from './pace';
-import { money, pct1 } from './sales';
+import { vndExact, pct1 } from './sales';
 import { dm, type MonthView } from './view';
 import './month.css';
 
@@ -36,7 +36,7 @@ export function PaceBar({ view, pace, date, more, children }: { view: MonthView;
         <p className="hg-lb">
           {share !== null && (
             <>
-              <b>Đạt {pct1(share)}</b> của KPI {money(view.target)}
+              <b>Đạt {pct1(share)}</b> của KPI {vndExact(view.target)}
               {more}
             </>
           )}

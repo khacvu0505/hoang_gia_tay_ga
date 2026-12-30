@@ -20,7 +20,7 @@ import { useDataMonthTargets } from '../sales/kpiTargets';
 import { MonthPanel } from '../sales/MonthPanel';
 import { NextStep } from '../sales/NextStep';
 import { missingDays, vnToday } from '../sales/pace';
-import { branchMonth, money } from '../sales/sales';
+import { branchMonth, vndExact } from '../sales/sales';
 import { SlowBranches } from '../sales/SlowBranches';
 import { useSales } from '../sales/useSales';
 import { monthView, weekdayIn } from '../sales/view';
@@ -124,7 +124,7 @@ function AllBranches({ sales, compare, picked, setPicked, brand, setBrand, inTim
       </PageHead>
       {waiting.lines > 0 && (
         <p className="sl-wait">
-          Còn <b>{waiting.lines} dòng sổ thu chờ duyệt</b> ({money(waiting.money)}), chưa tính vào doanh thu.
+          Còn <b>{waiting.lines} dòng sổ thu chờ duyệt</b> ({vndExact(waiting.money)}), chưa tính vào doanh thu.
           <button type="button" className="hg-b hg-lk" onClick={() => go('ledger')}>
             Duyệt sổ thu
           </button>

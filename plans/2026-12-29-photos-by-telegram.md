@@ -84,7 +84,8 @@ Chat inside the app, video and voice, reading old messages of a group, photos se
 
 ## Step 2 as built (29/12), and where it differs from above
 - **Layout A (list)**, chosen by the user from two pictures: card "Sổ thu, hóa đơn từ Telegram" on top, **Cần xử lý** only when something is wrong, then a table of all branches by brand. Popups in the middle. Code: `apps/web/src/sources/TelegramGroups.tsx`, `GroupWindows.tsx`, `telegram.ts`; API `apps/api/src/telegram/telegram.groups.ts`, `telegram.controller.ts` (owner only; `GET /telegram/health` also for Kế toán).
-- **Đọc ngay** reads every waiting photo of all branches, the same as the clock.
+- **Đọc ngay** reads every waiting photo of all branches, the same as the clock. Since 30/12 (user) also for one branch, in its window **Xem**: `POST /ledger/uploads/read` with `{ branchId }`. Progress: `sources/ReadProgress.tsx`, counted from the photos that still wait; sorting new photos is not shown as reading.
+- A waiting group can also be linked in the window **Xem** of a branch without a group (user, 30/12); the window stays open and goes on to Đọc ngay.
 - The bot's place in each group is kept in `core.telegram_group.bot` (`ok`, `member`, `out`): from `my_chat_member`, and asked again at start and every 6 hours. "No connection to Telegram" is shown only after 10 minutes.
 - A group without a branch is told **once** that its photos are not kept (`told_at`). After linking, the bot confirms in the group and asks for the earlier photos again.
 - The branch is **not** filled in from the group's name: a wrong guess is worse than one more press. The popup says to look at the address on the hóa đơn.
